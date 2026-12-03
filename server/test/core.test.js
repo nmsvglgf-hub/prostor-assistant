@@ -19,8 +19,8 @@ function setup({ failMail = () => false, emailCodes = true } = {}) {
   const codeFor = (email) => last(email, /Код /).match(/: (\d{6})/)[1];
   // Полный вход: пароль → код с почты → сессия
   const signIn = async (email, password = passwordFor(email)) => {
-    const { challenge } = await core.login({ login: email, password });
-    return core.session(core.verifyLogin({ challenge, code: codeFor(email) }).token);
+    const { challenge, token } = await core.login({ login: email, password });
+    return core.session(token ?? core.verifyLogin({ challenge, code: codeFor(email) }).token);
   };
   const owner = async () => { await core.makeOwner('own@prostor.test'); return signIn('own@prostor.test'); };
   return { core, sent, passwordFor, codeFor, signIn, owner, tick: (ms) => (t += ms) };
@@ -144,6 +144,9 @@ test('разработчик добавляет сотрудника: свой �
   const rop = await signIn('g@prostor.test', r.password);
   core.setAccess(own, { role: 'rop', module: 'dev-console', allowed: true });
   await assert.rejects(core.addUser(rop, { email: 'i@prostor.test', role: 'developer' }), { code: 'forbidden' });
+  // Сбросить пароль владельцу может только владелец
+  await assert.rejects(core.resetUserPassword(rop, own.id), { code: 'forbidden' });
+  assert.ok(await core.resetUserPassword(own, rop.id));
 });
 
 test('телефон меняется только по коду с почты', async () => {
@@ -222,5 +225,26 @@ test('HTTP: страницы по адресам, вход в два шага, �
     assert.equal(legacy.headers.get('content-encoding'), 'gzip');
     const again = await fetch(base + '/legacy/index.html', { headers: { cookie: cookie.split(';')[0], 'if-none-match': legacy.headers.get('etag') } });
     assert.equal(again.status, 304);
+  } finally { server.close(); }
+});
+
+test('HTTP: файлы данных сборки — только тем, у кого открыт читающий их раздел; сборка — только во встроенном окне', async () => {
+  const { core, owner, passwordFor } = setup({ emailCodes: false });
+  const own = await owner();
+  await core.createUser({ email: 'ag@prostor.test' });
+  for (const m of ['deals', 'rental', 'karta', 'erz']) core.setAccess(own, { role: 'agent', module: m, allowed: false });
+  const server = createApi(core, { staticDir: fileURLToPath(new URL('../../app/', import.meta.url)) }).listen(0);
+  const base = `http://localhost:${server.address().port}`;
+  try {
+    const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'ag@prostor.test', password: passwordFor('ag@prostor.test') }) });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const get = (p, h = {}) => fetch(base + p, { headers: { cookie, ...h } }).then((r) => r.status);
+    assert.equal(await get('/legacy/assets/deals-D6O5VUDJ.js'), 403);
+    assert.equal(await get('/legacy/assets/erz-Dk4QMivP.js'), 403);
+    assert.equal(await get('/legacy/assets/index-CR3Kilz_.js'), 200);
+    core.setAccess(own, { role: 'agent', module: 'rental', allowed: true }); // аренда читает сделки
+    assert.equal(await get('/legacy/assets/deals-D6O5VUDJ.js'), 200);
+    assert.equal(await get('/legacy/index.html', { 'sec-fetch-dest': 'document' }), 403);
+    assert.equal(await get('/legacy/index.html', { 'sec-fetch-dest': 'iframe' }), 200);
   } finally { server.close(); }
 });

@@ -88,6 +88,8 @@ export default function users(ctx) {
     async resetUserPassword(u, id) {
       ctx.need(u, 'dev-console');
       const t = ctx.byId(id);
+      // Владельцу пароль сбрасывает только владелец — иначе доступ к консоли позволял бы выключать владельцев
+      if (t.is_owner && !u.is_owner) throw new CoreError('forbidden', 403);
       const password = generatePassword();
       const hash = await hashPassword(password);
       await sendPassword(ctx.emailOf(t), password, false);

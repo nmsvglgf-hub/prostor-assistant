@@ -4,7 +4,7 @@ import { createServer, connect } from 'node:net';
 import { smtpMailer } from '../src/mail.js';
 
 // Поддельный почтовый сервер: отвечает по сценарию; authCode — что ответить на пароль
-function fakeSmtp(authCode = 235) {
+function fakeSmtp(authCode = 235, dropAfterEhlo = false) {
   const got = [];
   const server = createServer((s) => {
     let inData = false;
@@ -18,7 +18,7 @@ function fakeSmtp(authCode = 235) {
         buf = buf.slice(i + 2);
         got.push(line);
         if (inData) { if (line === '.') { inData = false; s.write('250 queued\r\n'); } continue; }
-        if (line.startsWith('EHLO')) s.write('250-fake\r\n250-AUTH LOGIN\r\n250 OK\r\n');
+        if (line.startsWith('EHLO')) { if (dropAfterEhlo) return s.end(); s.write('250-fake\r\n250-AUTH LOGIN\r\n250 OK\r\n'); }
         else if (line === 'AUTH LOGIN') s.write('334 VXNlcm5hbWU6\r\n');
         else if (got.length === 3) s.write('334 UGFzc3dvcmQ6\r\n');
         else if (got.length === 4) s.write(`${authCode} auth\r\n`);
@@ -49,5 +49,13 @@ test('SMTP: отказ сервера на пароль — ошибка, а н�
   await new Promise((r) => server.listen(0, r));
   try {
     await assert.rejects(mailerFor(server)({ to: 'a@prostor.test', subject: 's', text: 't' }), /smtp_535/);
+  } finally { server.close(); }
+});
+
+test('SMTP: сервер молча закрыл соединение — ошибка, а не вечное ожидание', async () => {
+  const { server } = fakeSmtp(235, true);
+  await new Promise((r) => server.listen(0, r));
+  try {
+    await assert.rejects(mailerFor(server)({ to: 'a@prostor.test', subject: 's', text: 't' }), /smtp_closed/);
   } finally { server.close(); }
 });

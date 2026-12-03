@@ -1,7 +1,7 @@
 // Проверки устройства проекта: каталог, папки модулей и роли сходятся. Падает, если что-то добавили в одно место и забыли в другом.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import { MODULES, PAGES, ROLES, ROLE_IDS, ACCESS_ROLES, DEFAULT_ACCESS, LEGACY_ROLES } from '../../app/core/catalog.js';
@@ -44,4 +44,22 @@ test('ядро: у методов модулей нет одинаковых и�
   assert.equal(new Set(keys).size, keys.length, 'один адрес объявлен в двух модулях');
   for (const r of core.routes) assert.equal(typeof r.run, 'function', `${r.method} ${r.path} без обработчика`);
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, MIGRATIONS.length);
+});
+
+test('у каждого кода ошибки сервера есть понятный текст в интерфейсе', async () => {
+  const { ERRORS } = await import('../../app/core/ui.js');
+  // Все файлы ядра, включая модули, которые появятся позже
+  const src = ['http.js', 'core.js', ...readdirSync(new URL('../src/modules/', import.meta.url)).map((f) => `modules/${f}`)]
+    .map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
+  const codes = [...new Set([...src.matchAll(/CoreError\('([a-z_]+)'/g)].map((m) => m[1]))];
+  assert.ok(codes.length > 10);
+  for (const c of codes) assert.ok(ERRORS[c], `нет текста для ошибки ${c} в app/core/ui.js`);
+});
+
+test('подпись клика без личных данных: телефон и почта — только тип, цифры скрыты', async () => {
+  const { maskLabel } = await import('../../app/core/ui.js');
+  assert.equal(maskLabel('+7 900 111-22-33', 'tel:+79001112233'), 'звонок');
+  assert.equal(maskLabel('ivanov@prostor.ru', 'mailto:ivanov@prostor.ru'), 'письмо');
+  assert.equal(maskLabel('  Бриф   №1234 от 03.12 '), 'Бриф №#### от ##.##');
+  assert.equal(maskLabel('x'.repeat(100)).length, 80);
 });

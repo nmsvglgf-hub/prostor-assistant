@@ -20,8 +20,10 @@ export function legacyModule(id) {
     render: () => `<iframe class="legacy-frame" title="${esc(m.title)}" src="/legacy/index.html#${m.legacy}"></iframe>`,
     mount(root, { me }) {
       try {
-        localStorage.setItem('pa.role', JSON.stringify(legacyRole(id, me.role)));
-        sessionStorage.setItem('pa.unlocked', JSON.stringify(['rop', 'consultant', 'dev']));
+        // Замок сборки снимаем только с роли, в виде которой открыт раздел, — остальные её роли остаются под паролем сборки
+        const role = legacyRole(id, me.role);
+        localStorage.setItem('pa.role', JSON.stringify(role));
+        sessionStorage.setItem('pa.unlocked', JSON.stringify([role]));
       } catch {}
       const frame = root.querySelector('iframe');
       frame.addEventListener('load', () => {

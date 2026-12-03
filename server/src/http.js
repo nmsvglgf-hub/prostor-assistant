@@ -5,7 +5,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join, normalize, extname } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { CoreError } from './core.js';
-import { MODULE_IDS, PAGES } from '../../app/core/catalog.js';
+import { MODULE_IDS, PAGES, LEGACY_DATA } from '../../app/core/catalog.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -50,7 +50,8 @@ export function rateLimiter(limit, windowMs, now = Date.now) {
     const h = hits.get(key)?.filter((x) => t - x < windowMs) || [];
     h.push(t);
     hits.set(key, h);
-    if (hits.size > 50000) hits.clear();
+    // Переполнение: убираем только записи без свежих попыток — живые счётчики не обнуляются
+    if (hits.size > 50000) for (const [k, v] of hits) if (t - v.at(-1) >= windowMs) hits.delete(k);
     if (h.length > limit) throw new CoreError('too_many_requests', 429);
   };
 }
@@ -122,7 +123,15 @@ export function createApi(core, { staticDir = null, secureCookie = false } = {})
       if (rel.startsWith('..')) return send(404, { error: 'not_found' });
       // Сравнение без учёта регистра: на macOS и Windows /LEGACY/… открывает тот же файл, что /legacy/…
       const low = rel.toLowerCase();
-      if (low.startsWith('legacy/') && !PUBLIC_LEGACY.test(low)) me(req);
+      if (low.startsWith('legacy/') && !PUBLIC_LEGACY.test(low)) {
+        const user = me(req);
+        // Сборку открываем только во встроенном окне оболочки, а не отдельной страницей со своим меню и всеми разделами.
+        // shortcut: мешает случайному обходу, но не тому, кто скачает файлы сборки сам; полностью закроет перенос разделов в свои модули
+        if (low === 'legacy/index.html' && req.headers['sec-fetch-dest'] === 'document') return send(403, { error: 'forbidden' });
+        // Файл данных — только тем, у кого открыт раздел, который его читает
+        const data = Object.entries(LEGACY_DATA).find(([prefix]) => low.startsWith(`legacy/assets/${prefix}-`));
+        if (data && !core.me(user).modules.some((m) => data[1].includes(m))) return send(403, { error: 'forbidden' });
+      }
       const file = await files(rel);
       if (!file && low.startsWith('legacy/karta/')) {
         res.writeHead(302, { location: KARTA_ORIGIN + rel.slice('legacy/'.length) + url.search });

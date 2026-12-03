@@ -20,6 +20,8 @@ export function smtpMailer({ host, port = 465, user, pass, from, open = () => co
     const next = () => { i++; if (i < steps.length) sock.write(steps[i][0] + '\r\n'); };
     sock.setTimeout(20000, () => sock.destroy(new Error('smtp_timeout')));
     sock.on('error', reject);
+    // Сервер закрыл соединение молча на середине — ошибка, а не вечное ожидание (после успеха reject ничего не делает)
+    sock.on('close', () => reject(new Error('smtp_closed')));
     sock.on('data', (d) => {
       buf += d.toString('utf8');
       // Многострочный ответ: ждём строку вида «250 ...» (код и пробел)
