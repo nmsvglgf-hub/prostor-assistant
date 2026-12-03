@@ -1,0 +1,100 @@
+// Общие помощники интерфейса: запросы к ядру, экранирование, даты, тексты ошибок, поля пароля.
+import { icon } from './icons.js';
+
+export async function api(path, { method = 'GET', body, keepalive = false } = {}) {
+  const r = await fetch(path, {
+    method, keepalive, credentials: 'same-origin',
+    headers: body ? { 'content-type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || 'http_' + r.status), { code: data.error || 'http_' + r.status, status: r.status });
+  return data;
+}
+
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+
+// Всё время в интерфейсе — московское, на каком бы часовом поясе ни был компьютер сотрудника
+const MSK = { timeZone: 'Europe/Moscow' };
+export const mskTime = (ts) => new Date(ts).toLocaleTimeString('ru-RU', { ...MSK, hour: '2-digit', minute: '2-digit' });
+export const mskDate = (day) => new Date(day + 'T12:00:00+03:00').toLocaleDateString('ru-RU', { ...MSK, day: 'numeric', month: 'short' });
+
+export function when(ts) {
+  if (!ts) return '—';
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return 'только что';
+  if (m < 60) return `${m} мин назад`;
+  if (m < 24 * 60) return `${Math.round(m / 60)} ч назад`;
+  return new Date(ts).toLocaleString('ru-RU', { ...MSK, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' МСК';
+}
+
+// Генератор паролей: 14 знаков без похожих символов (0/O, 1/l/I), криптостойкий случайный выбор
+const ALPHABET = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function generatePassword(length = 14) {
+  const out = [];
+  const buf = new Uint32Array(1);
+  while (out.length < length) {
+    crypto.getRandomValues(buf);
+    // Отбрасываем хвост диапазона, чтобы все символы выпадали одинаково часто
+    if (buf[0] < Math.floor(2 ** 32 / ALPHABET.length) * ALPHABET.length) out.push(ALPHABET[buf[0] % ALPHABET.length]);
+  }
+  return out.join('');
+}
+
+export const ERRORS = {
+  bad_credentials: 'Неверная почта или пароль.',
+  locked: 'Слишком много неверных попыток — вход временно заблокирован. Каждая следующая блокировка дольше. Если пароль забыт, попросите разработчика выслать новый.',
+  blocked: 'Аккаунт отключён. Обратитесь к руководителю.',
+  bad_email: 'Проверьте адрес почты.',
+  not_corporate: 'Доступ выдаётся только на корпоративную почту.',
+  too_many_requests: 'Слишком много запросов с этого устройства. Подождите 10 минут.',
+  weak_password: 'Новый пароль — не короче 10 символов.',
+  last_owner: 'Нельзя отключить последнего владельца центра управления.',
+  forbidden: 'Нет доступа.',
+  exists: 'Такой аккаунт уже есть.',
+  bad_code: 'Неверный код. Проверьте письмо и введите код ещё раз.',
+  code_expired: 'Код устарел или попытки закончились. Войдите заново — придёт новый код.',
+  mail_failed: 'Не удалось отправить письмо. Попробуйте позже или сообщите разработчику.',
+  bad_phone: 'Проверьте номер: нужен российский, 10 или 11 цифр.',
+  bad_role: 'Неизвестная роль.'
+};
+export const errText = (e) => ERRORS[e?.code] || 'Не получилось. Попробуйте ещё раз.';
+
+// Тема — как в сборке ПРОСТОРа: атрибут data-pa-theme и ключ pa.theme (его же читают встроенные разделы)
+export function toggleTheme() {
+  const theme = document.documentElement.dataset.paTheme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('pa.theme', JSON.stringify(theme)); } catch {}
+  for (const doc of [document, ...[...document.querySelectorAll('iframe')].map((f) => f.contentDocument).filter(Boolean)]) {
+    doc.documentElement.dataset.paTheme = theme;
+  }
+}
+
+export async function logout() {
+  await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {});
+  location.assign('/');
+}
+
+// Глазок «показать / скрыть» у каждого поля пароля внутри root. Вызывать после отрисовки экрана.
+export function passwordEyes(root) {
+  root.querySelectorAll('input[type=password]:not([data-eye])').forEach((input) => {
+    input.dataset.eye = '';
+    const wrap = Object.assign(document.createElement('span'), { className: 'pass' });
+    input.replaceWith(wrap);
+    const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--ghost btn--icon pass__eye' });
+    btn.onclick = () => showPassword(input, input.type === 'password');
+    wrap.append(input, btn);
+    showPassword(input, false);
+  });
+}
+
+// Показать или скрыть пароль в поле и обновить его глазок (например, после «Сгенерировать»)
+export function showPassword(input, shown) {
+  input.type = shown ? 'text' : 'password';
+  const btn = input.parentElement.querySelector('.pass__eye');
+  if (!btn) return;
+  btn.setAttribute('aria-label', shown ? 'Скрыть пароль' : 'Показать пароль');
+  btn.setAttribute('aria-pressed', shown);
+  btn.title = btn.getAttribute('aria-label');
+  btn.innerHTML = icon(shown ? 'eye-off' : 'eye', 18);
+}

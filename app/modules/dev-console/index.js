@@ -1,0 +1,158 @@
+// Консоль разработчика: активность сотрудников, клики по модулям, последний вход, регистрация списком, новый пароль.
+import { api, esc, errText, when, mskTime, mskDate, generatePassword, showPassword } from '../../core/ui.js';
+import { MODULES, ROLE_IDS, roleTitle } from '../../core/catalog.js';
+import { icon } from '../../core/icons.js';
+
+const title = (id) => MODULES.find((m) => m.id === id)?.title || id;
+const tile = (ic, label, value, sub = '', viz = '') =>
+  `<div class="ig__tile"><span class="ig__label">${icon(ic, 14)}${esc(label)}</span><b class="ig__value tnum">${esc(value)}</b>${sub ? `<span class="ig__sub">${esc(sub)}</span>` : ''}${viz}</div>`;
+const rows = (list) => `<div class="ig__viz"><ul class="ig-rows">${list.map(([name, v, max]) =>
+  `<li title="${esc(name)}: ${v}"><span class="ig-rows__name">${esc(name)}</span><span class="ig-rows__bar"><i style="width:${max ? (v / max) * 100 : 0}%"></i></span><span class="ig-rows__val tnum">${v}</span></li>`).join('')}</ul></div>`;
+
+export default {
+  id: 'dev-console',
+  title: 'Консоль разработчика',
+  render: () => `<div class="page-head">
+      <div class="page-head__text"><span class="eyebrow">Разработчик</span><h1 class="h1">Консоль разработчика</h1>
+        <p class="lead">Кто пользуется ассистентом, какие разделы открывают и на что нажимают. Здесь же — регистрация сотрудников и новые пароли.</p></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="field__hint" data-updated aria-live="polite"></span>
+        <button class="btn btn--ghost btn--sm" type="button" data-refresh>Обновить</button>
+        <div class="seg" role="group" aria-label="Период">${[7, 30, 90].map((d) => `<button class="seg__btn" type="button" data-days="${d}" aria-pressed="${d === 30}">${d} дней</button>`).join('')}</div>
+      </div>
+    </div>
+    <section class="ig" aria-label="Сводка" data-kpis></section>
+    <div class="cols">
+      <section class="card card--pad"><h2 class="card__title">Разделы</h2><div class="table-scroll" data-modules></div></section>
+      <section class="card card--pad"><h2 class="card__title">Активность по дням</h2><div data-daily></div></section>
+    </div>
+    <section class="card card--pad" style="margin-bottom:16px"><h2 class="card__title">Сотрудники</h2><div class="table-scroll" data-users></div></section>
+    <section class="card card--pad" style="margin-bottom:16px" data-detail hidden></section>
+    <section class="card card--pad" style="margin-bottom:16px">
+      <h2 class="card__title">Новый сотрудник</h2>
+      <form class="stack" data-add autocomplete="off">
+        <div class="cols" style="margin:0">
+          <label class="field"><span class="field__label">Корпоративная почта</span><input class="input" name="email" type="email" required></label>
+          <label class="field"><span class="field__label">Имя и фамилия</span><input class="input" name="name"></label>
+          <label class="field"><span class="field__label">Уровень допуска</span><select class="select" name="role">${ROLE_IDS.map((r) => `<option value="${r}">${esc(roleTitle(r))}</option>`).join('')}</select></label>
+        </div>
+        <label class="field"><span class="field__label">Пароль</span>
+          <div style="display:flex;gap:8px"><input class="input" name="password" type="password" autocomplete="new-password" minlength="10" placeholder="Пусто — система придумает сама" data-pass>
+          <button class="btn btn--ghost" type="button" data-gen>Сгенерировать</button></div></label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="sendMail" checked> Отправить логин и пароль на почту</label>
+        <div><button class="btn btn--primary" type="submit">Добавить</button></div>
+        <div class="stack" data-add-out></div>
+      </form>
+    </section>
+    <section class="card card--pad">
+      <h2 class="card__title">Регистрация списком</h2>
+      <div class="stack">
+        <p class="field__hint">Строка — один сотрудник: <code>почта; имя; роль</code>. Роль — агент, консультант или РОП (по умолчанию агент). Пароль каждому уйдёт на почту. Роль «Разработчик» и владельца выдаёт только центр управления.</p>
+        <textarea class="textarea" data-lines aria-label="Список сотрудников" placeholder="ivanov@naprostore.ru; Иван Иванов; агент"></textarea>
+        <div><button class="btn btn--primary" type="button" data-bulk>Зарегистрировать</button></div>
+        <div class="stack" data-bulk-out></div>
+      </div>
+    </section>`,
+
+  mount(root) {
+    let days = 30;
+    const $ = (s) => root.querySelector(s);
+
+    async function load() {
+      const [users, s] = await Promise.all([api('/api/dev/users'), api('/api/dev/stats?days=' + days)]);
+      $('[data-updated]').textContent = `Обновлено в ${mskTime(s.now)} МСК`;
+      const byUser = Object.fromEntries(s.users.map((u) => [u.id, u]));
+      const total = s.modules.reduce((a, m) => a + m.opens + m.clicks, 0);
+      const top = s.modules.slice(0, 5);
+      const topMax = Math.max(0, ...top.map((m) => m.opens + m.clicks));
+      $('[data-kpis]').innerHTML =
+        tile('users', 'Сотрудников', users.length, `${users.filter((u) => u.isOwner).length} владельцев · ${users.filter((u) => u.blocked).length} отключено`) +
+        tile('activity', 'В сети сейчас', s.active, 'действовали за 15 минут') +
+        tile('click', 'Действий за период', total, `${s.users.length} активных за ${days} дн.`) +
+        tile('stats', 'Популярные разделы', '', '', top.length ? rows(top.map((m) => [title(m.module), m.opens + m.clicks, topMax])) : '<span class="ig__sub">Пока нет действий</span>');
+
+      $('[data-modules]').innerHTML = s.modules.length ? `<table class="table table--compact"><thead><tr><th>Раздел</th><th class="num">Открытий</th><th class="num">Кликов</th><th class="num">Людей</th></tr></thead><tbody>
+        ${s.modules.map((m) => `<tr><td>${esc(title(m.module))}</td><td class="num tnum">${m.opens}</td><td class="num tnum">${m.clicks}</td><td class="num tnum">${m.users}</td></tr>`).join('')}
+        </tbody></table>` : '<div class="empty" style="margin:0 20px 20px">За период действий нет.</div>';
+
+      const maxD = Math.max(0, ...s.daily.map((d) => d.events));
+      $('[data-daily]').innerHTML = s.daily.length
+        ? `<div class="daybars">${s.daily.map((d) => `<i title="${esc(mskDate(d.day))}: ${d.events} действий, ${d.users} чел." style="height:${Math.round((d.events / maxD) * 100)}%"></i>`).join('')}</div>
+           <p class="field__hint">${esc(mskDate(s.daily[0].day))} — ${esc(mskDate(s.daily.at(-1).day))}, дни по Москве</p>`
+        : '<div class="empty">Нет данных.</div>';
+
+      $('[data-users]').innerHTML = `<table class="table table--compact"><thead><tr><th>Сотрудник</th><th>Допуск</th><th>Последний вход</th><th>Последнее действие</th><th class="num">Открытий</th><th class="num">Кликов</th><th>Статус</th><th></th></tr></thead><tbody>
+        ${users.map((u) => {
+          const a = byUser[u.id] || { opens: 0, clicks: 0 };
+          const status = u.blocked ? '<span class="badge badge--bad">отключён</span>' : u.locked ? '<span class="badge badge--bad">блок за перебор</span>' : '<span class="badge badge--ok">активен</span>';
+          return `<tr><td><b>${esc(u.name || '—')}</b><div class="muted">${esc(u.email)}</div></td>
+            <td>${esc(roleTitle(u.role))}${u.isOwner ? '<div class="muted">владелец</div>' : ''}</td><td>${esc(when(u.lastLogin))}</td><td>${esc(when(a.lastAction || u.lastSeen))}</td>
+            <td class="num tnum">${a.opens}</td><td class="num tnum">${a.clicks}</td><td>${status}</td>
+            <td><div style="display:flex;gap:6px"><button class="btn btn--ghost btn--sm" type="button" data-detail-id="${u.id}">Активность</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-reset="${u.id}" data-email="${esc(u.email)}">Новый пароль</button></div></td></tr>`;
+        }).join('')}</tbody></table>`;
+    }
+
+    async function detail(id) {
+      const d = await api('/api/dev/users/' + encodeURIComponent(id));
+      const box = $('[data-detail]');
+      const list = (head, items, empty) => `<div><h3 class="field__label" style="margin:0 0 8px">${head}</h3>${items.length ? `<table class="table table--compact"><tbody>${items.join('')}</tbody></table>` : `<div class="empty">${empty}</div>`}</div>`;
+      box.hidden = false;
+      box.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><h2 class="card__title">${esc(d.user.name || d.user.email)}</h2><button class="btn btn--ghost btn--sm" type="button" data-close>Закрыть</button></div>
+        <div class="cols" style="margin:0">
+          ${list('По разделам', d.modules.map((m) => `<tr><td>${esc(title(m.module))}</td><td class="num tnum">${m.opens} откр.</td><td class="num tnum">${m.clicks} кл.</td><td class="muted">${esc(when(m.lastAction))}</td></tr>`), 'Нет действий')}
+          ${list('Частые клики', d.top.map((t) => `<tr><td class="muted">${esc(title(t.module))}</td><td>${esc(t.label)}</td><td class="num tnum">${t.n}</td></tr>`), 'Нет кликов')}
+          ${list('Последние действия', d.recent.slice(0, 15).map((r) => `<tr><td class="muted">${esc(when(r.at))}</td><td>${esc(title(r.module))}</td><td>${r.action === 'open' ? 'открыл раздел' : esc(r.label)}</td></tr>`), 'Пусто')}
+        </div>`;
+      box.querySelector('[data-close]').onclick = () => (box.hidden = true);
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    root.addEventListener('click', async (e) => {
+      const t = e.target.closest('button');
+      if (!t || !root.contains(t)) return;
+      if (t.hasAttribute('data-refresh')) load();
+      else if (t.hasAttribute('data-gen')) { $('[data-pass]').value = generatePassword(); showPassword($('[data-pass]'), true); }
+      else if (t.dataset.days) {
+        days = +t.dataset.days;
+        root.querySelectorAll('[data-days]').forEach((b) => b.setAttribute('aria-pressed', b === t));
+        load();
+      } else if (t.dataset.detailId) detail(t.dataset.detailId);
+      else if (t.dataset.reset) {
+        if (!confirm(`Выслать новый пароль на ${t.dataset.email}? Старый перестанет работать, блокировка за перебор снимется.`)) return;
+        t.disabled = true;
+        await api(`/api/dev/users/${encodeURIComponent(t.dataset.reset)}/reset`, { method: 'POST', body: {} }).then(load, (err) => alert(errText(err)));
+        t.disabled = false;
+      } else if (t.hasAttribute('data-bulk')) {
+        t.disabled = true;
+        try {
+          const { results } = await api('/api/dev/users/bulk', { method: 'POST', body: { lines: $('[data-lines]').value } });
+          const ok = results.filter((r) => r.ok).length;
+          $('[data-bulk-out]').innerHTML = `<div class="notice">Создано: ${ok} из ${results.length}.</div>` +
+            results.filter((r) => !r.ok).map((r) => `<div class="notice notice--warn">${esc(r.email || '(пусто)')}: ${esc(errText({ code: r.error }))}</div>`).join('');
+          if (ok) { $('[data-lines]').value = ''; load(); }
+        } catch (err) { $('[data-bulk-out]').innerHTML = `<div class="notice notice--warn">${esc(errText(err))}</div>`; }
+        t.disabled = false;
+      }
+    });
+    $('[data-add]').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const b = Object.fromEntries(new FormData(f));
+      const out = $('[data-add-out]');
+      try {
+        const r = await api('/api/dev/users', { method: 'POST', body: { ...b, sendMail: !!b.sendMail } });
+        const pass = b.password || r.password;
+        out.innerHTML = `<div class="notice">Сотрудник ${esc(b.email)} добавлен.${b.sendMail ? ' Логин и пароль ушли на почту.' : ''}
+          ${pass && !b.sendMail ? `<br>Пароль для передачи: <b class="tnum">${esc(pass)}</b> — больше он нигде не показывается.` : ''}</div>`;
+        f.reset();
+        load();
+      } catch (err) { out.innerHTML = `<div class="notice notice--warn">${esc(errText(err))}</div>`; }
+    };
+
+    // Сводка обновляется сама раз в минуту, пока вкладка открыта
+    const timer = setInterval(() => document.visibilityState === 'visible' && load().catch(() => {}), 60000);
+    addEventListener('pagehide', () => clearInterval(timer));
+    load().catch((err) => ($('[data-kpis]').innerHTML = `<div class="notice notice--warn">${esc(errText(err))}</div>`));
+  }
+};

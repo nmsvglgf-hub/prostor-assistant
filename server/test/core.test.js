@@ -1,0 +1,226 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { createCore, MAX_FAILED, LOCK_MS, lockDuration, mskDay } from '../src/core.js';
+import { createApi, rateLimiter } from '../src/http.js';
+import { legacyRole } from '../../app/core/catalog.js';
+
+function setup({ failMail = () => false, emailCodes = true } = {}) {
+  let t = Date.UTC(2026, 11, 3, 9, 0);
+  const sent = [];
+  const core = createCore({
+    db: new DatabaseSync(':memory:'), dataKey: randomBytes(32).toString('base64'), log: () => {},
+    mail: async (m) => { if (failMail(m)) throw new Error('smtp down'); sent.push(m); }, corpDomains: ['prostor.test'], emailCodes, now: () => t
+  });
+  const last = (email, re) => sent.findLast((m) => m.to === email && re.test(m.text)).text;
+  const passwordFor = (email) => last(email, /Пароль: /).match(/Пароль: (\S+)/)[1];
+  const codeFor = (email) => last(email, /Код /).match(/: (\d{6})/)[1];
+  // Полный вход: пароль → код с почты → сессия
+  const signIn = async (email, password = passwordFor(email)) => {
+    const { challenge } = await core.login({ login: email, password });
+    return core.session(core.verifyLogin({ challenge, code: codeFor(email) }).token);
+  };
+  const owner = async () => { await core.makeOwner('own@prostor.test'); return signIn('own@prostor.test'); };
+  return { core, sent, passwordFor, codeFor, signIn, owner, tick: (ms) => (t += ms) };
+}
+// Подождать фоновую работу (создание аккаунта после ответа)
+const settle = async (cond) => { for (let i = 0; i < 100 && !cond(); i++) await new Promise((r) => setTimeout(r, 10)); };
+
+test('доступ только с корпоративной почты; ответ не выдаёт, есть ли аккаунт', async () => {
+  const { core, sent } = setup();
+  await assert.rejects(core.requestAccess({ email: 'a@gmail.com' }), { code: 'not_corporate' });
+  assert.deepEqual(await core.requestAccess({ email: 'Anna@Prostor.test', name: 'Анна' }), { ok: true });
+  await settle(() => sent.length);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].text, /Логин: anna@prostor.test/);
+  assert.deepEqual(await core.requestAccess({ email: 'anna@prostor.test' }), { ok: true });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(sent.length, 1);
+});
+
+test('вход в два шага: без кода с почты сессии нет', async () => {
+  const { core, passwordFor, codeFor, signIn } = setup();
+  await core.createUser({ email: 'b@prostor.test' });
+  const { challenge } = await core.login({ login: 'b@prostor.test', password: passwordFor('b@prostor.test') });
+  assert.throws(() => core.session(challenge), { code: 'unauthorized' });
+  assert.throws(() => core.verifyLogin({ challenge, code: '000000' === codeFor('b@prostor.test') ? '111111' : '000000' }), { code: 'bad_code' });
+  const u = await signIn('b@prostor.test');
+  assert.equal(core.me(u).role, 'agent');
+  assert.ok(core.me(u).lastLogin);
+});
+
+test('коды с почты выключены: вход сразу по паролю, телефон меняется без кода', async () => {
+  const { core, passwordFor, sent } = setup({ emailCodes: false });
+  await core.createUser({ email: 'n@prostor.test' });
+  const { token } = await core.login({ login: 'n@prostor.test', password: passwordFor('n@prostor.test') });
+  assert.equal(core.me(core.session(token)).email, 'n@prostor.test');
+  assert.equal(sent.length, 1);
+  assert.doesNotMatch(sent[0].text, /одноразовый код/);
+  assert.deepEqual(await core.requestPhone(core.session(token), { phone: '89001112233' }), { phone: '79001112233' });
+});
+
+test('5 неверных попыток (пароль или код) — блокировка, каждая следующая вдвое дольше', async () => {
+  const { core, passwordFor, tick } = setup();
+  await core.createUser({ email: 'c@prostor.test' });
+  const bad = () => core.login({ login: 'c@prostor.test', password: 'wrong' });
+  for (let i = 1; i < MAX_FAILED; i++) await assert.rejects(bad(), { code: 'bad_credentials' });
+  await assert.rejects(bad(), { code: 'locked' });
+  await assert.rejects(core.login({ login: 'c@prostor.test', password: passwordFor('c@prostor.test') }), { code: 'locked' });
+  tick(LOCK_MS + 1);
+  // Неверные коды тоже считаются
+  const { challenge } = await core.login({ login: 'c@prostor.test', password: passwordFor('c@prostor.test') });
+  for (let i = 0; i < 4; i++) assert.throws(() => core.verifyLogin({ challenge, code: 'x' }), { code: 'bad_code' });
+  await assert.rejects(bad(), { code: 'locked' }); // 4 + 1 = 5
+  tick(LOCK_MS + 1);
+  await assert.rejects(core.login({ login: 'c@prostor.test', password: passwordFor('c@prostor.test') }), { code: 'locked' });
+  assert.equal(lockDuration(20), 24 * 3600 * 1000);
+});
+
+test('сбой почты: аккаунт не создаётся, код не выдаётся, пароль не меняется', async () => {
+  let down = false;
+  const { core, signIn, owner, passwordFor } = setup({ failMail: () => down });
+  const own = await owner();
+  down = true;
+  await assert.rejects(core.createUser({ email: 'd@prostor.test' }), { code: 'mail_failed' });
+  assert.ok(!core.users(own).some((u) => u.email === 'd@prostor.test'));
+  const { results } = await core.bulkRegister(own, { lines: 'e@prostor.test\nf@prostor.test' });
+  assert.deepEqual(results.map((r) => r.error), ['mail_failed', 'mail_failed']);
+  await assert.rejects(core.resetUserPassword(own, own.id), { code: 'mail_failed' });
+  await assert.rejects(core.login({ login: 'own@prostor.test', password: passwordFor('own@prostor.test') }), { code: 'mail_failed' });
+  down = false;
+  assert.ok(await signIn('own@prostor.test')); // старый пароль работает
+});
+
+test('кто что видит — галочки по ролям; разработчик видит всё; меняет только владелец', async () => {
+  const { core, signIn, owner } = setup();
+  const own = await owner();
+  for (const [e, role] of [['ag@prostor.test', 'agent'], ['co@prostor.test', 'consultant'], ['rp@prostor.test', 'rop'], ['dv@prostor.test', 'developer']]) await core.addUser(own, { email: e, role });
+  const [ag, co, rp, dv] = await Promise.all(['ag', 'co', 'rp', 'dv'].map((n) => signIn(`${n}@prostor.test`)));
+  const sees = (u, m) => core.me(u).modules.includes(m);
+  // Раздел только для РОП и консультанта
+  core.setAccess(own, { role: 'agent', module: 'deals', allowed: false });
+  core.setAccess(own, { role: 'consultant', module: 'brief', allowed: true });
+  assert.ok(!sees(ag, 'deals') && sees(co, 'deals') && sees(rp, 'deals'));
+  assert.ok(!sees(ag, 'brief') && sees(co, 'brief') && sees(rp, 'brief'));
+  // Разработчик видит всё, даже то, что ни одной роли не открыто
+  core.setAccess(own, { role: 'rop', module: 'karta', allowed: false });
+  assert.deepEqual(core.me(dv).modules.length, core.me(own).modules.length - 1);
+  assert.throws(() => core.setAccess(own, { role: 'developer', module: 'karta', allowed: false }), { code: 'bad_request' });
+  assert.throws(() => core.setAccess(rp, { role: 'agent', module: 'stats', allowed: true }), { code: 'forbidden' });
+  assert.throws(() => core.users(rp), { code: 'forbidden' });
+  assert.ok(core.access(own).log.some((l) => l.action === 'access.revoke' && l.target === 'deals'));
+  // Вид сборки не выше роли сотрудника
+  assert.equal(legacyRole('deals', 'agent'), 'agent');
+  assert.equal(legacyRole('stats', 'consultant'), 'agent');
+  assert.equal(legacyRole('karta', 'developer'), 'dev');
+});
+
+test('переход со старых «уровней» на галочки сохраняет настройки', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec("CREATE TABLE module_levels (module TEXT PRIMARY KEY, role TEXT NOT NULL); INSERT INTO module_levels VALUES ('stats', 'rop'), ('brief', 'consultant'), ('karta', 'developer')");
+  createCore({ db, dataKey: randomBytes(32).toString('base64'), mail: async () => {} });
+  const rows = db.prepare("SELECT role, module FROM role_modules WHERE module IN ('stats', 'brief', 'karta') ORDER BY module, role").all().map((r) => `${r.module}:${r.role}`);
+  assert.deepEqual(rows, ['brief:consultant', 'brief:rop', 'stats:rop']);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'module_levels'").get().n, 0);
+  // Повторный запуск ничего не перезаписывает, даже если владелец снял все галочки
+  db.exec('DELETE FROM role_modules');
+  createCore({ db, dataKey: randomBytes(32).toString('base64'), mail: async () => {} });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM role_modules').get().n, 0);
+});
+
+test('разработчик добавляет сотрудника: свой пароль или сгенерированный, с письмом или без', async () => {
+  const { core, signIn, owner, sent } = setup();
+  const own = await owner();
+  const before = sent.length;
+  const r = await core.addUser(own, { email: 'g@prostor.test', name: 'Глеб', role: 'rop', sendMail: false });
+  assert.equal(sent.length, before);
+  assert.equal(r.password.length, 12);
+  assert.ok(await signIn('g@prostor.test', r.password));
+  await assert.rejects(core.addUser(own, { email: 'h@prostor.test', password: 'short' }), { code: 'weak_password' });
+  await core.addUser(own, { email: 'h@prostor.test', password: 'MyOwnPass123' });
+  assert.match(sent.at(-1).text, /Пароль: MyOwnPass123/);
+  const rop = await signIn('g@prostor.test', r.password);
+  core.setAccess(own, { role: 'rop', module: 'dev-console', allowed: true });
+  await assert.rejects(core.addUser(rop, { email: 'i@prostor.test', role: 'developer' }), { code: 'forbidden' });
+});
+
+test('телефон меняется только по коду с почты', async () => {
+  const { core, signIn, codeFor } = setup();
+  await core.createUser({ email: 'p@prostor.test' });
+  const u = await signIn('p@prostor.test');
+  await assert.rejects(core.requestPhone(u, { phone: '123' }), { code: 'bad_phone' });
+  const { challenge } = await core.requestPhone(u, { phone: '8 (900) 111-22-33' });
+  assert.throws(() => core.confirmPhone(u, { challenge, code: 'x' }), { code: 'bad_code' });
+  assert.equal(core.me(u).phone, null);
+  assert.deepEqual(core.confirmPhone(u, { challenge, code: codeFor('p@prostor.test') }), { phone: '79001112233' });
+});
+
+test('клики считаются по дням по Москве; старые события чистятся', async () => {
+  const { core, signIn, owner, tick } = setup();
+  const own = await owner();
+  await core.createUser({ email: 'ag@prostor.test' });
+  const ag = await signIn('ag@prostor.test');
+  tick(Date.UTC(2026, 11, 3, 22, 30) - Date.UTC(2026, 11, 3, 9, 0)); // 01:30 по Москве 4 декабря
+  core.track(ag, { events: [
+    { module: 'promo', action: 'open' }, { module: 'promo', action: 'click', label: 'Создать промо' },
+    { module: 'dev-console', action: 'open' }, { module: 'promo', action: 'hack' }
+  ] });
+  const s = core.stats(own, { days: 7 });
+  assert.deepEqual(s.modules.map((m) => ({ ...m })), [{ module: 'promo', opens: 1, clicks: 1, users: 1 }]);
+  assert.deepEqual(s.daily.map((d) => d.day), ['2026-12-04']);
+  assert.equal(mskDay(Date.UTC(2026, 11, 3, 20, 59)), '2026-12-03');
+  assert.equal(core.userActivity(own, ag.id).top[0].label, 'Создать промо');
+  tick(91 * 86400000);
+  core.track(ag, { events: [] });
+  assert.equal(core.userActivity(own, ag.id).recent.length, 0);
+  assert.equal(core.userActivity(own, ag.id).modules[0].clicks, 1); // сводка по дням остаётся
+});
+
+test('центр управления: только владельцы, последнего владельца не убрать', async () => {
+  const { core, signIn, owner } = setup();
+  const own = await owner();
+  await core.createUser({ email: 'ag@prostor.test' });
+  const ag = await signIn('ag@prostor.test');
+  assert.throws(() => core.access(ag), { code: 'forbidden' });
+  assert.throws(() => core.setUser(ag, ag.id, { isOwner: true }), { code: 'forbidden' });
+  assert.throws(() => core.setUser(own, own.id, { isOwner: false }), { code: 'last_owner' });
+  core.setUser(own, ag.id, { blocked: true });
+  assert.throws(() => core.session('anything'), { code: 'unauthorized' });
+  assert.ok(core.access(own).log.some((l) => l.action === 'user.block'));
+});
+
+test('лимит запросов — по связке «адрес + почта»', () => {
+  const limit = rateLimiter(2, 1000, () => 0);
+  limit('1.1.1.1|a@x'); limit('1.1.1.1|a@x');
+  assert.throws(() => limit('1.1.1.1|a@x'), { code: 'too_many_requests' });
+  limit('1.1.1.1|b@x'); // коллега из того же офиса не заблокирован
+});
+
+test('HTTP: страницы по адресам, вход в два шага, разделы ПРОСТОРа только после входа и без учёта регистра', async () => {
+  const { core, passwordFor, codeFor } = setup();
+  await core.createUser({ email: 'h@prostor.test' });
+  const server = createApi(core, { staticDir: fileURLToPath(new URL('../../app/', import.meta.url)) }).listen(0);
+  const base = `http://localhost:${server.address().port}`;
+  const post = (path, body, cookie) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie && { cookie }) }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await fetch(base + '/legacy/index.html')).status, 401);
+    assert.equal((await fetch(base + '/LEGACY/index.html')).status, 401);
+    assert.equal((await fetch(base + '/legacy/assets/index-II-ftO6O.css')).status, 200);
+    assert.equal((await fetch(base + '/stats')).status, 200);
+    assert.equal((await fetch(base + '/%E0%A4%A')).status, 404);
+    assert.equal((await fetch(base + '/api/auth/login', { method: 'POST', body: 'login=h@prostor.test' })).status, 415);
+    const step1 = await post('/api/auth/login', { login: 'h@prostor.test', password: passwordFor('h@prostor.test') });
+    assert.equal(step1.headers.get('set-cookie'), null);
+    const { challenge } = await step1.json();
+    const step2 = await post('/api/auth/code', { challenge, code: codeFor('h@prostor.test') });
+    const cookie = step2.headers.get('set-cookie');
+    assert.match(cookie, /HttpOnly; SameSite=Strict/);
+    const legacy = await fetch(base + '/legacy/index.html', { headers: { cookie: cookie.split(';')[0], 'accept-encoding': 'gzip' } });
+    assert.equal(legacy.status, 200);
+    assert.equal(legacy.headers.get('content-encoding'), 'gzip');
+    const again = await fetch(base + '/legacy/index.html', { headers: { cookie: cookie.split(';')[0], 'if-none-match': legacy.headers.get('etag') } });
+    assert.equal(again.status, 304);
+  } finally { server.close(); }
+});

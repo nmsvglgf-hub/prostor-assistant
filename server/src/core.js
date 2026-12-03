@@ -1,0 +1,97 @@
+// Ядро «Ассистента по новостройкам»: собирает общие инструменты (ctx) и подключает модули из server/src/modules/.
+// Каждый модуль — одна область: свои методы и свои адреса API. Модули не вызывают друг друга — общее только в ctx.
+// Новый модуль: файл в modules/ по образцу (export default (ctx) => ({ api, routes })) и строка в MODULES ниже.
+// Работает с любой базой с интерфейсом node:sqlite (prepare/get/all/run); HTTP — отдельно, в http.js.
+import { readFileSync } from 'node:fs';
+import { makeCipher, normalizeEmail } from './crypto.js';
+import { ROLES, MODULE_IDS, CONTROL_ID } from '../../app/core/catalog.js';
+import { CoreError, EVENTS_KEEP_MS } from './kit.js';
+import { migrate } from './migrations.js';
+import auth from './modules/auth.js';
+import users from './modules/users.js';
+import access from './modules/access.js';
+import activity from './modules/activity.js';
+
+export * from './kit.js';
+
+const MODULES = [auth, users, access, activity];
+const CLEAN_STEP_MS = 60 * 60 * 1000;
+
+// emailCodes — подтверждение кодом на корпоративную почту: второй шаг входа и смена телефона.
+// Пока выключено (решение владельца 2026-12-03): почта ещё не подключена. Включается PA_EMAIL_CODES=1 в server/.env,
+// код и интерфейс для него на месте (modules/auth.js).
+export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', emailCodes = false, now = () => Date.now(), log = console.error }) {
+  db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+  migrate(db);
+  const c = makeCipher(dataKey);
+  const one = (sql, ...a) => db.prepare(sql).get(...a);
+  const all = (sql, ...a) => db.prepare(sql).all(...a);
+  const run = (sql, ...a) => db.prepare(sql).run(...a);
+  const tx = (fn) => {
+    db.exec('BEGIN IMMEDIATE');
+    try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+  };
+
+  const domains = corpDomains.map((d) => d.trim().toLowerCase()).filter(Boolean);
+  const emailOf = (u) => c.decrypt(u.email_enc);
+
+  // Кто что видит: галочки по ролям; роль с seesAll — все разделы; владелец — ещё и центр управления.
+  const modulesOf = (u) => {
+    if (u.is_owner) return [...MODULE_IDS, CONTROL_ID];
+    if (ROLES[u.role]?.seesAll) return [...MODULE_IDS];
+    const mine = new Set(all('SELECT module FROM role_modules WHERE role = ?', u.role).map((x) => x.module));
+    return MODULE_IDS.filter((m) => mine.has(m));
+  };
+
+  let cleanedAt = 0;
+  const ctx = {
+    db, one, all, run, tx, cipher: c, now, log, appUrl, emailCodes,
+
+    // Корпоративная почта: проверка формата и домена
+    corporate(raw) {
+      const e = normalizeEmail(raw);
+      if (!e) throw new CoreError('bad_email');
+      if (domains.length && !domains.includes(e.split('@')[1])) throw new CoreError('not_corporate');
+      return e;
+    },
+    byEmail: (e) => one('SELECT * FROM users WHERE email_idx = ?', c.index(e)),
+    byId: (id) => one('SELECT * FROM users WHERE id = ?', String(id)) || (() => { throw new CoreError('not_found', 404); })(),
+    emailOf,
+    publicUser: (u) => ({
+      id: u.id, email: emailOf(u), name: u.name, role: u.role, roleTitle: ROLES[u.role]?.title || u.role,
+      isOwner: !!u.is_owner, blocked: !!u.blocked, locked: u.locked_until > now(),
+      createdAt: u.created_at, lastLogin: u.last_login, lastSeen: u.last_seen
+    }),
+    audit: (actor, action, target, detail = '') => run('INSERT INTO audit (actor_id, action, target, detail, at) VALUES (?, ?, ?, ?, ?)', actor?.id || null, action, target, detail, now()),
+
+    modulesOf,
+    need(u, module) { if (!modulesOf(u).includes(module)) throw new CoreError('forbidden', 403); },
+    owner(u) { if (!u.is_owner) throw new CoreError('forbidden', 403); },
+
+    // Письмо не ушло — действие отменяется, а не оставляет сотрудника без пароля или кода
+    async send(to, subject, text) {
+      try { await mail({ to, subject, text }); } catch (e) { log('mail:', e.message); throw new CoreError('mail_failed', 502); }
+    },
+
+    // Уборка устаревшего не чаще раза в час: сессии, коды, сырые события старше 90 дней (сводка по дням остаётся)
+    cleanup() {
+      if (now() - cleanedAt < CLEAN_STEP_MS) return;
+      cleanedAt = now();
+      run('DELETE FROM sessions WHERE expires_at < ?', now());
+      run('DELETE FROM codes WHERE expires_at < ?', now());
+      run('DELETE FROM events WHERE at < ?', now() - EVENTS_KEEP_MS);
+    }
+  };
+
+  // Сборка: методы всех модулей в одном объекте ядра, адреса — в core.routes для http.js
+  const core = { routes: [] };
+  for (const make of MODULES) {
+    const { api, routes = [] } = make(ctx);
+    for (const name of Object.keys(api)) {
+      if (name in core) throw new Error(`Метод ${name} объявлен в двух модулях ядра`);
+      core[name] = api[name];
+    }
+    core.routes.push(...routes);
+  }
+  return core;
+}
