@@ -35,7 +35,7 @@ export const MODULES = [
   { id: 'rental', title: 'Аналитика аренды', group: 'main', legacy: 'rental' },
   { id: 'duty', title: 'График дежурств', group: 'main', legacy: 'duty' },
   { id: 'erz', title: 'Рейтинг застройщиков', group: 'main', legacy: 'erz' },
-  { id: 'karta', title: 'Карта новостроек', group: 'main', legacy: 'karta' },
+  { id: 'karta', title: 'Карта новостроек', group: 'main' }, // свой раздел: app/modules/karta (Яндекс Карты)
   { id: 'brief', title: 'Бриф клиента', group: 'tools', sub: 'Работа', legacy: 'brief' },
   { id: 'process', title: 'Регламент и скрипт', group: 'tools', sub: 'База знаний компании', legacy: 'process' },
   { id: 'speech', title: 'Почему через ПРОСТОР', group: 'tools', sub: 'База знаний компании', legacy: 'speech' },
@@ -58,7 +58,7 @@ const AGENT = ['dashboard', 'promo', 'tours', 'dev-contacts', 'stats', 'deals', 
 export const DEFAULT_ACCESS = {
   agent: AGENT,
   consultant: [...AGENT, 'consult-dash'],
-  rop: MODULES.filter((m) => m.legacy && m.id !== 'karta').map((m) => m.id)
+  rop: MODULES.filter((m) => m.legacy).map((m) => m.id)
 };
 
 // Какие разделы есть у каждой роли внутри сборки ПРОСТОРа (у неё свои роли). Нужны, чтобы открыть раздел
@@ -66,14 +66,14 @@ export const DEFAULT_ACCESS = {
 export const LEGACY_ROLES = {
   agent: AGENT,
   consultant: ['dashboard', 'consult-dash'],
-  rop: MODULES.filter((m) => m.legacy && m.id !== 'karta').map((m) => m.id),
-  dev: ['dashboard', 'karta', 'stories', 'calculator', 'commission', 'brief', 'process', 'speech', 'installments', 'no-pv', 'granel', 'consult-dash', 'sources']
+  rop: MODULES.filter((m) => m.legacy).map((m) => m.id),
+  dev: ['dashboard', 'stories', 'calculator', 'commission', 'brief', 'process', 'speech', 'installments', 'no-pv', 'granel', 'consult-dash', 'sources']
 };
 
-// Файлы данных сборки и разделы, которые их загружают (найдено в коде сборки: карта, сделки и аренда читают сделки).
+// Файлы данных сборки и разделы, которые их загружают (найдено в коде сборки: сделки и аренда читают сделки).
 // Сервер отдаёт такой файл, только если у сотрудника открыт хотя бы один из этих разделов.
 // Остальные данные лежат в общем файле index-*.js и закроются, когда раздел будет переписан своим модулем.
-export const LEGACY_DATA = { deals: ['deals', 'rental', 'karta'], erz: ['erz'] };
+export const LEGACY_DATA = { deals: ['deals', 'rental'], erz: ['erz'] };
 
 // Внутри сборки есть свои роли (pa.role в localStorage) с паролем и своим набором разделов.
 // Допуск решает наше ядро; роль сборки выбираем так, чтобы показать вид не выше уровня сотрудника:

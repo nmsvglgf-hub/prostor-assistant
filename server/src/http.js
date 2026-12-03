@@ -1,5 +1,5 @@
 // HTTP API ядра поверх node:http. Ответы — JSON. Сессия — cookie HttpOnly, SameSite=Strict.
-// Статика: у каждого раздела свой адрес (/stats, /dev-console…) — отдельная страница, грузит только свой модуль.
+// Статика: у каждого раздела свой адрес (/stats, /dev-console…) — на любой из них отдаётся один каркас index.html.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, normalize, extname } from 'node:path';
@@ -9,14 +9,14 @@ import { MODULE_IDS, PAGES, LEGACY_DATA } from '../../app/core/catalog.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2'
+  '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2'
 };
 const COMPRESS = new Set(['.html', '.js', '.css', '.json', '.svg']);
 const COOKIE = 'pa_session';
 const MAX_BODY = 64 * 1024;
 const SESSION_SEC = 12 * 3600;
-// Тяжёлые данные карты не лежат в проекте — берём с опубликованной сборки ПРОСТОРа
-// shortcut: внешний адрес на время альфы; при переезде на свои серверы положить karta/ рядом и убрать редирект
+// Фиды, фото и галереи карты забирает на сервер server/src/karta-sync.js. Пока не забрал — обложки и фиды берём с опубликованной сборки ПРОСТОРа.
+// shortcut: запасной внешний адрес на время альфы; на своих серверах после первого karta-sync его можно убрать
 const KARTA_ORIGIN = 'https://yushkaaa1818-max.github.io/trade-in-prostor/assistant/';
 // Адреса страниц: любой раздел каталога, профиль, центр управления, вход
 const PAGE_IDS = new Set([...MODULE_IDS, ...PAGES, 'login']);
@@ -48,15 +48,17 @@ export function rateLimiter(limit, windowMs, now = Date.now) {
   return (key) => {
     const t = now();
     const h = hits.get(key)?.filter((x) => t - x < windowMs) || [];
-    h.push(t);
     hits.set(key, h);
+    // Сверх лимита попытки не копим — иначе список растёт и каждый запрос перебирает его целиком
+    if (h.length >= limit) throw new CoreError('too_many_requests', 429);
+    h.push(t);
     // Переполнение: убираем только записи без свежих попыток — живые счётчики не обнуляются
     if (hits.size > 50000) for (const [k, v] of hits) if (t - v.at(-1) >= windowMs) hits.delete(k);
-    if (h.length > limit) throw new CoreError('too_many_requests', 429);
   };
 }
 
-// Статика с gzip и проверкой изменений (ETag): сжатая копия держится в памяти, пока файл не поменялся
+// Статика с gzip и проверкой изменений (ETag): текстовые файлы (с сжатой копией) держатся в памяти, пока не поменялись.
+// Картинки в память не кладём — их сотни мегабайт (фото карты); читаются с диска, браузер кеширует их сам.
 function staticFiles(dir) {
   const cache = new Map();
   return async (rel) => {
@@ -68,13 +70,15 @@ function staticFiles(dir) {
     const raw = await readFile(path);
     const ext = extname(rel);
     const file = { mtime: st.mtimeMs, raw, gz: COMPRESS.has(ext) ? gzipSync(raw) : null, etag: `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`, type: TYPES[ext] || 'application/octet-stream' };
-    cache.set(path, file);
+    if (file.gz) cache.set(path, file);
     return file;
   };
 }
 
 export function createApi(core, { staticDir = null, secureCookie = false } = {}) {
   const authLimit = rateLimiter(20, 10 * 60 * 1000);
+  // Запрос доступа: почту можно менять бесконечно, поэтому ещё и лимит на один адрес — не больше 10 в час
+  const ipLimit = rateLimiter(10, 60 * 60 * 1000);
   const tokenOf = (req) => (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || null;
   const setSession = (res, t, maxAgeSec) => res.setHeader('set-cookie', `${COOKIE}=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`);
   const me = (req) => core.session(tokenOf(req));
@@ -105,6 +109,7 @@ export function createApi(core, { staticDir = null, secureCookie = false } = {})
         const body = req.method === 'GET' ? {} : await readJson(req);
         // Ограничение частоты: адрес + поле (почта), см. rateLimiter
         if (r.limit) authLimit(`${req.socket.remoteAddress}|${String(body?.[r.limit] || '').trim().toLowerCase()}`);
+        if (r.ipLimit) ipLimit(req.socket.remoteAddress);
         const token = tokenOf(req);
         const out = await r.run({
           body, token, query: url.searchParams,
@@ -132,14 +137,18 @@ export function createApi(core, { staticDir = null, secureCookie = false } = {})
         const data = Object.entries(LEGACY_DATA).find(([prefix]) => low.startsWith(`legacy/assets/${prefix}-`));
         if (data && !core.me(user).modules.some((m) => data[1].includes(m))) return send(403, { error: 'forbidden' });
       }
+      // Данные своего раздела (modules/<id>/data, у карты ещё фото и фиды) — только тем, у кого раздел открыт
+      const own = low.match(/^modules\/([^/]+)\/(data|img|gal|feeds|media)\//);
+      if (own && !core.me(me(req)).modules.includes(own[1])) return send(403, { error: 'forbidden' });
       const file = await files(rel);
-      if (!file && low.startsWith('legacy/karta/')) {
-        res.writeHead(302, { location: KARTA_ORIGIN + rel.slice('legacy/'.length) + url.search });
+      if (!file && own?.[1] === 'karta' && ['img', 'feeds'].includes(own[2])) {
+        res.writeHead(302, { location: KARTA_ORIGIN + 'karta/' + rel.slice('modules/karta/'.length) + url.search });
         return res.end();
       }
       if (!file) return send(404, { error: 'not_found' });
       // Файлы сборки с хешем в имени не меняются — кешируем надолго; остальное браузер сверяет по ETag
-      const immutable = low.startsWith('legacy/assets/');
+      // Имя = хеш содержимого (сборка, фото карты) — не меняется, кешируем на год
+      const immutable = low.startsWith('legacy/assets/') || low.startsWith('modules/karta/media/');
       const h = { ...headers, 'content-type': file.type, etag: file.etag, vary: 'accept-encoding',
         'cache-control': immutable ? 'private, max-age=31536000, immutable' : 'private, no-cache' };
       if (req.headers['if-none-match'] === file.etag) { res.writeHead(304, h); return res.end(); }

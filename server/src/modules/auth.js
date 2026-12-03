@@ -11,15 +11,15 @@ export default function auth(ctx) {
   const { one, run, now, cipher: c, emailCodes } = ctx;
 
   // Неверный пароль или код: считаем подряд, на пятом — блокировка с растущим штрафом
+  // Счётчик растёт в самой базе: параллельные неверные пароли не перезаписывают друг друга
   function failAttempt(u, code) {
-    const failed = u.failed + 1;
+    const { failed } = one('UPDATE users SET failed = failed + 1 WHERE id = ? RETURNING failed', u.id);
     if (failed >= MAX_FAILED) {
-      const lockouts = u.lockouts + 1;
-      run('UPDATE users SET failed = 0, lockouts = ?, locked_until = ? WHERE id = ?', lockouts, now() + lockDuration(lockouts), u.id);
+      const { lockouts } = one('UPDATE users SET failed = 0, lockouts = lockouts + 1 WHERE id = ? RETURNING lockouts', u.id);
+      run('UPDATE users SET locked_until = ? WHERE id = ?', now() + lockDuration(lockouts), u.id);
       ctx.audit(null, 'user.locked', u.id, String(lockouts));
       throw new CoreError('locked', 429);
     }
-    run('UPDATE users SET failed = ? WHERE id = ?', failed, u.id);
     throw new CoreError(code, 401);
   }
 

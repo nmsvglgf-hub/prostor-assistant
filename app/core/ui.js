@@ -76,6 +76,19 @@ export function maskLabel(text, href = '') {
 
 export const errText = (e) => ERRORS[e?.code] || 'Не получилось. Попробуйте ещё раз.';
 
+// Сообщения на экранах: notice — разметка плашки, say — показать текст или ошибку в готовой плашке (el)
+export const notice = (text, warn = false) => `<div class="notice${warn ? ' notice--warn' : ''}"${warn ? ' role="alert"' : ''}>${esc(text)}</div>`;
+export function say(el, msg, warn = msg instanceof Error) {
+  el.hidden = false;
+  el.classList.toggle('notice--warn', warn);
+  el.textContent = msg instanceof Error ? errText(msg) : msg;
+}
+// Кнопка на время запроса неактивна — двойной клик не отправит действие дважды
+export async function busy(btn, fn) {
+  btn.disabled = true;
+  try { return await fn(); } finally { btn.disabled = false; }
+}
+
 // Тема — как в сборке ПРОСТОРа: атрибут data-pa-theme и ключ pa.theme (его же читают встроенные разделы)
 export function toggleTheme() {
   const theme = document.documentElement.dataset.paTheme === 'dark' ? 'light' : 'dark';

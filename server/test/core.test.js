@@ -78,6 +78,13 @@ test('5 неверных попыток (пароль или код) — бло�
   assert.equal(lockDuration(20), 24 * 3600 * 1000);
 });
 
+test('20 неверных паролей одновременно — блокировка, а не одна ошибка на всех', async () => {
+  const { core } = setup({ emailCodes: false });
+  await core.createUser({ email: 'p@prostor.test' });
+  const r = await Promise.allSettled(Array.from({ length: 20 }, () => core.login({ login: 'p@prostor.test', password: 'wrong' })));
+  assert.ok(r.some((x) => x.reason?.code === 'locked'));
+});
+
 test('сбой почты: аккаунт не создаётся, код не выдаётся, пароль не меняется', async () => {
   let down = false;
   const { core, signIn, owner, passwordFor } = setup({ failMail: () => down });
@@ -85,8 +92,9 @@ test('сбой почты: аккаунт не создаётся, код не �
   down = true;
   await assert.rejects(core.createUser({ email: 'd@prostor.test' }), { code: 'mail_failed' });
   assert.ok(!core.users(own).some((u) => u.email === 'd@prostor.test'));
-  const { results } = await core.bulkRegister(own, { lines: 'e@prostor.test\nf@prostor.test' });
-  assert.deepEqual(results.map((r) => r.error), ['mail_failed', 'mail_failed']);
+  const { job } = core.bulkRegister(own, { lines: 'e@prostor.test\nf@prostor.test\ng@prostor.test; Г; Разработчик' });
+  await settle(() => core.bulkStatus(own, job).done);
+  assert.deepEqual(core.bulkStatus(own, job).results.map((r) => r.error), ['mail_failed', 'mail_failed', 'bad_role']);
   await assert.rejects(core.resetUserPassword(own, own.id), { code: 'mail_failed' });
   await assert.rejects(core.login({ login: 'own@prostor.test', password: passwordFor('own@prostor.test') }), { code: 'mail_failed' });
   down = false;
@@ -114,7 +122,7 @@ test('кто что видит — галочки по ролям; разраб�
   // Вид сборки не выше роли сотрудника
   assert.equal(legacyRole('deals', 'agent'), 'agent');
   assert.equal(legacyRole('stats', 'consultant'), 'agent');
-  assert.equal(legacyRole('karta', 'developer'), 'dev');
+  assert.equal(legacyRole('consult-dash', 'agent'), 'consultant'); // ниже нет — ближайшая выше
 });
 
 test('переход со старых «уровней» на галочки сохраняет настройки', () => {
@@ -189,6 +197,9 @@ test('центр управления: только владельцы, посл
   assert.throws(() => core.access(ag), { code: 'forbidden' });
   assert.throws(() => core.setUser(ag, ag.id, { isOwner: true }), { code: 'forbidden' });
   assert.throws(() => core.setUser(own, own.id, { isOwner: false }), { code: 'last_owner' });
+  // Ошибка — правка не применена целиком: роль не сменилась
+  assert.throws(() => core.setUser(own, own.id, { role: 'agent', blocked: true }), { code: 'last_owner' });
+  assert.equal(core.me(own).role, 'developer');
   core.setUser(own, ag.id, { blocked: true });
   assert.throws(() => core.session('anything'), { code: 'unauthorized' });
   assert.ok(core.access(own).log.some((l) => l.action === 'user.block'));
@@ -199,6 +210,10 @@ test('лимит запросов — по связке «адрес + почт�
   limit('1.1.1.1|a@x'); limit('1.1.1.1|a@x');
   assert.throws(() => limit('1.1.1.1|a@x'), { code: 'too_many_requests' });
   limit('1.1.1.1|b@x'); // коллега из того же офиса не заблокирован
+  // Поток запросов сверх лимита не копится: 100 000 отказов — быстро, а не минуты
+  const t0 = performance.now();
+  for (let i = 0; i < 100000; i++) assert.throws(() => limit('1.1.1.1|a@x'));
+  assert.ok(performance.now() - t0 < 3000);
 });
 
 test('HTTP: страницы по адресам, вход в два шага, разделы ПРОСТОРа только после входа и без учёта регистра', async () => {
@@ -246,5 +261,57 @@ test('HTTP: файлы данных сборки — только тем, у к�
     assert.equal(await get('/legacy/assets/deals-D6O5VUDJ.js'), 200);
     assert.equal(await get('/legacy/index.html', { 'sec-fetch-dest': 'document' }), 403);
     assert.equal(await get('/legacy/index.html', { 'sec-fetch-dest': 'iframe' }), 200);
+  } finally { server.close(); }
+});
+
+test('копия базы: одна в день по Москве, старые сверх лимита удаляются, копия открывается', async () => {
+  const { mkdtempSync, readdirSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { backupNow } = await import('../src/backup.js');
+  const { core, owner } = setup();
+  await owner();
+  const dir = mkdtempSync(join(tmpdir(), 'pa-backup-'));
+  for (const d of ['2026-11-01', '2026-11-02', '2026-11-03']) writeFileSync(join(dir, `assistant-${d}.db`), '');
+  let t = Date.UTC(2026, 11, 3, 22, 0); // 01:00 по Москве — уже 4 декабря
+  const file = backupNow(core, dir, 2, () => t);
+  assert.match(file, /assistant-2026-12-04\.db$/);
+  assert.equal(backupNow(core, dir, 2, () => t), null);
+  assert.deepEqual(readdirSync(dir).sort(), ['assistant-2026-11-03.db', 'assistant-2026-12-04.db']);
+  assert.equal(new DatabaseSync(file).prepare('SELECT COUNT(*) AS n FROM users').get().n, 1);
+});
+
+test('центр управления берёт сотрудников своим адресом: разработчику без владельца — нет', async () => {
+  const { core, signIn, owner } = setup();
+  const own = await owner();
+  await core.addUser(own, { email: 'dv@prostor.test', role: 'developer' });
+  const dv = await signIn('dv@prostor.test');
+  assert.equal(core.people(own).length, 2);
+  assert.throws(() => core.people(dv), { code: 'forbidden' });
+  assert.equal(core.users(dv).length, 2); // консоль разработчика при этом работает
+});
+
+test('HTTP: карта новостроек — данные, фото и фиды только с доступом к разделу', async () => {
+  const { core, owner, passwordFor } = setup({ emailCodes: false });
+  const own = await owner();
+  await core.createUser({ email: 'ag@prostor.test' });
+  core.setAccess(own, { role: 'agent', module: 'karta', allowed: false });
+  const server = createApi(core, { staticDir: fileURLToPath(new URL('../../app/', import.meta.url)) }).listen(0);
+  const base = `http://localhost:${server.address().port}`;
+  try {
+    const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'ag@prostor.test', password: passwordFor('ag@prostor.test') }) });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const get = (p, c = cookie) => fetch(base + p, { headers: { cookie: c }, redirect: 'manual' });
+    assert.equal((await get('/modules/karta/data/karta.json', '')).status, 401);
+    assert.equal((await get('/modules/karta/data/karta.json')).status, 403);
+    assert.equal((await get('/Modules/Karta/Data/karta.json')).status, 403);
+    assert.equal((await get('/modules/karta/img/1.jpg')).status, 403);
+    assert.equal((await get('/modules/karta/page.html')).status, 200); // разметка без данных
+    core.setAccess(own, { role: 'agent', module: 'karta', allowed: true });
+    const data = await (await get('/modules/karta/data/karta.json')).json();
+    assert.ok(data.DATA.items.length > 400 && data.DATA.items.every((it) => typeof it.la === 'number' && typeof it.lo === 'number'));
+    // обложки ещё нет на сервере (karta-sync не забрал) — запасной адрес сборки ПРОСТОРа
+    assert.equal((await get('/modules/karta/img/99999.jpg')).headers.get('location'), 'https://yushkaaa1818-max.github.io/trade-in-prostor/assistant/karta/img/99999.jpg');
+    assert.equal((await get('/modules/karta/media/x.webp')).status, 404);
   } finally { server.close(); }
 });

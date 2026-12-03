@@ -1,5 +1,5 @@
 // Консоль разработчика: активность сотрудников, клики по модулям, последний вход, регистрация списком, новый пароль.
-import { api, esc, errText, when, mskTime, mskDate, generatePassword, showPassword } from '../../core/ui.js';
+import { api, esc, errText, when, mskTime, mskDate, generatePassword, showPassword, notice, busy } from '../../core/ui.js';
 import { MODULES, ROLE_IDS, roleTitle } from '../../core/catalog.js';
 import { icon } from '../../core/icons.js';
 
@@ -120,19 +120,25 @@ export default {
       } else if (t.dataset.detailId) detail(t.dataset.detailId);
       else if (t.dataset.reset) {
         if (!confirm(`Выслать новый пароль на ${t.dataset.email}? Старый перестанет работать, блокировка за перебор снимется.`)) return;
-        t.disabled = true;
-        await api(`/api/dev/users/${encodeURIComponent(t.dataset.reset)}/reset`, { method: 'POST', body: {} }).then(load, (err) => alert(errText(err)));
-        t.disabled = false;
+        await busy(t, () => api(`/api/dev/users/${encodeURIComponent(t.dataset.reset)}/reset`, { method: 'POST', body: {} }).then(load, (err) => alert(errText(err))));
       } else if (t.hasAttribute('data-bulk')) {
-        t.disabled = true;
-        try {
-          const { results } = await api('/api/dev/users/bulk', { method: 'POST', body: { lines: $('[data-lines]').value } });
-          const ok = results.filter((r) => r.ok).length;
-          $('[data-bulk-out]').innerHTML = `<div class="notice">Создано: ${ok} из ${results.length}.</div>` +
-            results.filter((r) => !r.ok).map((r) => `<div class="notice notice--warn">${esc(r.email || '(пусто)')}: ${esc(errText({ code: r.error }))}</div>`).join('');
-          if (ok) { $('[data-lines]').value = ''; load(); }
-        } catch (err) { $('[data-bulk-out]').innerHTML = `<div class="notice notice--warn">${esc(errText(err))}</div>`; }
-        t.disabled = false;
+        const out = $('[data-bulk-out]');
+        await busy(t, async () => {
+          try {
+            const { job, total } = await api('/api/dev/users/bulk', { method: 'POST', body: { lines: $('[data-lines]').value } });
+            $('[data-lines]').value = '';
+            // Аккаунты создаются в фоне: можно уйти со страницы, регистрация продолжится на сервере
+            for (;;) {
+              const j = await api('/api/dev/bulk/' + job);
+              const ok = j.results.filter((r) => r.ok).length;
+              out.innerHTML = notice(j.done ? `Готово. Создано: ${ok} из ${total}.` : `Идёт регистрация: ${j.results.length} из ${total}… Можно уйти со страницы — она продолжится.`) +
+                j.results.filter((r) => !r.ok).map((r) => notice(`${r.email || '(пусто)'}: ${errText({ code: r.error })}`, true)).join('');
+              if (j.done) break;
+              await new Promise((r) => setTimeout(r, 2000));
+            }
+            load();
+          } catch (err) { out.innerHTML = notice(errText(err), true); }
+        });
       }
     });
     $('[data-add]').onsubmit = async (e) => {
@@ -143,16 +149,16 @@ export default {
       try {
         const r = await api('/api/dev/users', { method: 'POST', body: { ...b, sendMail: !!b.sendMail } });
         const pass = b.password || r.password;
-        out.innerHTML = `<div class="notice">Сотрудник ${esc(b.email)} добавлен.${b.sendMail ? ' Логин и пароль ушли на почту.' : ''}
-          ${pass && !b.sendMail ? `<br>Пароль для передачи: <b class="tnum">${esc(pass)}</b> — больше он нигде не показывается.` : ''}</div>`;
+        out.innerHTML = notice(`Сотрудник ${b.email} добавлен.${b.sendMail ? ' Логин и пароль ушли на почту.' : ''}`) +
+          (pass && !b.sendMail ? `<div class="notice">Пароль для передачи: <b class="tnum">${esc(pass)}</b> — больше он нигде не показывается.</div>` : '');
         f.reset();
         load();
-      } catch (err) { out.innerHTML = `<div class="notice notice--warn">${esc(errText(err))}</div>`; }
+      } catch (err) { out.innerHTML = notice(errText(err), true); }
     };
 
     // Сводка обновляется сама раз в минуту, пока вкладка открыта
     const timer = setInterval(() => document.visibilityState === 'visible' && load().catch(() => {}), 60000);
-    addEventListener('pagehide', () => clearInterval(timer));
-    load().catch((err) => ($('[data-kpis]').innerHTML = `<div class="notice notice--warn">${esc(errText(err))}</div>`));
+    load().catch((err) => ($('[data-kpis]').innerHTML = notice(errText(err), true)));
+    return () => clearInterval(timer); // оболочка зовёт при уходе с раздела
   }
 };

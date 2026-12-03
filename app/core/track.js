@@ -33,6 +33,6 @@ export function watchClicks(doc, moduleOf) {
 }
 
 setInterval(flush, 10000);
-// Каждый раздел — отдельная страница: при уходе дослать накопленное
+// При закрытии страницы или уходе со вкладки — дослать накопленное
 addEventListener('pagehide', () => flush(true));
 addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush(true));

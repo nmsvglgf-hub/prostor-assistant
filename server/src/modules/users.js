@@ -7,6 +7,8 @@ import { ROLES, ROLE_IDS } from '../../../app/core/catalog.js';
 
 export default function users(ctx) {
   const { all, run, now, cipher: c } = ctx;
+  const jobs = new Map();
+  const JOB_KEEP_MS = 24 * 3600 * 1000;
 
   const sendPassword = (email, password, first) => ctx.send(email,
     first ? 'Доступ к «Ассистенту по новостройкам»' : 'Новый пароль — «Ассистент по новостройкам»',
@@ -62,26 +64,41 @@ export default function users(ctx) {
       return createUser({ email, name, role, password: password || undefined }, u, { sendMail: !!sendMail });
     },
 
-    // Регистрация списком: строки «почта; имя; роль». Ошибка в строке не останавливает остальные.
+    // Регистрация списком: строки «почта; имя; роль». Ответ сразу, аккаунты и письма — в фоне (500 писем — минуты,
+    // дольше, чем живёт запрос). Ход виден через bulkStatus. Ошибка в строке не останавливает остальные.
     // Роли, которые выдаёт только владелец, списком не выдаются никому.
-    async bulkRegister(u, { lines }) {
+    // shortcut: ход задания в памяти процесса — после перезапуска сервера пропадает (аккаунты остаются); при нескольких процессах — в базу
+    bulkRegister(u, { lines }) {
       ctx.need(u, 'dev-console');
       const rows = String(lines || '').split('\n').map((l) => l.trim()).filter(Boolean);
       if (rows.length > 500) throw new CoreError('too_many');
-      const out = [];
-      for (const line of rows) {
-        const [email, name = '', role = 'agent'] = line.split(/[;,\t]/).map((s) => s.trim());
-        const r = roleFrom(role);
-        try {
-          if (!r || ROLES[r].ownerGrants) throw new CoreError('bad_role');
-          await createUser({ email, name, role: r }, u);
-          out.push({ email, ok: true });
-        } catch (e) {
-          if (!(e instanceof CoreError)) throw e;
-          out.push({ email, ok: false, error: e.code });
+      const id = randomUUID();
+      const job = { total: rows.length, results: [], done: false, at: now() };
+      for (const [k, j] of jobs) if (now() - j.at > JOB_KEEP_MS) jobs.delete(k);
+      jobs.set(id, job);
+      (async () => {
+        for (const line of rows) {
+          const [email, name = '', role = 'agent'] = line.split(/[;,\t]/).map((s) => s.trim());
+          const r = roleFrom(role);
+          try {
+            if (!r || ROLES[r].ownerGrants) throw new CoreError('bad_role');
+            await createUser({ email, name, role: r }, u);
+            job.results.push({ email, ok: true });
+          } catch (e) {
+            if (!(e instanceof CoreError)) ctx.log('bulk:', e.message);
+            job.results.push({ email, ok: false, error: e instanceof CoreError ? e.code : 'bad_request' });
+          }
         }
-      }
-      return { results: out };
+        job.done = true;
+      })();
+      return { job: id, total: rows.length };
+    },
+
+    bulkStatus(u, id) {
+      ctx.need(u, 'dev-console');
+      const j = jobs.get(id);
+      if (!j) throw new CoreError('not_found', 404);
+      return { total: j.total, done: j.done, results: j.results };
     },
 
     // Новый пароль сотруднику и снятие блокировки за перебор. Сначала письмо — не ушло, пароль не меняется.
@@ -110,10 +127,11 @@ export default function users(ctx) {
   };
 
   const routes = [
-    { method: 'POST', path: '/api/auth/access', limit: 'email', run: (r) => api.requestAccess(r.body) },
+    { method: 'POST', path: '/api/auth/access', limit: 'email', ipLimit: true, run: (r) => api.requestAccess(r.body) },
     { method: 'GET', path: '/api/dev/users', run: (r) => api.users(r.user()) },
     { method: 'POST', path: '/api/dev/users', run: (r) => api.addUser(r.user(), r.body) },
     { method: 'POST', path: '/api/dev/users/bulk', run: (r) => api.bulkRegister(r.user(), r.body) },
+    { method: 'GET', path: '/api/dev/bulk/:id', run: (r) => api.bulkStatus(r.user(), r.params.id) },
     { method: 'POST', path: '/api/dev/users/:id/reset', run: (r) => api.resetUserPassword(r.user(), r.params.id) }
   ];
   return { api, routes };

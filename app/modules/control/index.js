@@ -1,6 +1,6 @@
 // Центр управления: галочки «какая роль видит раздел» (разработчик видит всё), роли сотрудников,
 // владельцы, журнал. Только для владельцев.
-import { api, esc, errText, when } from '../../core/ui.js';
+import { api, esc, when, say } from '../../core/ui.js';
 import { MODULES, ROLES, ROLE_IDS, ACCESS_ROLES, roleTitle } from '../../core/catalog.js';
 
 const ACTIONS = {
@@ -14,18 +14,18 @@ export default {
   title: 'Центр управления',
   render: () => `<div class="page-head"><div class="page-head__text"><span class="eyebrow">Управление</span><h1 class="h1">Центр управления</h1>
       <p class="lead">Отметьте, какая роль видит какой раздел. ${esc(ROLE_IDS.filter((r) => ROLES[r].seesAll).map(roleTitle).join(', '))} видит все разделы всегда. Изменения действуют сразу и записываются в журнал.</p></div></div>
-    <div class="notice notice--warn" data-msg hidden role="alert" style="margin-bottom:16px"></div>
+    <div class="notice" data-msg hidden role="status" style="margin-bottom:16px"></div>
     <section class="card card--pad" style="margin-bottom:16px"><h2 class="card__title">Кто видит разделы</h2><div class="table-scroll" data-matrix></div></section>
     <section class="card card--pad" style="margin-bottom:16px"><h2 class="card__title">Сотрудники и уровни допуска</h2><div class="table-scroll" data-users></div></section>
     <section class="card card--pad"><h2 class="card__title">Журнал</h2><div class="table-scroll" data-log></div></section>`,
 
   mount(root, { me }) {
     const $ = (s) => root.querySelector(s);
-    const fail = (err) => { $('[data-msg]').hidden = false; $('[data-msg]').textContent = errText(err); };
+    const fail = (err) => say($('[data-msg]'), err);
     let users = [];
 
     async function load() {
-      const [ctl, list] = await Promise.all([api('/api/control'), api('/api/dev/users')]);
+      const [ctl, list] = await Promise.all([api('/api/control'), api('/api/control/users')]);
       users = list;
       const roles = ROLE_IDS;
       const cell = (r, m) => ROLES[r].seesAll

@@ -1,19 +1,23 @@
-// Точка входа каждой страницы: адрес /<раздел> → сессия → оболочка → только модуль этого раздела.
-// Каждый раздел — отдельная загрузка страницы: браузер не держит в памяти остальные разделы.
+// Точка входа: адрес /<раздел> → сессия → оболочка. Дальше разделы переключаются без перезагрузки страницы
+// (адрес меняется через history), а после входа остальные разделы подгружаются в фоне — переход незаметен.
+// Тяжёлые разделы во встроенных окнах (сборка ПРОСТОРа, карта) живут всё время сеанса и только прячутся;
+// лёгкие свои экраны (профиль, консоль, центр управления) рисуются заново при каждом открытии.
 // Оболочка повторяет разметку сборки ПРОСТОРа (классы .shell, .nav, .topbar, .content) и берёт её стили.
-import { MODULES, CONTROL_ID, PAGES } from './catalog.js';
+import { MODULES, CONTROL_ID, PAGES, legacyRole } from './catalog.js';
 import { track, watchClicks } from './track.js';
 import { api, esc, toggleTheme, passwordEyes } from './ui.js';
 import { icon } from './icons.js';
-import { legacyModule } from './legacy.js';
+import { legacyFrame } from './legacy.js';
+import { installDrops, flowPill } from './drops.js';
 
 const root = document.getElementById('root');
 const LOGO = '/legacy/assets/logo-CWH-um2M.png';
 const MARK = '/legacy/assets/mark-BKS-iaAD.png';
 const KNOWN = new Set([...MODULES.map((m) => m.id), ...PAGES]);
-// Раздел сборки ПРОСТОРа (legacy в каталоге) открывается без своей папки; остальные — из app/modules/<id>/
-const load = async (id) => (MODULES.find((m) => m.id === id)?.legacy ? legacyModule(id) : (await import(`../modules/${id}/index.js`)).default);
+const legacyOf = (id) => MODULES.find((m) => m.id === id)?.legacy;
+const load = async (id) => (await import(`../modules/${id}/index.js`)).default;
 
+installDrops(document);
 const me = await api('/api/me').catch((e) => { if (e.status === 401) return null; throw e; });
 
 if (!me) {
@@ -32,11 +36,13 @@ async function start(me) {
   const tools = of('tools');
   const admin = [...of('system'), ...(has(CONTROL_ID) ? [{ id: CONTROL_ID, title: 'Центр управления' }] : [])];
   const first = [...work, ...tools, ...admin][0]?.id || 'profile';
-  const asked = location.pathname.slice(1).replace(/\/$/, '');
+  const pathId = () => location.pathname.slice(1).replace(/\/$/, '');
+  const asked = pathId();
   if (!asked || asked === 'login') return location.replace('/' + first);
-  const id = asked;
+  // Сервер всё равно проверяет допуск к данным; здесь — чтобы не показывать закрытый экран
+  const allowed = (id) => KNOWN.has(id) && (id === 'profile' || has(id));
 
-  const item = (m) => `<a href="/${m.id}" class="nav__item" title="${esc(m.title)}"${m.id === id ? ' aria-current="page"' : ''}>${m.id === id ? '<span class="nav__item-bg"></span>' : ''}${icon(m.id)}<span>${esc(m.title)}</span></a>`;
+  const item = (m) => `<a href="/${m.id}" class="nav__item" title="${esc(m.title)}" data-nav="${m.id}">${icon(m.id)}<span>${esc(m.title)}</span></a>`;
   // Инструменты — раскрывающийся блок с подзаголовками, как в сборке
   const subs = [...new Set(tools.map((m) => m.sub))];
   let toolsOpen = true;
@@ -47,18 +53,14 @@ async function start(me) {
     </div>` : '';
   const adminBlock = admin.length ? `<div class="nav__group"><div class="nav__sub"><span class="nav__label">Управление</span>${admin.map(item).join('')}</div></div>` : '';
   const initials = (me.name || me.email).split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  let collapsed = false;
-  try { collapsed = localStorage.getItem('pa.navCollapsed') === '1'; } catch {}
+  let userCollapsed = false;
+  try { userCollapsed = localStorage.getItem('pa.navCollapsed') === '1'; } catch {}
 
-  // Сервер всё равно проверяет допуск к данным; здесь — чтобы не показывать закрытый экран
-  const ok = KNOWN.has(id) && (id === 'profile' || has(id));
-  const mod = ok ? await load(id) : null;
-
-  root.innerHTML = `<div class="shell${collapsed ? ' is-collapsed' : ''}">
+  root.innerHTML = `<div class="shell${userCollapsed ? ' is-collapsed' : ''}">
     <nav class="nav" data-open="false" aria-label="Разделы платформы">
       <div class="nav__brand">
         <div class="nav__top">
-          <button class="nav__burger" type="button" aria-expanded="${!collapsed}" aria-label="Свернуть меню" title="Свернуть меню" data-collapse>${icon('menu')}</button>
+          <button class="nav__burger" type="button" aria-expanded="${!userCollapsed}" aria-label="Свернуть меню" title="Свернуть меню" data-collapse>${icon('menu')}</button>
           <a class="nav__logo" href="/${first}" aria-label="ПРОСТОР недвижимость — на главную"><img class="nav__logo-full" src="${LOGO}" alt="ПРОСТОР недвижимость" width="176" height="50"><img class="nav__logo-mark" src="${MARK}" alt="ПРОСТОР" width="36" height="36"></a>
         </div>
         <div class="nav__product"><span class="nav__product-dot" aria-hidden="true"></span><div><b>Ассистент по новостройкам</b>Рабочее пространство</div></div>
@@ -69,41 +71,159 @@ async function start(me) {
       <div class="nav__foot">Прототип · у каждого блока указан источник данных</div>
     </nav>
     <div class="scrim" data-scrim hidden></div>
-    <div class="main${ok && mod.full ? ' main--frame' : ''}">
+    <div class="main">
       <header class="topbar">
         <button class="btn btn--ghost btn--icon topbar__menu" type="button" aria-label="Открыть меню" data-menu>${icon('menu')}</button>
+        <a class="topbar__logo" href="/${first}" aria-label="ПРОСТОР недвижимость — на главную"><img src="${MARK}" alt="ПРОСТОР" width="32" height="32"></a>
         <div class="topbar__spacer"></div>
         <a class="topbar__user" href="/profile"><span class="avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(me.name || me.email)}</b><br>${esc(me.roleTitle)}${me.isOwner ? ' · владелец' : ''}</div></a>
         <button class="btn btn--ghost btn--icon" type="button" aria-label="Сменить тему" data-theme>${icon('sun', 17, 'theme-light')}${icon('moon', 17, 'theme-dark')}</button>
       </header>
-      ${ok ? (mod.full ? mod.render() : `<main class="content">${mod.render()}</main>`)
-        : `<main class="content"><div class="page-head"><div class="page-head__text"><span class="eyebrow">Доступ</span><h1 class="h1">Нет доступа</h1><p class="lead">Этот раздел не открыт для вашего уровня допуска. Уровни выдаёт центр управления.</p></div></div></main>`}
     </div>
   </div>`;
 
   const shell = root.querySelector('.shell');
   const nav = root.querySelector('.nav');
+  const main = root.querySelector('.main');
   const scrim = root.querySelector('[data-scrim]');
+  const collapseBtn = root.querySelector('[data-collapse]');
   const setMenu = (open) => { nav.dataset.open = open; scrim.hidden = !open; };
-  scrim.onclick = () => setMenu(false);
+  const desk = () => matchMedia('(min-width:961px)').matches;
+  let focus = false; // раздел на весь экран (карта): меню свёрнуто, шапка скрыта — остаются «☰» и логотип
+  const pill = flowPill(nav, { className: 'nav__drop' });
+  const navItem = (id) => nav.querySelector(`[data-nav="${id}"]`);
+  const placePill = (animate) => { const a = navItem(active); pill(a && a.offsetParent ? a : null, animate); };
+  // На карте раскрытое меню лежит поверх неё (app.css), поэтому нужна подложка для закрытия кликом мимо
+  const setCollapsed = (c) => {
+    shell.classList.toggle('is-collapsed', c);
+    collapseBtn.setAttribute('aria-expanded', !c);
+    if (focus) scrim.hidden = c || !desk();
+    else { userCollapsed = c; try { localStorage.setItem('pa.navCollapsed', c ? '1' : '0'); } catch {} }
+    requestAnimationFrame(() => placePill(false));
+  };
+  scrim.onclick = () => { setMenu(false); if (focus && desk() && !shell.classList.contains('is-collapsed')) collapseBtn.click(); };
   root.querySelector('[data-menu]').onclick = () => setMenu(true);
   root.querySelector('[data-theme]').onclick = toggleTheme;
-  root.querySelector('[data-collapse]').onclick = (e) => {
-    const c = shell.classList.toggle('is-collapsed');
-    e.currentTarget.setAttribute('aria-expanded', !c);
-    try { localStorage.setItem('pa.navCollapsed', c ? '1' : '0'); } catch {}
+  collapseBtn.onclick = () => {
+    const c = !shell.classList.contains('is-collapsed');
+    if (!(focus && c && desk())) return setCollapsed(c);
+    // Сворачивание поверх карты — сначала доиграть уход, потом сменить разметку
+    if (shell.classList.contains('is-closing')) return;
+    shell.classList.add('is-closing'); scrim.hidden = true;
+    let done = false;
+    const end = () => { if (done) return; done = true; shell.classList.remove('is-closing'); setCollapsed(true); };
+    nav.addEventListener('animationend', function h(e) { if (e.target === nav) { nav.removeEventListener('animationend', h); end(); } });
+    setTimeout(end, 400);
   };
   root.querySelector('[data-tools]')?.addEventListener('click', (e) => {
     const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
     e.currentTarget.setAttribute('aria-expanded', open);
     root.querySelector('.nav__tools').hidden = !open;
     try { localStorage.setItem('pa.toolsOpen', open ? '1' : '0'); } catch {}
+    placePill(false);
   });
+  addEventListener('resize', () => placePill(false));
 
-  if (!ok) return;
-  watchClicks(document, () => id);
-  mod.mount?.(root.querySelector('.main'), { me });
-  passwordEyes(root);
-  document.title = mod.title + ' — Ассистент по новостройкам';
-  track(id, 'open');
+  // ——— Разделы ———
+  // Вид раздела — обёртка .view в .main. Скрытые встроенные окна — .view--off: того же размера, что экран,
+  // но невидимые, — сборка и карта в фоне раскладываются по-настоящему и открываются без пересчёта.
+  let active = null;
+  const frames = new Map(); // роль сборки → { el, lf } — одно окно на роль
+  const fullViews = new Map();
+  let light = null; // { id, el, cleanup } — лёгкий свой экран, рисуется заново
+  let chain = Promise.resolve(); // окна сборки создаются по одному (роль — в общем localStorage)
+  const activeId = () => active;
+  const view = (cls) => { const el = document.createElement('div'); el.className = 'view ' + cls + ' view--off'; main.append(el); return el; };
+
+  function frameFor(id) {
+    const role = legacyRole(id, me.role);
+    if (!frames.has(role)) {
+      const el = view('view--frame');
+      const rec = { el, route: legacyOf(id), lf: null };
+      frames.set(role, rec);
+      chain = chain.then(() => {
+        rec.lf = legacyFrame(role, rec.route, () => (el.classList.contains('view--off') ? null : active), go);
+        el.append(rec.lf.frame);
+        return rec.lf.ready.then(() => rec.lf.open(rec.route)); // пока грузилось, могли выбрать другой раздел этой роли
+      });
+    }
+    return frames.get(role);
+  }
+  async function fullView(id) {
+    if (!fullViews.has(id)) {
+      const mod = await load(id);
+      const el = view('view--frame');
+      el.innerHTML = mod.render();
+      fullViews.set(id, { el, mod });
+      await mod.mount?.(el, { me });
+      el.querySelectorAll('iframe').forEach((f) => { const inj = () => { try { installDrops(f.contentDocument); } catch {} }; f.addEventListener('load', inj); if (f.contentDocument?.readyState === 'complete') inj(); });
+    }
+    return fullViews.get(id);
+  }
+
+  async function show(id) {
+    const ok = allowed(id);
+    const lg = ok && legacyOf(id);
+    const mod = ok && !lg ? await load(id) : null;
+    if (pathId() !== id) return; // пока грузился модуль, выбрали другой раздел
+    active = id;
+    // какой вид показать
+    let el;
+    if (lg) { const rec = frameFor(id); rec.route = lg; rec.lf?.ready.then(() => rec.lf.open(lg)); el = rec.el; }
+    else if (mod?.full) el = (await fullView(id)).el;
+    else {
+      el = document.createElement('div'); el.className = 'view view--page';
+      el.innerHTML = `<main class="content">${ok ? mod.render() : `<div class="page-head"><div class="page-head__text"><span class="eyebrow">Доступ</span><h1 class="h1">Нет доступа</h1><p class="lead">Этот раздел не открыт для вашего уровня допуска. Уровни выдаёт центр управления.</p></div></div>`}</main>`;
+    }
+    if (active !== id) return;
+    // убрать прошлый лёгкий экран, спрятать остальные окна, показать нужный вид с мягким проявлением
+    if (light && light.el !== el) { try { light.cleanup?.(); } catch {} light.el.remove(); light = null; }
+    main.querySelectorAll(':scope>.view').forEach((v) => { if (v !== el) v.classList.add('view--off'); });
+    if (!el.isConnected) main.append(el);
+    el.classList.remove('view--off', 'view--in'); void el.offsetWidth; el.classList.add('view--in');
+    const isFull = !!(lg || mod?.full);
+    main.classList.toggle('main--frame', isFull);
+    // режим на весь экран: меню свёрнуто (выбор сотрудника не трогаем — вернётся при уходе с карты)
+    const f = !!mod?.focus;
+    if (f !== focus) { focus = f; shell.classList.toggle('is-focus', f); shell.classList.toggle('is-collapsed', f || userCollapsed); collapseBtn.setAttribute('aria-expanded', !(f || userCollapsed)); scrim.hidden = true; }
+    nav.querySelectorAll('[data-nav]').forEach((a) => { if (a.dataset.nav === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    requestAnimationFrame(() => placePill(true));
+    setMenu(false);
+    document.title = (ok ? (mod?.title || MODULES.find((m) => m.id === id)?.title) : 'Нет доступа') + ' — Ассистент по новостройкам';
+    if (!isFull) window.scrollTo(0, 0);
+    if (!ok) return;
+    if (!isFull) {
+      light = { id, el, cleanup: null };
+      const c = mod.mount?.(el, { me }); light.cleanup = typeof c === 'function' ? c : null;
+      passwordEyes(el);
+    }
+    track(id, 'open');
+  }
+  function go(id, replace = false) {
+    if (id === active && pathId() === id) return;
+    history[replace ? 'replaceState' : 'pushState'](null, '', '/' + id);
+    show(id);
+  }
+  addEventListener('popstate', () => show(pathId()));
+  // Ссылки на разделы — без перезагрузки страницы
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="/"]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) return;
+    const id = new URL(a.href).pathname.slice(1).replace(/\/$/, '');
+    if (!KNOWN.has(id)) return;
+    e.preventDefault();
+    go(id);
+  });
+  watchClicks(document, activeId);
+  await show(asked);
+
+  // Заранее — остальные разделы: после первого экрана, в простое, по одному, чтобы не тормозить то, что на экране
+  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2500 }) : setTimeout(fn, 600));
+  const rest = [...work, ...tools, ...admin].map((m) => m.id).filter((id) => id !== asked);
+  idle(async () => {
+    for (const id of rest) {
+      if (legacyOf(id)) { frameFor(id); await chain; }
+      else { const mod = await load(id).catch(() => null); if (mod?.full) await fullView(id).catch(() => {}); }
+    }
+  });
 }

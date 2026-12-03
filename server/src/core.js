@@ -93,5 +93,7 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
     }
     core.routes.push(...routes);
   }
+  // Целая копия базы в файл на ходу, без остановки сервера (расписание — backup.js)
+  core.backup = (file) => db.prepare('VACUUM INTO ?').run(file);
   return core;
 }

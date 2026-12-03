@@ -5,6 +5,7 @@
 //   PA_CORP_DOMAINS   — корпоративные домены почты через запятую (например, naprostore.ru); только с них можно получить доступ
 //   PA_APP_URL        — адрес входа, попадает в письмо с паролем
 //   PA_SMTP_*         — почта, см. mail.js
+//   PA_BACKUP_DIR     — папка ежедневных копий базы (по умолчанию server/.data/backups), PA_BACKUP_KEEP — сколько дней хранить
 //   PA_EMAIL_CODES    — 1: коды на корпоративную почту при входе и смене телефона (сейчас выключено)
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';

@@ -3,3 +3,8 @@ server/.data/
 node_modules/
 server/.env
 .claude/
+# Фиды, фото и галереи карты — данные, забирает server/src/karta-sync.js
+app/modules/karta/feeds/
+app/modules/karta/gal/
+app/modules/karta/img/
+app/modules/karta/media/

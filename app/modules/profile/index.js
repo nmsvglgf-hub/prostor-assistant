@@ -1,5 +1,5 @@
 // Профиль: кто я, телефон (меняется только по коду с почты), персональный пароль вместо выданного, выход.
-import { api, esc, errText, logout, when, generatePassword, showPassword } from '../../core/ui.js';
+import { api, esc, logout, when, generatePassword, showPassword, say } from '../../core/ui.js';
 
 export default {
   id: 'profile',
@@ -33,7 +33,7 @@ export default {
           <div><button class="btn btn--ghost" type="button" data-gen>Сгенерировать надёжный</button></div>
           <button class="btn btn--primary" type="submit">Сохранить пароль</button>
           <p class="field__hint">После сохранения нужно войти заново с новым паролем — на всех устройствах.</p>
-          <div class="notice notice--warn" data-msg hidden role="alert"></div>
+          <div class="notice" data-msg hidden role="alert"></div>
         </form>
       </section>
     </div>`,
@@ -55,26 +55,25 @@ export default {
 
     // Телефон: номер → код на почту → подтверждение
     const pmsg = $('[data-phone-msg]');
-    const psay = (t, warn) => { pmsg.hidden = false; pmsg.classList.toggle('notice--warn', warn); pmsg.textContent = t; };
     let challenge = null;
     $('[data-phone]').onsubmit = async (e) => {
       e.preventDefault();
       try {
         const r = await api('/api/me/phone', { method: 'POST', body: { phone: e.target.phone.value } });
         // Подтверждение кодом выключено на сервере (PA_EMAIL_CODES) — номер уже сохранён
-        if (r.phone) { me.phone = r.phone; e.target.reset(); psay('Номер сохранён.', false); return drawMe(); }
+        if (r.phone) { me.phone = r.phone; e.target.reset(); say(pmsg, 'Номер сохранён.'); return drawMe(); }
         ({ challenge } = r);
         e.target.hidden = true; $('[data-phone-code]').hidden = false; pmsg.hidden = true;
-      } catch (err) { psay(errText(err), true); }
+      } catch (err) { say(pmsg, err); }
     };
     $('[data-phone-code]').onsubmit = async (e) => {
       e.preventDefault();
       try {
         ({ phone: me.phone } = await api('/api/me/phone/confirm', { method: 'POST', body: { challenge, code: e.target.code.value } }));
         e.target.hidden = true; e.target.reset(); $('[data-phone]').hidden = false; $('[data-phone]').reset();
-        psay('Номер сохранён.', false); drawMe();
+        say(pmsg, 'Номер сохранён.'); drawMe();
       } catch (err) {
-        psay(errText(err), true);
+        say(pmsg, err);
         if (err.code === 'code_expired') { e.target.hidden = true; $('[data-phone]').hidden = false; }
       }
     };
@@ -89,7 +88,7 @@ export default {
     form.onsubmit = async (e) => {
       e.preventDefault();
       const b = Object.fromEntries(new FormData(form));
-      const fail = (text) => { $('[data-msg]').hidden = false; $('[data-msg]').textContent = text; };
+      const fail = (msg) => say($('[data-msg]'), msg, true);
       if (b.newPassword !== b.repeat) return fail('Пароли не совпадают.');
       if (b.newPassword === b.oldPassword) return fail('Новый пароль совпадает с текущим.');
       try {
@@ -97,7 +96,7 @@ export default {
         if (window.PasswordCredential) await navigator.credentials.store(new PasswordCredential({ id: me.email, password: b.newPassword })).catch(() => {});
         form.remove();
         location.assign('/'); // все сессии закрыты — войти с новым паролем
-      } catch (err) { fail(errText(err)); }
+      } catch (err) { fail(err); }
     };
   }
 };
