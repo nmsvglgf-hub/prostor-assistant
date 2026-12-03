@@ -3,7 +3,8 @@
 // installDrops(doc) — на любой документ: оболочку и встроенные окна (разделы сборки, карта). Без зависимостей.
 // Двигаются только transform и opacity; при «уменьшении движения» в системе — ничего не анимируется.
 
-export const SPRING = 'cubic-bezier(.34,1.45,.64,1)'; // перелёт и мягкий возврат — «капля»
+// Плавное замедление без перелёта: перелёт пружины вместе с фильтром «goo» давал дрожащие края
+export const EASE = 'cubic-bezier(.2,0,0,1)';
 const GOO = '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>'
   + '<filter id="pa-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/><feColorMatrix in="b" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -9"/></filter>'
   + '</defs></svg>';
@@ -12,7 +13,19 @@ const CSS = [
   '.pa-clip{position:fixed;overflow:hidden;pointer-events:none}',
   '.pa-splash{position:absolute;inset:0;filter:url(#pa-goo)}',
   '.pa-splash i{position:absolute;border-radius:50%;background:currentColor}',
+  // Вход раздела: подъём на 8 px и проявление, один раз при открытии (enter)
+  '@keyframes pa-enter{from{opacity:0;translate:0 8px}}',
+  '@media (prefers-reduced-motion:reduce){@keyframes pa-enter{from{opacity:0}}}',
+  '.pa-wait{opacity:0}',
+  '.pa-enter{animation:pa-enter .3s ' + 'cubic-bezier(.2,0,0,1) both}',
 ].join('');
+
+// Вход раздела. Класс снимается по окончании: сдвиг, оставшийся на элементе, ломал бы окна position:fixed внутри него
+export function enter(el) {
+  if (!el) return;
+  el.classList.remove('pa-wait', 'pa-enter'); void el.offsetWidth; el.classList.add('pa-enter');
+  el.addEventListener('animationend', (e) => { if (e.target === el) el.classList.remove('pa-enter'); }, { once: true });
+}
 // Что отвечает каплей: всё нажимаемое. Огромные области (карта, полотна) — без капли.
 const PRESS = 'a[href],button:not(:disabled),[role=button],[role=tab],[role=menuitem],[role=option],[role=switch],summary,label,select,input[type=checkbox],input[type=radio],input[type=button],input[type=submit],.chip,.fd-card,.fd-row';
 
@@ -48,11 +61,11 @@ export function installDrops(doc = document) {
     clip.append(sp); layer.append(clip);
     const grow = drops.map(([i, dx, dy, k], n) => i.animate(
       [{ transform: 'translate(0,0) scale(0)' }, { transform: `translate(${dx}px,${dy}px) scale(${k === 1 ? 1 : 1.1})` }],
-      { duration: 520 + n * 60, easing: SPRING, fill: 'forwards' }));
+      { duration: 400 + n * 60, easing: EASE, fill: 'forwards' }));
     let gone = false;
     const leave = () => {
       if (gone) return; gone = true;
-      clip.animate([{ opacity: 0.16 }, { opacity: 0 }], { duration: 260, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards', delay: 80 }).finished.then(() => clip.remove(), () => clip.remove());
+      clip.animate([{ opacity: 0.16 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' }).finished.then(() => clip.remove(), () => clip.remove());
     };
     // Держит палец/кнопку — капля остаётся; отпустил — растворяется (но не раньше, чем доросла наполовину)
     const up = () => { w.removeEventListener('pointerup', up, true); w.removeEventListener('pointercancel', up, true); setTimeout(leave, 160); };
@@ -83,13 +96,16 @@ export function flowPill(box, { className = 'pa-pill' } = {}) {
     place(head, to); place(tail, to);
     cur = to;
     if (!animate || !from || calm(w) || (from.x === to.x && from.y === to.y)) return;
+    // «Склейка» капель — только пока подсветка в пути: в покое фильтр делает края зубчатыми
+    goo.classList.add('is-moving');
     const T = (p, sx = 1, sy = 1) => `translate(${p.x}px,${p.y}px) scale(${sx},${sy})`;
     const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
     const vert = Math.abs(to.y - from.y) >= Math.abs(to.x - from.x);
     // голова вытягивается по ходу движения и пружинит на месте; хвост отстаёт и «втекает» в неё
-    head.animate([{ transform: T(from) }, { transform: T(mid, vert ? 0.94 : 1.12, vert ? 1.22 : 0.9), offset: 0.45 }, { transform: T(to) }],
-      { duration: 460, easing: SPRING });
-    tail.animate([{ transform: T(from, 0.8, 0.8) }, { transform: T(from, 0.8, 0.8), offset: 0.15 }, { transform: T(to, 0.86, 0.86) }],
-      { duration: 620, easing: SPRING });
+    head.animate([{ transform: T(from) }, { transform: T(mid, vert ? 0.96 : 1.08, vert ? 1.14 : 0.94), offset: 0.45 }, { transform: T(to) }],
+      { duration: 400, easing: EASE });
+    const t = tail.animate([{ transform: T(from, 0.8, 0.8) }, { transform: T(from, 0.8, 0.8), offset: 0.15 }, { transform: T(to, 0.86, 0.86) }],
+      { duration: 520, easing: EASE });
+    t.finished.then(() => { if (cur === to) goo.classList.remove('is-moving'); }, () => {});
   };
 }

@@ -12,13 +12,20 @@
 /* Разделы без перезагрузки: вид на раздел. Скрытое окно — во весь экран, но невидимо: в фоне раскладывается по-настоящему */
 .view--frame{flex:1;min-height:0;display:flex;flex-direction:column}
 .view--off{position:fixed;inset:0;width:100vw;height:100vh;visibility:hidden;pointer-events:none;z-index:-1}
-.view--in{animation:pa-fade var(--pa-dur) var(--pa-ease)}
-@media (prefers-reduced-motion:reduce){.view--in{animation:none}}
 
 /* Перетекающая подсветка выбранного пункта меню (core/drops.js, flowPill) — вместо .nav__item-bg сборки */
-.nav__drop-goo{position:absolute;top:0;left:0;width:100%;pointer-events:none;filter:url(#pa-goo);z-index:0}
+.nav__drop-goo{position:absolute;top:0;left:0;width:100%;pointer-events:none;z-index:0}
+.nav__drop-goo.is-moving{filter:url(#pa-goo)}
 .nav__drop{position:absolute;top:0;left:0;background:var(--accent-soft);border-radius:var(--r-sm);will-change:transform}
 .nav__item{z-index:1}
+
+/* Сворачивание меню — без анимации ширины сетки (сдвиг рабочей области — main.js, setCollapsed) */
+.shell{transition:none}
+/* Имя в шапке — ссылка на профиль, но без подчёркивания */
+.topbar__user{text-decoration:none}
+.topbar__user:hover b{color:var(--accent)}
+/* Один день в консоли — не сплошная заливка на всю ширину */
+.daybars i{max-width:28px}
 
 /* Вход */
 .auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--bg)}
@@ -52,8 +59,9 @@
   .shell.is-focus.is-collapsed .nav>:not(.nav__brand){display:none}
 }
 @media (max-width:960px){
+  /* На телефоне меню спрятано — знак ПРОСТОРа в шапке, чтобы она не была пустой */
+  .topbar__logo{display:inline-flex}
   .shell.is-focus .topbar{padding-block:6px}
-  .shell.is-focus .topbar__logo{display:inline-flex}
   .shell.is-focus .topbar__user,.shell.is-focus .topbar [data-theme]{display:none}
 }
 

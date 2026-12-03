@@ -8,7 +8,7 @@ import { track, watchClicks } from './track.js';
 import { api, esc, toggleTheme, passwordEyes } from './ui.js';
 import { icon } from './icons.js';
 import { legacyFrame } from './legacy.js';
-import { installDrops, flowPill } from './drops.js';
+import { installDrops, flowPill, enter } from './drops.js';
 
 const root = document.getElementById('root');
 const LOGO = '/legacy/assets/logo-CWH-um2M.png';
@@ -95,7 +95,13 @@ async function start(me) {
   const placePill = (animate) => { const a = navItem(active); pill(a && a.offsetParent ? a : null, animate); };
   // На карте раскрытое меню лежит поверх неё (app.css), поэтому нужна подложка для закрытия кликом мимо
   const setCollapsed = (c) => {
+    // Меню сворачивается сразу, а рабочая область доезжает сдвигом (FLIP): раньше анимировалась ширина сетки,
+    // и каждый кадр пересчитывал всю страницу вместе со встроенными окнами — движение рвалось
+    const x0 = main.getBoundingClientRect().left;
     shell.classList.toggle('is-collapsed', c);
+    const dx = x0 - main.getBoundingClientRect().left;
+    if (dx && !focus && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      main.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], { duration: 300, easing: 'cubic-bezier(.2,0,0,1)' });
     collapseBtn.setAttribute('aria-expanded', !c);
     if (focus) scrim.hidden = c || !desk();
     else { userCollapsed = c; try { localStorage.setItem('pa.navCollapsed', c ? '1' : '0'); } catch {} }
@@ -176,12 +182,14 @@ async function start(me) {
       el.innerHTML = `<main class="content">${ok ? mod.render() : `<div class="page-head"><div class="page-head__text"><span class="eyebrow">Доступ</span><h1 class="h1">Нет доступа</h1><p class="lead">Этот раздел не открыт для вашего уровня допуска. Уровни выдаёт центр управления.</p></div></div>`}</main>`;
     }
     if (active !== id) return;
-    // убрать прошлый лёгкий экран, спрятать остальные окна, показать нужный вид с мягким проявлением
+    // убрать прошлый лёгкий экран, спрятать остальные окна, показать нужный вид; вход — у содержимого
+    // (у раздела сборки — внутри окна, когда новый раздел уже нарисован: legacy.js → open)
     if (light && light.el !== el) { try { light.cleanup?.(); } catch {} light.el.remove(); light = null; }
     main.querySelectorAll(':scope>.view').forEach((v) => { if (v !== el) v.classList.add('view--off'); });
     if (!el.isConnected) main.append(el);
-    el.classList.remove('view--off', 'view--in'); void el.offsetWidth; el.classList.add('view--in');
+    el.classList.remove('view--off');
     const isFull = !!(lg || mod?.full);
+    if (!lg) enter(isFull ? el : el.firstElementChild);
     main.classList.toggle('main--frame', isFull);
     // режим на весь экран: меню свёрнуто (выбор сотрудника не трогаем — вернётся при уходе с карты)
     const f = !!mod?.focus;

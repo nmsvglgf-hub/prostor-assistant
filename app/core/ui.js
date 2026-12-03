@@ -93,8 +93,12 @@ export async function busy(btn, fn) {
 export function toggleTheme() {
   const theme = document.documentElement.dataset.paTheme === 'dark' ? 'light' : 'dark';
   try { localStorage.setItem('pa.theme', JSON.stringify(theme)); } catch {}
+  // На время смены темы переходы выключены: иначе все цветовые переходы срабатывают разом и экран «смазывается»
   for (const doc of [document, ...[...document.querySelectorAll('iframe')].map((f) => f.contentDocument).filter(Boolean)]) {
+    const off = doc.head.appendChild(Object.assign(doc.createElement('style'), { textContent: '*,*::before,*::after{transition:none!important}' }));
     doc.documentElement.dataset.paTheme = theme;
+    void doc.documentElement.offsetHeight;
+    doc.defaultView.requestAnimationFrame(() => doc.defaultView.requestAnimationFrame(() => off.remove()));
   }
 }
 

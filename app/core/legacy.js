@@ -5,7 +5,7 @@
 // убрать legacy в catalog.js и создать app/modules/<id>/index.js; галочки доступа и учёт кликов останутся.
 import { MODULES } from './catalog.js';
 import { watchClicks } from './track.js';
-import { installDrops } from './drops.js';
+import { installDrops, enter } from './drops.js';
 
 // Своё меню и верхнюю панель сборки прячем: навигация, роль и профиль — в оболочке
 const HIDE = '.shell>.nav,.shell>.main>.topbar{display:none!important}.shell{display:block!important;grid-template-columns:1fr!important}.shell>.main{margin:0!important;padding-left:0!important;max-width:none!important}';
@@ -43,9 +43,19 @@ export function legacyFrame(role, route, active, go) {
     });
     resolve(frame);
   }, { once: true }));
+  const main = () => frame.contentDocument?.querySelector('.shell>.main');
   return {
     frame, ready,
-    // Открыть раздел сборки в этом окне — её маршрутом, без перезагрузки
-    open(r) { const w = frame.contentWindow; if (w && routeOf(w) !== r) w.location.hash = r; }
+    // Открыть раздел сборки в этом окне — её маршрутом, без перезагрузки. Прежний раздел сразу прячется,
+    // новый входит, когда сборка его уже нарисовала: иначе на миг проявлялся старый раздел, и переход «рвался».
+    open(r) {
+      const w = frame.contentWindow; if (!w) return;
+      if (routeOf(w) === r) return enter(main());
+      main()?.classList.add('pa-wait');
+      w.addEventListener('hashchange', () => w.requestAnimationFrame(() => { w.scrollTo(0, 0); enter(main()); }), { once: true });
+      w.location.hash = r;
+      // Страховка: раздел не должен остаться невидимым, даже если сборка не ответила на смену адреса
+      setTimeout(() => { if (main()?.classList.contains('pa-wait')) enter(main()); }, 400);
+    }
   };
 }
