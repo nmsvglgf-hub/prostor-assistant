@@ -2,7 +2,7 @@
 import { icon } from './icons.js';
 
 // Демо на GitHub Pages: сервера нет — входим сразу разработчиком, запись никуда не уходит
-const DEMO = location.hostname.endsWith('.github.io');
+const DEMO = globalThis.location?.hostname.endsWith('.github.io');
 async function demoApi(path, method) {
   if (path === '/api/me') {
     const { MODULES, ROLES } = await import('./catalog.js');
