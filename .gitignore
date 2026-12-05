@@ -8,3 +8,6 @@ app/modules/karta/feeds/
 app/modules/karta/gal/
 app/modules/karta/img/
 app/modules/karta/media/
+
+# Клон сайта-демо (tools/pages.sh)
+.pages/

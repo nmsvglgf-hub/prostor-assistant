@@ -1,7 +1,21 @@
 // Общие помощники интерфейса: запросы к ядру, экранирование, даты, тексты ошибок, поля пароля.
 import { icon } from './icons.js';
 
+// Демо на GitHub Pages: сервера нет — входим сразу разработчиком, запись никуда не уходит
+const DEMO = location.hostname.endsWith('.github.io');
+async function demoApi(path, method) {
+  if (path === '/api/me') {
+    const { MODULES, ROLES } = await import('./catalog.js');
+    return { id: 'demo', email: 'demo@prostor', name: 'Демо-доступ', role: 'developer', roleTitle: ROLES.developer.title, isOwner: false,
+      modules: MODULES.map((m) => m.id).filter((id) => id !== 'dev-console') };
+  }
+  if (method === 'GET') return {};
+  if (path === '/api/track' || path === '/api/auth/logout') return {};
+  throw Object.assign(new Error('В демо-версии изменения не сохраняются'), { code: 'demo', status: 403 });
+}
+
 export async function api(path, { method = 'GET', body, keepalive = false } = {}) {
+  if (DEMO) return demoApi(path, method);
   const r = await fetch(path, {
     method, keepalive, credentials: 'same-origin',
     headers: body ? { 'content-type': 'application/json' } : {},
