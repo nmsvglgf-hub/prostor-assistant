@@ -254,11 +254,15 @@ test('HTTP: файлы данных сборки — только тем, у к�
     const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'ag@prostor.test', password: passwordFor('ag@prostor.test') }) });
     const cookie = login.headers.get('set-cookie').split(';')[0];
     const get = (p, h = {}) => fetch(base + p, { headers: { cookie, ...h } }).then((r) => r.status);
-    assert.equal(await get('/legacy/assets/deals-D6O5VUDJ.js'), 403);
-    assert.equal(await get('/legacy/assets/erz-Dk4QMivP.js'), 403);
-    assert.equal(await get('/legacy/assets/index-CR3Kilz_.js'), 200);
+    // Имена файлов сборки меняются при каждом обновлении app/legacy — берём текущие из папки
+    const { readdirSync } = await import('node:fs');
+    const assets = readdirSync(new URL('../../app/legacy/assets/', import.meta.url));
+    const file = (prefix) => '/legacy/assets/' + assets.find((f) => f.startsWith(prefix + '-') && f.endsWith('.js'));
+    assert.equal(await get(file('deals')), 403);
+    assert.equal(await get(file('erz')), 403);
+    assert.equal(await get(file('index')), 200);
     core.setAccess(own, { role: 'agent', module: 'rental', allowed: true }); // аренда читает сделки
-    assert.equal(await get('/legacy/assets/deals-D6O5VUDJ.js'), 200);
+    assert.equal(await get(file('deals')), 200);
     assert.equal(await get('/legacy/index.html', { 'sec-fetch-dest': 'document' }), 403);
     assert.equal(await get('/legacy/index.html', { 'sec-fetch-dest': 'iframe' }), 200);
   } finally { server.close(); }
