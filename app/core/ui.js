@@ -4,11 +4,14 @@ import { icon } from './icons.js';
 // Демо на GitHub Pages: сервера нет — входим сразу разработчиком, запись никуда не уходит
 const DEMO = globalThis.location?.hostname.endsWith('.github.io');
 async function demoApi(path, method) {
-  if (path === '/api/me') {
-    const { MODULES, ROLES } = await import('./catalog.js');
-    return { id: 'demo', email: 'demo@prostor', name: 'Демо-доступ', role: 'developer', roleTitle: ROLES.developer.title, isOwner: false,
-      modules: MODULES.map((m) => m.id).filter((id) => id !== 'dev-console') };
-  }
+  const { MODULES, ROLES, DEFAULT_ACCESS, CONTROL_ID } = await import('./catalog.js');
+  const me = { id: 'demo', email: 'demo@prostor', name: 'Демо-доступ', role: 'developer', isOwner: true };
+  if (path === '/api/me') return { ...me, roleTitle: ROLES.developer.title, modules: [...MODULES.map((m) => m.id), CONTROL_ID] };
+  // Консоль разработчика и центр управления в демо — с одним демо-аккаунтом и без активности
+  if (path === '/api/dev/users' || path === '/api/control/users') return [me];
+  if (path.startsWith('/api/dev/stats')) return { now: Date.now(), active: 0, users: [], modules: [], daily: [] };
+  if (path.startsWith('/api/dev/users/')) return { user: me, modules: [], top: [], recent: [] };
+  if (path === '/api/control') return { access: DEFAULT_ACCESS, log: [] };
   if (method === 'GET') return {};
   if (path === '/api/track' || path === '/api/auth/logout') return {};
   throw Object.assign(new Error('В демо-версии изменения не сохраняются'), { code: 'demo', status: 403 });
