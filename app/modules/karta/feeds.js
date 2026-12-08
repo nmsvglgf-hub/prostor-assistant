@@ -881,54 +881,49 @@
     });
   };
 
-  // ——— Карточка ЖК справа — своя, лучше и нагляднее (Р-121) ———
+  // ——— Карточка ЖК на карте в формате «Простор» (эталон — trade-in-prostor/novostroyki, тестовый вид) ———
+  // Галерея, адрес и метро, теги, факты, квартиры по типам (фид или TrendAgent), условия, выгода агента.
   const css3 = document.createElement('style');
   css3.textContent = [
-    '.card.zc{padding:0!important;overflow:auto}',
-    '.zc-hero{position:relative;aspect-ratio:16/10;background:var(--soft);border-radius:18px 18px 0 0;overflow:hidden}',
-    '.zc-hero::after{content:"";position:absolute;inset:auto 0 0 0;height:55%;background:linear-gradient(to top,rgba(10,18,28,.62),transparent)}',
-    '.zc-hero img{width:100%;height:100%;object-fit:cover;display:block}',
-    '.zc-chips{position:absolute;top:12px;left:12px;right:56px;display:flex;flex-wrap:wrap;gap:6px;z-index:1}',
-    '.zc-chip{background:rgba(255,255,255,.94);color:#1c1f24;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:600}',
-    '.zc-start{position:absolute;left:14px;right:14px;bottom:12px;z-index:1;color:#fff;font-size:13px;line-height:1.35}',
-    '.zc-start b{display:block;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.8}',
-    '.zc-st{display:flex;justify-content:space-between;align-items:baseline;gap:8px}',
-    '.zc-st b{font-size:16px}.zc-st span{font-size:13px;color:var(--muted)}',
-    '.zc-tags{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13.5px;margin:0}.zc-tags dt{color:var(--muted)}.zc-tags dd{margin:0;display:flex;flex-wrap:wrap;gap:4px}',
-    '.zc-tags dd span{background:var(--soft);border-radius:7px;padding:2px 8px}',
-    '.zc-chip.acc{background:var(--accent);color:var(--accent-ink)}',
-    '.zc-body{padding:16px 18px 4px;display:grid;gap:14px}',
-    '.zc-body h2{margin:0!important;font-size:22px;font-weight:700;line-height:1.2}',
-    '.zc-info{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:14px;line-height:1.4}',
-    '.zc-info li{display:grid;grid-template-columns:18px 1fr;gap:9px;align-items:start}',
-    '.zc-info svg{width:16px;height:16px;margin-top:1px;fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
-    '.zc-dot{width:10px;height:10px;border-radius:50%;margin:5px 4px 0;box-shadow:0 0 0 2px var(--panel),0 0 0 3px currentColor}',
-    '.zc-info small{color:var(--muted)}',
     '.zc-ok{color:var(--green)!important;font-weight:600}',
-    '.zc-pr{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-variant-numeric:tabular-nums}',
-    '.zc-pr li{display:flex;align-items:baseline;gap:6px;font-size:14.5px}',
-    '.zc-pr li i{flex:1;border-bottom:1.5px dotted var(--line);transform:translateY(-4px)}',
-    '.zc-pr li span{color:var(--muted)}.zc-pr li b{font-weight:600;white-space:nowrap}',
-    '.zc-pr li.on span{color:var(--accent);font-weight:600}',
-    '.zc-note{margin:0;font-size:12.5px;color:var(--muted)}',
     '.zc-fee{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--accent-soft);color:var(--accent);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600}',
     '.zc-fee small{color:var(--muted);font-weight:500}',
-    '.card.zc .card-foot{margin:6px 0 0;padding:12px 18px 16px}',
-    '.card.zc .x{z-index:3}','.card.zc{cursor:pointer}.card.zc:hover .zc-body h2{color:var(--accent)}',
+    '.card.nc{width:380px;padding:0!important;overflow:auto;overscroll-behavior:contain;border-radius:22px;cursor:pointer}',
+    '.card.nc .x{z-index:3;background:color-mix(in srgb,var(--panel) 88%,transparent)}',
+    '.nc-gal{position:relative;aspect-ratio:16/10;background:var(--soft);overflow:hidden;border-radius:22px 22px 0 0}',
+    '.nc-gal img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
+    '.nc-dev{border:0;font:inherit;cursor:pointer;position:absolute;left:12px;top:12px;max-width:calc(100% - 70px);background:#fff;color:#1c1f24;border-radius:10px;padding:3px 10px;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.nc-nav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#1c1f24;font-size:20px;font-weight:700;line-height:1;cursor:pointer;opacity:0;transition:opacity .15s}',
+    '.nc-gal:hover .nc-nav,.nc-nav:focus-visible{opacity:1}@media (hover:none){.nc-nav{opacity:1}}.nc-nav.l{left:10px}.nc-nav.r{right:10px}',
+    '.nc-cnt{position:absolute;left:12px;bottom:12px;background:rgba(10,18,28,.6);color:#fff;border-radius:10px;padding:3px 9px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}',
+    '.nc-full{position:absolute;right:12px;bottom:12px;border:0;background:rgba(255,255,255,.92);color:#1c1f24;border-radius:10px;padding:5px 10px;font-size:12.5px;font-weight:700;cursor:pointer}',
+    '.nc-b{padding:14px 18px 4px;display:grid;gap:12px}',
+    '.nc-addr{font-size:12.5px;color:var(--muted);line-height:1.35}',
+    '.nc-b h2{margin:-8px 0 0!important;font-size:22px;font-weight:600;line-height:1.15;text-wrap:balance}.card.nc:hover .nc-b h2{color:var(--accent)}',
+    '.nc-metro{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:13px}.nc-metro span{display:inline-flex;align-items:center;gap:6px}.nc-metro i{width:9px;height:9px;border-radius:50%;flex:none}.nc-metro small{color:var(--muted)}',
+    '.nc-tags{display:flex;flex-wrap:wrap;gap:6px}.nc-tg{border-radius:10px;padding:3px 9px;font-size:12.5px;font-weight:700;background:var(--soft)}',
+    '.nc-tg.b{background:var(--accent-soft);color:var(--accent)}.nc-tg.g{background:color-mix(in srgb,var(--green) 16%,var(--panel));color:var(--green)}',
+    '.nc-about{margin:0;font-size:13.5px;line-height:1.5;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
+    '.nc-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.nc-kv div{background:var(--soft);border-radius:14px;padding:8px 11px;min-width:0}.nc-kv .w{grid-column:1/-1}',
+    '.nc-kv small{display:block;color:var(--muted);font-size:12px}.nc-kv b{font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums}',
+    '.nc-sec{display:grid;gap:8px}.nc-sh{display:flex;align-items:baseline;gap:8px}.nc-sh h3{margin:0;font-size:16px;font-weight:600}.nc-sh span{margin-left:auto;font-size:12px;color:var(--muted);text-align:right}',
+    '.nc-rooms{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:16px;overflow:hidden}',
+    '.nc-rooms li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;padding:8px 12px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.nc-rooms li:first-child{border-top:0}.nc-rooms li.on{background:var(--accent-soft)}',
+    '.nc-rooms span,.nc-rooms b{font-size:14px;font-weight:600}.nc-rooms b{white-space:nowrap;text-align:right}.nc-rooms small{grid-column:1/-1;color:var(--muted);font-size:12px}',
+    '.nc-note{margin:0;font-size:12px;color:var(--muted)}',
+    '.nc-terms{display:grid;gap:6px}.nc-term{background:var(--soft);border-radius:14px;padding:8px 11px;display:grid;gap:5px}.nc-term b{font-size:12px;color:var(--muted);font-weight:600}',
+    '.nc-term div{display:flex;flex-wrap:wrap;gap:4px}.nc-term span{background:var(--panel);border-radius:8px;padding:2px 8px;font-size:13px}',
+    '.nc-ag{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--orange);background:var(--warn-soft);color:var(--warn);border-radius:14px;padding:8px 12px;font-weight:700;font-size:13.5px}',
+    '.card.nc .card-foot{margin:6px 0 0;padding:12px 18px calc(16px + env(safe-area-inset-bottom,0px));display:flex;gap:8px}.card.nc .card-foot .pri{flex:1}.card.nc .card-foot a.btn{height:38px;text-decoration:none}',
+    '@media (max-width:640px){.card.nc{width:auto;border-radius:22px 22px 0 0}}',
+    '.nc-pv{position:fixed;inset:0;z-index:5000;background:rgba(1,20,32,.94);display:flex;align-items:center;justify-content:center}',
+    '.nc-pv img{max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);object-fit:contain;border-radius:12px}',
+    '.nc-pv button{position:absolute;border:0;background:rgba(255,255,255,.92);color:#1c1f24;border-radius:50%;width:46px;height:46px;font-size:24px;font-weight:700;cursor:pointer}',
+    '.nc-pv .x{right:16px;top:16px}.nc-pv .l{left:16px;top:50%;transform:translateY(-50%)}.nc-pv .r{right:16px;top:50%;transform:translateY(-50%)}',
+    '.nc-pv span{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);color:#fff;font-weight:700;font-variant-numeric:tabular-nums}',
   ].join('');
   document.head.appendChild(css3);
-  const ICO = {
-    dev: '<svg viewBox="0 0 24 24"><path d="M4 21V9l8-5 8 5v12M9 21v-6h6v6"/></svg>',
-    pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
-    walk: '<svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="m9 21 2-6 3 3v3M7 12l3-4 4 1 3 3M11 15l-1-5"/></svg>',
-  };
   const KEYS = { st: 'Студии', '1e': 'Евро-1', 1: '1-комн.', '2e': 'Евро-2', 2: '2-комн.', '3e': 'Евро-3', 3: '3-комн.', '4e': 'Евро-4', 4: '4-комн.', '5e': 'Евро-5', 5: '5-комн.', 6: '6-комн.', 7: '7-комн.', sp: 'Своб. планировка' };
-  function stations(it) {
-    const sub = (it.t && it.t.sub) || [];
-    if (sub.length) return sub.slice(0, 3).map((x) => '<li><span class="zc-dot" style="background:' + esc(x[3] || 'var(--muted)') + ';color:' + esc(x[3] || 'var(--muted)') + '"></span><span>' + esc(x[0])
-      + (x[1] ? ' <small>· ' + x[1] + ' мин ' + (x[2] === 1 ? 'пешком' : 'транспортом') + '</small>' : '') + '</span></li>').join('');
-    return (it.m || '').split('; ').filter(Boolean).slice(0, 2).map((m) => '<li><span class="zc-dot" style="background:var(--muted);color:var(--muted)"></span><span>' + esc(m) + '</span></li>').join('');
-  }
   // Р-140: страница ЖК — в новой вкладке браузера (та же карта, ЖК передаётся в ссылке, как в Р-127/Р-137).
   // Если браузер не дал открыть вкладку — страница открывается на месте.
   function openZkTab(it) {
@@ -953,56 +948,114 @@
     list.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(e); }, true);
   })();
 
-  // Прежняя карточка — без изменений, на случай отката (Р-171)
   const passVal = (it, re) => ((it.t && it.t.pass) || []).find((p) => re.test(p[0]) && p[1]);
-  const chipsOf = (s) => (s || '').split(', ').filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('');
-  function renderCard(it, feed, side) {
-    const c = side || document.getElementById('card'); if (!c) return;
-    const cv = (feed && feed.meta && feed.meta.cover) || coverOf(it); // Р-162: обложка из фида
-    const start = passVal(it, /Старт продаж/i);
+  const tokens = (s) => (s || '').split(', ').filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('');
+  // Галерея карточки: список фото грузится после показа карточки (маленький JSON), в <img> — только текущее фото
+  const galCache = {};
+  const G = { id: null, list: [], i: 0 };
+  const galList = (it, feed) => (feed && feed.meta && feed.meta.photos
+    ? loadZkPhotos(it.i).then((ph) => ph.filter(Boolean))
+    : (galCache[it.i] ||= fetch('gal/' + it.i + '.json').then((r) => (r.ok ? r.json() : [])).catch(() => [])).then((a) => [coverOf(it)].concat(a)));
+  function galShow(c, k) {
+    const n = G.list.length; if (!n) return;
+    G.i = (k + n) % n;
+    const src = G.list[G.i], img = c.querySelector('.nc-gal img'); if (!img) return;
+    const pre = new Image(); pre.src = src;
+    (pre.decode ? pre.decode() : Promise.resolve()).catch(() => {}).then(() => { if (img.isConnected && G.list[G.i] === src) img.src = src; });
+    if (n > 1) new Image().src = G.list[(G.i + 1) % n]; // следующее — заранее, листается без паузы
+    const cnt = c.querySelector('.nc-cnt'); if (cnt) { cnt.hidden = n < 2; cnt.textContent = (G.i + 1) + ' / ' + n; }
+    c.querySelectorAll('.nc-nav').forEach((b) => { b.hidden = n < 2; });
+  }
+  function viewer(list, i) {
+    const ov = document.createElement('div'); ov.className = 'nc-pv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Фото ЖК');
+    const draw = () => {
+      ov.innerHTML = '<img src="' + esc(list[i]) + '" alt=""><button class="x" type="button" aria-label="Закрыть">✕</button>'
+        + (list.length > 1 ? '<button class="l" type="button" aria-label="Предыдущее фото">‹</button><button class="r" type="button" aria-label="Следующее фото">›</button><span>' + (i + 1) + ' / ' + list.length + '</span>' : '');
+      ov.querySelector('.x').focus();
+    };
+    const go = (d) => { i = (i + d + list.length) % list.length; draw(); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); };
+    const close = () => { ov.remove(); document.removeEventListener('keydown', key, true); };
+    ov.onclick = (e) => { const b = e.target.closest('button'); if (!b) { if (e.target === ov) close(); return; } if (b.classList.contains('x')) close(); else go(b.classList.contains('l') ? -1 : 1); };
+    document.addEventListener('keydown', key, true); document.body.appendChild(ov); draw();
+  }
+  function renderCard(it, feed) {
+    const c = document.getElementById('card'); if (!c) return;
+    const t = it.t || {}, mt = (feed && feed.meta) || {};
     const dd = (d) => (d || '').split('-').reverse().join('.');
+    const start = passVal(it, /Старт продаж/i);
     const startTxt = start ? start[1] : it.ss ? it.ss.split('; ').map((x) => { const [k, d] = x.split(':'); return 'корп. ' + k + ' — ' + dd(d); }).join(', ') : '';
     const act = new Set(typeof activeKeys === 'function' ? activeKeys() : []);
-    let rows, note, status = it.s || '';
-    if (feed && feed.flats && feed.flats.length) {
-      const lots = lotsOf(feed.flats), by = {}; for (const f of lots) { (by[f.r] ||= []).push(f); }
-      rows = ORDER.filter((k) => by[k]).map((k) => [k, Math.min(...by[k].map((f) => f.p).filter((x) => x != null)), by[k].length]);
-      note = (lots.length < feed.flats.length ? 'По фильтрам ' + lots.length + ' из ' + kv(feed.flats.length) : 'В продаже ' + kv(feed.flats.length)) + ' · по фиду застройщика от ' + esc(feedWhen(feed));
-    } else {
-      rows = (typeof ROOMKEYS !== 'undefined' ? ROOMKEYS.map((x) => x[0]) : Object.keys(it.pr || {})).filter((k) => it.pr && it.pr[k] !== undefined).map((k) => [k, it.pr[k], null]);
-      note = (it.c ? 'В продаже ' + kv(it.c) + ' · ' : '') + 'TrendAgent, выгрузка 11.11.2026';
-    }
     const label = (k) => KEYS[k] || (typeof ROOMKEYS !== 'undefined' && (ROOMKEYS.find((x) => x[0] === k) || [])[1]) || k;
-    const price = (v) => (v === 'q' ? 'по запросу' : 'от ' + rub(v));
-    // Р-139: эскроу-банк из паспорта ЖК TrendAgent («Нет» — без эскроу)
-    const escrow = (passOf(it, /^Эскроу/i)[0] || [])[1] || '';
-    const tags = [['Оплата', chipsOf(it.pay)], ['Договор', chipsOf(it.dog)], ['Эскроу', escrow ? '<span>' + esc(escrow) + '</span>' : ''], ['Отделка', feed && feed.meta && feed.meta.decorTypes && feed.meta.decorTypes.length ? feed.meta.decorTypes.map((x) => '<span>' + esc(x[0].toUpperCase() + x.slice(1)) + '</span>').join('') : chipsOf(it.f)]].filter((x) => x[1]);
-    if (!side) c.classList.add('zc');
-    const html = '<button class="x" type="button" aria-label="Закрыть" id="cardX">×</button>'
-      + '<div class="zc-hero">' + (cv ? '<img src="' + cv + '" alt="' + esc(it.n) + '">' : '')
-      + '<div class="zc-chips">' + (it.cls ? '<span class="zc-chip acc">' + esc(it.cls) + '</span>' : '') + (it.tag ? '<span class="zc-chip">' + esc(it.tag) + '</span>' : '') + (it.ap ? '<span class="zc-chip">Апартаменты</span>' : '') + '</div>'
-      + (startTxt ? '<div class="zc-start"><b>Старт продаж</b>' + esc(startTxt) + '</div>' : '') + '</div>'
-      + '<div class="zc-body"><h2>' + esc(it.n) + '</h2>'
-      + '<ul class="zc-info">' + stations(it)
-      + '<li>' + ICO.pin + '<span>' + esc([it.r, it.a].filter(Boolean).join(', ') || it.z) + '</span></li>'
-      + (it.d ? '<li>' + ICO.dev + '<span>Застройщик: ' + esc(it.d) + '</span></li>' : '') + '</ul>'
-      + '<div class="zc-st"><b class="' + (/^Сдан/.test(status) ? 'zc-ok' : '') + '">' + esc(status || 'Срок не указан') + '</b><span>' + esc(it.z || '') + '</span></div>'
-      + (rows.length ? '<ul class="zc-pr">' + rows.map(([k, v, n]) => '<li class="' + (act.has(k) ? 'on' : '') + '"><span>' + esc(label(k)) + (n ? ' · ' + n : '') + '</span><i></i><b>' + price(v) + '</b></li>').join('') + '</ul>' : '<p class="zc-note">Цены по комнатности не указаны.</p>')
-      + '<p class="zc-note">' + note + '</p>'
-      + (tags.length ? '<dl class="zc-tags">' + tags.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl>' : '')
-      + (typeof showFee !== 'undefined' && showFee && it.fee ? '<div class="zc-fee"><span>Выгода</span><span>' + esc(it.fee) + '</span></div>' : '')
-      + '</div>';
-    if (side) { side.innerHTML = '<div class="zc zk-side-in">' + html.slice(html.indexOf('<div class="zc-body">')) + '</div>'; return; }
-    c.innerHTML = html + '<div class="card-foot"><button class="btn pri wide" type="button" id="openPage">Страница ЖК →</button></div>';
-    if (feed && feed.meta && feed.meta.photos) loadZkPhotos(it.i).then((ph) => { if (ph[0] && selected === it) { const h = c.querySelector('.zc-hero'); const im = h.querySelector('img') || h.insertAdjacentElement('afterbegin', document.createElement('img')); im.src = ph[0]; im.alt = it.n; } });
+    const status = it.s || '';
+    // Квартиры по типам: из фида (с учётом фильтров карты) или из выгрузки TrendAgent
+    let rows, note, priceFact, countFact;
+    if (feed && feed.flats && feed.flats.length) {
+      const lots = lotsOf(feed.flats), by = {}; for (const f of lots) (by[f.r] ||= []).push(f);
+      rows = ORDER.filter((k) => by[k]).map((k) => {
+        const L = by[k], ps = L.map((f) => f.p).filter((x) => x != null), as = L.map((f) => f.a).filter((x) => x != null), sale = L.filter((f) => f.p0).length;
+        return [k, ps.length ? Math.min(...ps) : 'q', [kv(L.length), as.length ? range(Math.min(...as), Math.max(...as), (v) => String(v).replace('.', ',')).replace(' – ', '–') + ' м²' : '', sale ? 'скидка на ' + sale : ''].filter(Boolean).join(' · ')];
+      });
+      const ps = lots.map((f) => f.p).filter((x) => x != null);
+      priceFact = ps.length ? 'от ' + mln(Math.min(...ps)) + ' млн ₽' : 'по запросу';
+      countFact = lots.length < feed.flats.length ? lots.length + ' из ' + kv(feed.flats.length) : kv(feed.flats.length);
+      note = 'По фиду застройщика от ' + esc(feedWhen(feed));
+    } else {
+      rows = (typeof ROOMKEYS !== 'undefined' ? ROOMKEYS.map((x) => x[0]) : Object.keys(it.pr || {})).filter((k) => it.pr && it.pr[k] !== undefined).map((k) => [k, it.pr[k], '']);
+      priceFact = typeof it.pmin === 'number' ? range(it.pmin, it.pmax, (v) => mln(v)) + ' млн ₽' : 'по запросу';
+      countFact = it.c ? kv(it.c) + (it.v ? ', видовых ' + it.v : '') : '';
+      note = 'TrendAgent, выгрузка 11.11.2026';
+    }
+    const price = (v) => (v === 'q' ? 'по запросу' : 'от ' + mln(v) + ' млн ₽');
+    const metro = (t.sub && t.sub.length ? t.sub.slice(0, 3).map((x) => [x[0], x[3], x[1] ? x[1] + ' мин ' + (x[2] === 1 ? 'пешком' : 'транспортом') : ''])
+      : (it.m || '').split('; ').filter(Boolean).slice(0, 2).map((m) => [m, '', '']))
+      .map(([n, col, d]) => '<span><i style="background:' + esc(col || 'var(--muted)') + '"></i>' + esc(n) + (d ? ' <small>· ' + d + '</small>' : '') + '</span>').join('');
+    const escrow = (passOf(it, /^Эскроу/i)[0] || [])[1] || ''; // Р-139: банк эскроу из паспорта TrendAgent
+    const decor = mt.decorTypes && mt.decorTypes.length ? mt.decorTypes.map((x) => '<span>' + esc(x[0].toUpperCase() + x.slice(1)) + '</span>').join('') : tokens(it.f);
+    const terms = [['Оплата', tokens(it.pay)], ['Договор', tokens(it.dog)], ['Эскроу', escrow ? '<span>' + esc(escrow) + '</span>' : ''], ['Отделка', decor]].filter((x) => x[1]);
+    const facts = [['Цена', priceFact], ['В продаже', countFact],
+      ['Сдача', (/^Сдан/.test(status) ? '<span class="zc-ok">' + esc(status) + '</span>' : esc(status || 'Срок не указан')) + (it.df && it.dt && it.df !== it.dt ? ' <small>(' + dd(it.df) + ' – ' + dd(it.dt) + ')</small>' : ''), true],
+      ['Старт продаж', esc(startTxt), true]].filter((x) => x[1]);
+    const site = /^https?:\/\//.test(mt.site || '') ? mt.site : '';
+    const same = G.id === it.i;
+    if (!same) Object.assign(G, { id: it.i, list: [mt.cover || coverOf(it)], i: 0 });
+    else if (mt.cover && G.list.length === 1) G.list[0] = mt.cover; // Р-162: обложка из фида
+    c.classList.add('nc');
+    c.innerHTML = '<button class="x" type="button" aria-label="Закрыть" id="cardX">×</button>'
+      + '<div class="nc-gal"><img src="' + esc(G.list[G.i]) + '" alt="' + esc(it.n) + '" decoding="async" fetchpriority="high">'
+      + (it.d ? '<button type="button" class="nc-dev" title="Все ЖК застройщика">' + esc(it.d) + ' →</button>' : '')
+      + '<button class="nc-nav l" type="button" aria-label="Предыдущее фото" hidden>‹</button><button class="nc-nav r" type="button" aria-label="Следующее фото" hidden>›</button>'
+      + '<span class="nc-cnt" hidden></span><button class="nc-full" type="button">⛶ Фото</button></div>'
+      + '<div class="nc-b"><span class="nc-addr">' + esc([it.z, it.o && it.o !== it.r ? it.o : '', it.r, it.a].filter(Boolean).join(', ')) + '</span>'
+      + '<h2>' + esc(it.n) + '</h2>'
+      + (metro ? '<div class="nc-metro">' + metro + '</div>' : '')
+      + ((it.cls || it.tag || it.ap) ? '<div class="nc-tags">' + (it.cls ? '<span class="nc-tg b">' + esc(it.cls) + '</span>' : '')
+        + (it.tag ? '<span class="nc-tg g">' + esc(it.tag) + '</span>' : '') + (it.ap ? '<span class="nc-tg">Апартаменты</span>' : '') + '</div>' : '')
+      + '<p class="nc-about">' + esc(shortDesc(it)) + '</p>'
+      + '<div class="nc-kv">' + facts.map(([k, v, w]) => '<div' + (w ? ' class="w"' : '') + '><small>' + k + '</small><b>' + (w ? v : esc(v)) + '</b></div>').join('') + '</div>'
+      + '<section class="nc-sec"><div class="nc-sh"><h3>Квартиры</h3><span>' + note + '</span></div>'
+        + (rows.length ? '<ul class="nc-rooms">' + rows.map(([k, v, sub]) => '<li class="' + (act.has(k) ? 'on' : '') + '"><span>' + esc(label(k)) + '</span><b>' + price(v) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</li>').join('') + '</ul>'
+          : '<p class="nc-note">Цены по комнатности не указаны.</p>') + '</section>'
+      + (terms.length ? '<section class="nc-sec"><div class="nc-sh"><h3>Условия</h3></div><div class="nc-terms">' + terms.map(([k, v]) => '<div class="nc-term"><b>' + k + '</b><div>' + v + '</div></div>').join('') + '</div></section>' : '')
+      + (typeof showFee !== 'undefined' && showFee && it.fee ? '<div class="nc-ag"><span>Выгода агента</span><span>' + esc(it.fee) + '</span></div>' : '')
+      + '</div><div class="card-foot"><button class="btn pri wide" type="button" id="openPage">Страница ЖК →</button>'
+      + (site ? '<a class="btn" href="' + esc(site) + '" target="_blank" rel="noopener">Сайт ↗</a>' : '') + '</div>';
+    if (!same) c.scrollTop = 0;
+    galShow(c, G.i);
+    // Фото: у ЖК с фидом список выбирается по фиду — при первой (без фида) отрисовке не грузим
+    if (feed || !IDS.has(it.i)) galList(it, feed).then((list) => { if (G.id !== it.i || !list.length || G.list.length > 1) return; G.list = list; if (selected === it) galShow(c, G.i); });
+    c.querySelectorAll('.nc-nav').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); galShow(c, G.i + (b.classList.contains('l') ? -1 : 1)); }; });
+    const dv = c.querySelector('.nc-dev'); if (dv) dv.onclick = (e) => { e.stopPropagation(); openDev(it); };
+    c.querySelector('.nc-full').onclick = (e) => { e.stopPropagation(); viewer(G.list.slice(), G.i); };
     c.querySelector('#cardX').onclick = closeCard;
     c.querySelector('#openPage').onclick = (e) => { e.stopPropagation(); openZkTab(it); };
-    // Р-126: страница ЖК открывается нажатием на любое место карточки (кроме «×» и ссылок); Р-140 — в новой вкладке.
+    // Р-126: страница ЖК открывается нажатием на любое место карточки (кроме «×», кнопок и ссылок); Р-140 — в новой вкладке.
     c.onclick = (e) => { if (e.target.closest('#cardX, a, button:not(#openPage)')) return; if (getSelection && String(getSelection()).length) return; openZkTab(it); };
   }
 
 
   if (typeof select === 'function') {
+    window.kartaCard = true;
     const origSelect = select;
     select = function (it) {
       origSelect.apply(this, arguments);
@@ -1014,7 +1067,7 @@
   }
 
   if (typeof closePage === 'function') { const origClose = closePage; closePage = function () { const r = origClose.apply(this, arguments); window.KARTA_PAGE_IT = null; try { pillFor(selected); } catch (e) {} return r; }; }
-  if (typeof closeCard === 'function') { const origCC = closeCard; closeCard = function () { const r = origCC.apply(this, arguments); try { const pg = document.getElementById('page'); if (!pg || pg.hidden) setPill(null); } catch (e) {} return r; }; }
+  if (typeof closeCard === 'function') { const origCC = closeCard; closeCard = function () { const r = origCC.apply(this, arguments); G.id = null; try { const pg = document.getElementById('page'); if (!pg || pg.hidden) setPill(null); } catch (e) {} return r; }; }
 
   // ——— Р-162: в списке «Найдено … ЖК» у ЖК с фидом — фото из фида ———
   if (typeof renderList === 'function') {
@@ -1342,4 +1395,108 @@
     '.rv.rv-in{opacity:1;transform:none;transition:opacity .5s ease var(--rv-d,0ms),transform .55s cubic-bezier(.2,.8,.2,1) var(--rv-d,0ms)}',
     '@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}#page,.fp{scroll-behavior:auto}.fd-pv{transition:none}}',
   ].join(''); document.head.appendChild(st); })();
+  // ——— Страница застройщика в стандарте «Простор» (эталон — trade-in-prostor/novostroyki, тестовый вид) ———
+  // Слева меню: карта, «Все ЖК застройщика», список его ЖК. Справа — открытый ЖК (прежняя страница со всеми данными и фидами)
+  // или обзор: плитки и карточки всех ЖК застройщика. Застройщик — бренд до точки: «Брусника. Москва» → «Брусника».
+  const devKey = (it) => String((it && it.d) || '').split('. ')[0].trim() || 'Застройщик не указан';
+  const devItems = (k) => ITEMS.filter((x) => devKey(x) === k).sort((a, b) => a.n.localeCompare(b.n, 'ru', { numeric: true }));
+  (function () { const st = document.createElement('style'); st.textContent = [
+    ':root:not([data-theme="dark"]) .page.dv{--bg:#eef2f7;--band:#eef2f7;--panel:#fff;--soft:#f5f7fb;--ink:#012e45;--muted:#536774;--line:#dce5ec;--accent:#1879d4;--accent-soft:#ddebf8;--orange:#f89332;--warn-soft:#fee9d6;--warn:#8a4a0b}',
+    '.page.dv{background:var(--band);font-family:"Lato","Trebuchet MS",Arial,sans-serif;font-size:15px}',
+    '.page.dv h1,.page.dv h2,.page.dv h3{font-family:"Trebuchet MS","Lato",Arial,sans-serif;font-weight:400}',
+    '.dv-shell{max-width:1480px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}',
+    '.dv-side{min-width:0;position:sticky;top:16px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 32px);z-index:6}',
+    '.dv-brand{background:var(--panel);border-radius:26px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}',
+    '.dv-brand img{display:block;width:100%;max-width:190px;height:auto;background:#fff;border-radius:10px}',
+    '.dv-badge{background:var(--warn-soft);color:var(--warn);border-radius:16px;padding:7px 12px;font-size:13px;font-weight:700}',
+    '.dv-nav{position:relative;background:var(--panel);border-radius:26px;padding:10px;display:flex;flex-direction:column;gap:4px;overflow:auto;min-height:0;scrollbar-width:thin}',
+    '.dv-nav button{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:8px;border-radius:18px;padding:10px 14px;font-weight:700;font-size:15px;cursor:pointer;color:var(--ink)}',
+    '.dv-nav button:hover{background:var(--soft)}.dv-nav button:focus-visible{outline:2px solid var(--accent)}.dv-nav button.on{background:var(--accent);color:#fff}',
+    '.dv-nav button.sub{font-weight:400;font-size:14px;padding:7px 14px}.dv-nav button i{font-style:normal;font-size:12px;background:var(--accent-soft);color:var(--ink);border-radius:10px;padding:1px 8px;flex:none}',
+    '.dv-nav button.on i{background:#fff}.dv-nav hr{border:0;border-top:1px solid var(--line);margin:6px 8px}.dv-nav .cap{font-size:12px;color:var(--muted);padding:4px 14px 0}',
+    '.dv-main{min-width:0;display:grid;gap:18px}',
+    '.page.dv .pg-in{padding:0;max-width:none;margin:0}',
+    '.page.dv .pg-in>section,.page.dv .zk-side-in,.page.dv .facts div{border-radius:26px;border:0}',
+    '.page.dv .pg-in>section{padding:20px 22px}.page.dv .gal .g0{border-radius:26px}',
+    '.page.dv h1{font-size:clamp(26px,3.2vw,34px)}.page.dv .eyebrow,.page.dv .zk-crumb{color:var(--accent);font-weight:700}',
+    '.page.dv .btn{border:0;border-radius:16px;background:var(--accent-soft);color:var(--accent);font-weight:700}.page.dv .btn:hover{background:var(--accent);color:#fff}',
+    '.page.dv .btn.pri{background:var(--orange);color:#fff}.page.dv .btn.pri:hover{background:#e7801f}',
+    '.dv-hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px}',
+    '.dv-card{background:var(--panel);border-radius:26px;padding:20px 22px;display:flex;flex-direction:column;gap:10px}.dv-card p{margin:0;color:var(--muted)}',
+    '.dv-ey{color:var(--accent);font-weight:700;font-size:14px}.dv-card h1{margin:0;line-height:1.15}',
+    '.dv-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}',
+    '.dv-tile{border-radius:22px;padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:96px;background:var(--accent-soft);color:var(--ink)}',
+    '.dv-tile b{font-family:"Trebuchet MS","Lato",Arial,sans-serif;font-size:30px;font-weight:400;line-height:1}',
+    '.dv-tile.t1{background:var(--accent);color:#fff}.dv-tile.t2{background:var(--warn-soft)}.dv-tile.t4{background:color-mix(in srgb,var(--green) 16%,var(--panel))}',
+    '.dv-sh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:4px 4px 0}.dv-sh h2{margin:0;font-size:clamp(20px,2.4vw,26px)}.dv-sh span{margin-left:auto;font-size:13px;color:var(--muted)}',
+    '.dv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}',
+    '.dv-pc{all:unset;box-sizing:border-box;background:var(--panel);border-radius:26px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;border:1px solid transparent;transition:border-color .15s,transform .15s}',
+    '.dv-pc:hover,.dv-pc:focus-visible{border-color:var(--accent);transform:translateY(-2px)}',
+    '.dv-ph{aspect-ratio:16/9;background:var(--soft);position:relative}.dv-ph img{width:100%;height:100%;object-fit:cover;display:block}',
+    '.dv-ph span{position:absolute;left:12px;top:12px;background:#fff;color:#012e45;border-radius:10px;padding:3px 10px;font-size:13px;font-weight:700}',
+    '.dv-bd{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px}.dv-bd h3{margin:0;font-size:21px}.dv-fine{font-size:13px;color:var(--muted)}',
+    '.dv-metro{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13.5px}.dv-metro span{display:inline-flex;align-items:center;gap:6px}.dv-metro i{width:9px;height:9px;border-radius:50%}',
+    '.dv-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}.dv-kv small{display:block;color:var(--muted);font-size:13px}.dv-kv b{font-size:16px;font-variant-numeric:tabular-nums}',
+    '.dv-ag{align-self:flex-start;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;background:var(--warn-soft);color:var(--warn);border:1px solid var(--orange)}',
+    '@media (max-width:1100px){.dv-hero{grid-template-columns:1fr}}',
+    '@media (max-width:860px){.dv-shell{grid-template-columns:1fr}.dv-side{position:static;max-height:none}.dv-brand{flex-direction:row;align-items:center;justify-content:space-between}.dv-brand img{max-width:130px}',
+    '.dv-nav{flex-direction:row;overflow-x:auto;border-radius:22px}.dv-nav button{flex:none}.dv-nav hr,.dv-nav .cap{display:none}}',
+  ].join(''); document.head.appendChild(st); })();
+  const LOGO = (document.querySelector('header .logo img.full') || {}).src || '';
+  // Каркас: меню слева, справа — содержимое (страница ЖК .pg-in или обзор застройщика)
+  function devShell(k, cur) {
+    const pg = document.getElementById('page'); if (!pg) return null;
+    pg.classList.add('dv');
+    const list = devItems(k), inn = pg.querySelector(':scope > .pg-in');
+    const sh = document.createElement('div'); sh.className = 'dv-shell';
+    sh.innerHTML = '<aside class="dv-side"><div class="dv-brand">' + (LOGO ? '<img src="' + LOGO + '" alt="Простор недвижимость">' : '') + '<span class="dv-badge">' + esc(k) + '</span></div>'
+      + '<nav class="dv-nav" aria-label="ЖК застройщика"><button type="button" data-go="map">← Карта новостроек</button>'
+      + '<button type="button" data-go="dev" class="' + (cur ? '' : 'on') + '">Все ЖК застройщика <i>' + list.length + '</i></button><hr><span class="cap">' + esc(k) + '</span>'
+      + list.map((x) => '<button type="button" class="sub' + (x === cur ? ' on' : '') + '" data-i="' + x.i + '"' + (x === cur ? ' aria-current="page"' : '') + '>' + esc(x.n) + (x.c ? '<i>' + x.c + '</i>' : '') + '</button>').join('')
+      + '</nav></aside><div class="dv-main"></div>';
+    pg.prepend(sh);
+    if (inn) sh.querySelector('.dv-main').appendChild(inn);
+    sh.querySelector('.dv-nav').onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.go === 'map') closePage();
+      else if (b.dataset.go === 'dev') openDev(list[0] || cur);
+      else { const x = ITEMS.find((y) => String(y.i) === b.dataset.i); if (x) { openPage(x); document.getElementById('page').scrollTop = 0; } }
+    };
+    // текущий ЖК виден в меню: прокручивается только само меню (scrollIntoView сдвигал бы и страницу)
+    const nav = sh.querySelector('.dv-nav'), on = nav.querySelector('.on'); if (on) { nav.scrollTop = on.offsetTop - nav.clientHeight / 2; nav.scrollLeft = on.offsetLeft - 16; }
+    return sh;
+  }
+  const metroOf = (x) => ((x.t && x.t.sub && x.t.sub.length) ? x.t.sub.slice(0, 2).map((s) => [s[0], s[3]]) : (x.m || '').split('; ').filter(Boolean).slice(0, 2).map((m) => [m, '']))
+    .map(([n, c]) => '<span><i style="background:' + esc(c || 'var(--muted)') + '"></i>' + esc(n) + '</span>').join('');
+  // Обзор застройщика: плитки и карточки всех его ЖК; нажатие открывает ЖК в этом же каркасе
+  function openDev(it) {
+    if (!it) return;
+    const pg = document.getElementById('page'), k = devKey(it), list = devItems(k);
+    undockBar(); window.kartaMiniClose && window.kartaMiniClose(); pg._navIO?.disconnect();
+    window.KARTA_PAGE_IT = null;
+    pg.innerHTML = ''; pg.hidden = false; pg.scrollTop = 0;
+    const sh = devShell(k, null), main = sh.querySelector('.dv-main');
+    const cnt = list.reduce((s, x) => s + (x.c || 0), 0), ps = list.map((x) => x.pmin).filter((v) => typeof v === 'number');
+    const done = list.filter((x) => /^Сдан/.test(x.s || '')).length;
+    const fee = typeof showFee !== 'undefined' && showFee;
+    main.innerHTML = '<section class="dv-hero"><div class="dv-card"><span class="dv-ey">Застройщик</span><h1>' + esc(k) + '</h1>'
+      + '<p>Выберите ЖК в меню слева или в списке ниже — откроется его страница с квартирами из фида, условиями и описанием.</p></div>'
+      + '<div class="dv-tiles"><div class="dv-tile t1"><b>' + list.length + '</b><span>ЖК на карте</span></div><div class="dv-tile t2"><b>' + (cnt || '—') + '</b><span>квартир в продаже</span></div>'
+      + '<div class="dv-tile"><b>' + (ps.length ? mln(Math.min(...ps)) : '—') + '</b><span>млн ₽ — цена от</span></div><div class="dv-tile t4"><b>' + done + '</b><span>' + plural(done, 'ЖК сдан', 'ЖК сданы', 'ЖК сданы') + '</span></div></div></section>'
+      + '<div class="dv-sh"><h2>Жилые комплексы</h2><span>Нажмите на карточку, чтобы открыть ЖК</span></div>'
+      + '<section class="dv-grid">' + list.map((x) => '<button type="button" class="dv-pc" data-i="' + x.i + '"><div class="dv-ph"><img src="' + esc(coverOf(x)) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span>' + esc(x.s || 'Срок не указан') + '</span></div>'
+        + '<div class="dv-bd"><span class="dv-fine">' + esc([x.o && x.o !== x.r ? x.o : '', x.r, x.a].filter(Boolean).join(', ')) + '</span><h3>' + esc(x.n) + '</h3>'
+        + (metroOf(x) ? '<div class="dv-metro">' + metroOf(x) + '</div>' : '')
+        + '<div class="dv-kv"><div><small>В продаже</small><b>' + (x.c ? x.c + ' кв.' : '—') + '</b></div><div><small>Цена от</small><b>' + (typeof x.pmin === 'number' ? mln(x.pmin) + ' млн ₽' : 'по запросу') + '</b></div>'
+        + '<div><small>Класс</small><b>' + esc(x.cls || '—') + '</b></div><div><small>Регион</small><b>' + esc(x.z || '—') + '</b></div></div>'
+        + (fee && x.fee ? '<span class="dv-ag">Выгода агента ' + esc(x.fee) + '</span>' : '') + '</div></button>').join('') + '</section>';
+    main.querySelector('.dv-grid').onclick = (e) => { const b = e.target.closest('.dv-pc'); if (!b) return; const x = ITEMS.find((y) => String(y.i) === b.dataset.i); if (x) { openPage(x); pg.scrollTop = 0; } };
+    (sh.querySelector('.dv-nav .on') || sh).focus?.();
+  }
+  window.kartaOpenDev = openDev;
+  // Страница ЖК открывается в каркасе своего застройщика (каждый раз: openPage пересобирает #page целиком)
+  { const op = openPage; openPage = function (it) { const r = op.apply(this, arguments); try { devShell(devKey(it), it); } catch (e) { console.warn('Страница застройщика', e); } return r; }; }
+  // Страница, восстановленная из ссылки (новая вкладка «Страница ЖК»), открылась раньше этой обёртки — обернуть её сейчас
+  { const pg = document.getElementById('page'), it = window.KARTA_PAGE_IT; if (pg && !pg.hidden && it && !pg.querySelector('.dv-shell')) try { devShell(devKey(it), it); } catch (e) { console.warn('Страница застройщика', e); } }
+  { const cp = closePage; closePage = function () { const pg = document.getElementById('page'); const r = cp.apply(this, arguments); if (pg) pg.classList.remove('dv'); return r; }; }
 })();

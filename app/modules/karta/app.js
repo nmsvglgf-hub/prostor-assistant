@@ -353,7 +353,8 @@ function select(it, fly){
     ['Вознаграждение', showFee ? it.fee : null]].filter(r => r[1]);
   const c = $('card');
   const cv = coverOf(it);
-  c.innerHTML = '<button class="x" type="button" aria-label="Закрыть" id="cardX">×</button>' +
+  // Карточку рисует feeds.js (kartaCard) — прежнюю здесь не собираем, чтобы не строить DOM дважды
+  if (!window.kartaCard) c.innerHTML = '<button class="x" type="button" aria-label="Закрыть" id="cardX">×</button>' +
     (cv ? '<img class="cover" src="' + cv + '" alt="' + esc(it.n) + '">' : '') +
     '<div class="eyebrow">' + esc(it.z) + ' · ' + esc(it.o || it.r) + '</div><h2>' + esc(it.n) + '</h2>' +
     '<p class="desc">' + esc(shortDesc(it)) + '</p>' +
@@ -362,9 +363,8 @@ function select(it, fly){
     '<div class="range">Весь диапазон: ' + (typeof it.pmin === 'number' ? fmtM(it.pmin) + ' – ' + fmtM(it.pmax) + ' ₽' : 'цены по запросу') + '. Цены за м² в выгрузке нет.</div>' +
     '<dl class="dl">' + dl.map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>' +
     '<button class="btn pri wide" type="button" id="openPage">Страница ЖК</button>';
-  showEl(c); c.scrollTop = 0;
-  $('cardX').onclick = closeCard;
-  $('openPage').onclick = () => openPage(it);
+  showEl(c);
+  if (!window.kartaCard) { c.scrollTop = 0; $('cardX').onclick = closeCard; $('openPage').onclick = () => openPage(it); }
   document.querySelectorAll('.it.cur').forEach(e => e.classList.remove('cur'));
   const li = document.querySelector('.it[data-i="' + it.i + '"]'); if (li) li.classList.add('cur');
   if (prev !== it) syncSel();
