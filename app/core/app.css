@@ -59,6 +59,8 @@
 @media (max-width:960px){
   /* На телефоне меню спрятано — знак ПРОСТОРа в шапке, чтобы она не была пустой */
   .topbar__logo{display:inline-flex}
+  /* Открытая шторка закрывает «☰» шапки: свой «☰» на том же месте, иначе повторное нажатие попадало в логотип */
+  .nav[data-open=true] .nav__burger{display:inline-flex}
   .shell.is-focus .topbar{padding-block:6px}
   .shell.is-focus .topbar__user,.shell.is-focus .topbar [data-theme]{display:none}
 }

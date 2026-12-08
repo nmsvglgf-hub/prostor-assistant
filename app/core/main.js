@@ -113,6 +113,7 @@ async function start(me) {
   root.querySelector('[data-menu]').onclick = () => setMenu(true);
   root.querySelector('[data-theme]').onclick = toggleTheme;
   collapseBtn.onclick = () => {
+    if (!desk()) return setMenu(false); // телефон: «☰» в открытой шторке закрывает её (стоит там же, где «☰» шапки)
     const c = !shell.classList.contains('is-collapsed');
     if (!(focus && c && desk())) return setCollapsed(c);
     // Сворачивание поверх карты — сначала доиграть уход, потом сменить разметку
