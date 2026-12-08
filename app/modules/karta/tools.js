@@ -52,12 +52,21 @@
     ] });
     labels();
   }
-  // Подписи — HTML у точек (их единицы, на скорость карты не влияют)
+  // Подписи — HTML у точек (их единицы, на скорость карты не влияют).
+  // При перетаскивании точки подписи не пересоздаются: меняются текст и место у уже стоящих (раньше — удалить и создать на каждое движение мыши)
   function labels() {
-    marks.forEach((m) => m.remove()); marks = [];
+    let n = 0;
     const add = (at, html, cls, anchor = 'left') => {
-      const el = Object.assign(document.createElement('div'), { className: 'ml ' + cls, innerHTML: html });
-      marks.push(new maplibregl.Marker({ element: el, anchor, offset: anchor === 'left' ? [12, 0] : [0, 0] }).setLngLat(at).addTo(gl));
+      let m = marks[n];
+      if (m && m.kAnchor !== anchor) { m.remove(); m = null; }
+      if (!m) {
+        m = marks[n] = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'ml' }), anchor, offset: anchor === 'left' ? [12, 0] : [0, 0] }).setLngLat(at).addTo(gl);
+        m.kAnchor = anchor;
+      }
+      const el = m.getElement();
+      if (el.innerHTML !== html) el.innerHTML = html;
+      for (const c of ['end', 'area']) el.classList.toggle(c, cls.split(' ').includes(c));
+      m.setLngLat(at); n++;
     };
     if (tool === 'ruler') {
       const lens = pathLens(pts);
@@ -67,6 +76,7 @@
       const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
       add(c, '<b>' + fmtHa(geoArea(pts)) + '</b><span>' + fmtDist(pathLens([...pts, pts[0]]).pop()) + ' по контуру</span>', 'end area', 'center');
     }
+    marks.splice(n).forEach((m) => m.remove());
   }
 
   // Слои заново после каждой смены стиля (тема стирает слои)

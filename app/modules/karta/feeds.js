@@ -587,7 +587,9 @@
     nav.querySelectorAll('a').forEach((a) => { if (!document.getElementById('zk-' + a.dataset.id)) a.remove(); });
     miniMap(mapSec.querySelector('.zk-mini'), it);
     nav.addEventListener('click', (e) => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); document.getElementById('zk-' + a.dataset.id).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-    const io = new IntersectionObserver((es) => { for (const x of es) if (x.isIntersecting) nav.querySelectorAll('a').forEach((a) => a.classList.toggle('on', 'zk-' + a.dataset.id === x.target.id)); }, { root: pg, rootMargin: '-120px 0px -70% 0px' });
+    // Прежний наблюдатель (страница другого ЖК) отключается — иначе копились бы с каждым открытием
+    pg._navIO?.disconnect();
+    const io = pg._navIO = new IntersectionObserver((es) => { for (const x of es) if (x.isIntersecting) nav.querySelectorAll('a').forEach((a) => a.classList.toggle('on', 'zk-' + a.dataset.id === x.target.id)); }, { root: pg, rootMargin: '-120px 0px -70% 0px' });
     inn.querySelectorAll('.zk-h').forEach((h) => io.observe(h));
   }
 
@@ -1309,7 +1311,9 @@
     const pg = document.getElementById('page'); if (!pg || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { const el = e.target; el.classList.add('rv-in'); io.unobserve(el); setTimeout(() => el.classList.remove('rv', 'rv-in'), 800); } }), { root: pg, rootMargin: '0px 0px -6% 0px' });
     const scan = () => { if (calm.matches || pg.hidden) return; pg.querySelectorAll('.pg-in>section:not(.rvd),.zk-side:not(.rvd),.fd-grp:not(.rvd),.fd-card:not(.rvd),.fd-lay:not(.rvd)').forEach((el, k) => { el.classList.add('rvd', 'rv'); el.style.setProperty('--rv-d', Math.min(k % 6, 5) * 40 + 'ms'); io.observe(el); }); };
-    new MutationObserver(scan).observe(pg, { childList: true, subtree: true });
+    // Не чаще раза в кадр: фид дорисовывает сотни квартир, и поиск блоков на каждое изменение тормозил страницу
+    let q = 0;
+    new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; scan(); }); }).observe(pg, { childList: true, subtree: true });
   })();
 
   (function () { const st = document.createElement('style'); st.textContent = [

@@ -301,7 +301,6 @@ button,input,select{font:inherit;color:inherit}
   .side:not([hidden]){animation-name:k-fade}
 }
 .chip,.btn,.fb,.seg button,.vlist button,.x,.zoomb button{transition:background-color .2s var(--ease-out),border-color .2s var(--ease-out),color .2s var(--ease-out)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* Окно «Все фильтры»: группы TrendAgent, поля сеткой (app.js → fieldHtml) */
 .db{gap:18px}

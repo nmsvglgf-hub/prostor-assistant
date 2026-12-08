@@ -145,7 +145,7 @@ function labelOf(it){ const p = displayPrice(it); return p === undefined ? '—'
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const pt = (it, props) => ({ type:'Feature', id:it.i, properties:{ i:it.i, l:labelOf(it), ...props }, geometry:{ type:'Point', coordinates:[it.lo, it.la] } });
 function dotsData(){
-  return { type:'FeatureCollection', features: filtered.map(it => pt(it, { s:selected === it ? 1 : 0, k:-(it.c || 0) })) };
+  return { type:'FeatureCollection', features: filtered.map(it => pt(it, { k:-(it.c || 0) })) };
 }
 // Наведённый и выбранный ЖК — отдельный слой поверх: цвет ценника не может зависеть от наведения в обычном слое
 let hotId = null;
@@ -192,19 +192,31 @@ map.onStyle(gl => fontReady.then(() => {
   if (gl.getSource('zk')) return;
   gl.addSource('zk', { type:'geojson', data:dotsData() });
   gl.addSource('zkh', { type:'geojson', data:hotData() });
-  const hl = ['boolean', ['feature-state', 'hl'], false], sel = ['==', ['get', 's'], 1];
+  const hl = ['boolean', ['feature-state', 'hl'], false], sel = ['boolean', ['feature-state', 'sel'], false];
   // Под линейкой и площадью (их слои добавляются раньше — шрифт ценников грузится дольше)
   const under = gl.getLayer('tool-fill') ? 'tool-fill' : undefined;
   gl.addLayer({ id:'zk-dot', type:'circle', source:'zk', paint:{
     'circle-color':['case', ['any', sel, hl], cssVar('--orange'), cssVar('--accent')],
     'circle-radius':['case', ['any', sel, hl], 8.5, 7], 'circle-stroke-color':'#ffffff', 'circle-stroke-width':2 } }, under);
-  gl.addLayer({ id:'zk-label', type:'symbol', source:'zk', minzoom:9, filter:['!=', ['get', 's'], 1], layout:{
-    ...BUB, 'icon-image':['concat', 'zkb||', ['get', 'l']], 'symbol-sort-key':['get', 'k'], 'icon-padding':4 } }, under);
+  // Ценник выбранного ЖК рисует zk-hot поверх; здесь он только прозрачный (состояние, без пересылки данных)
+  gl.addLayer({ id:'zk-label', type:'symbol', source:'zk', minzoom:9, layout:{
+    ...BUB, 'icon-image':['concat', 'zkb||', ['get', 'l']], 'symbol-sort-key':['get', 'k'], 'icon-padding':4 },
+    paint:{ 'icon-opacity':['case', sel, 0, 1] } }, under);
   gl.addLayer({ id:'zk-hot', type:'symbol', source:'zkh', layout:{
     ...BUB, 'icon-image':['concat', 'zkb|', ['get', 'v'], '|', ['get', 'l']], 'icon-allow-overlap':true, 'icon-ignore-placement':true } }, under);
+  selId = null; syncSel();
 }));
-const syncDots = () => { map.gl.getSource('zk')?.setData(dotsData()); map.gl.getSource('zkh')?.setData(hotData()); };
-const layout = syncDots;
+// Выбор ЖК — состояние метки (feature-state): пересылать все ЖК в карту заново не нужно, ценники не перескакивают
+let selId = null;
+function syncSel(){
+  const g = map.gl; if (!g.getSource('zk')) return;
+  if (selId !== null) g.setFeatureState({ source:'zk', id:selId }, { sel:false });
+  selId = selected ? selected.i : null;
+  if (selId !== null) g.setFeatureState({ source:'zk', id:selId }, { sel:true });
+  g.getSource('zkh').setData(hotData());
+}
+// Полная пересылка — только когда изменился набор ЖК (фильтры)
+const layout = () => { map.gl.getSource('zk')?.setData(dotsData()); syncSel(); };
 // Точка и ценник: клик — карточка ЖК; наведение мышью — только подсветка (всплывающего окна нет)
 for (const layer of ['zk-dot', 'zk-label', 'zk-hot']) map.layerEvents(layer, {
   click: f => select(BYID.get(f.properties.i), false),
@@ -219,7 +231,13 @@ function freePoint(){
   return { ...(right ? { x:(r.left - w.left) / 2, y:w.height / 2 } : { x:w.width / 2, y:(r.top - w.top) / 2 + 30 }), w, r, right };
 }
 const freeOffset = () => { const f = freePoint(); return [f.x - f.w.width / 2, f.y - f.w.height / 2]; };
-map.on('moveend', () => { if ($('inview').checked && !annMode){ renderList(); renderCounts(); } });
+// «Только в границах карты»: список перерисовывается, только если изменился набор ЖК в кадре (иначе фото мигают, прокрутка сбивается)
+let inviewKey = '';
+map.on('moveend', () => {
+  if (!$('inview').checked || annMode) return;
+  const k = visibleList().map(it => it.i).join();
+  if (k !== inviewKey){ inviewKey = k; renderList(); renderCounts(); }
+});
 
 /* ---------- state & rendering ---------- */
 function apply(keepShown){
@@ -233,7 +251,7 @@ function sorted(arr){
   const a = arr.slice();
   if (sortBy === 'pa') a.sort((x,y) => pk(x) - pk(y));
   else if (sortBy === 'pd') a.sort((x,y) => (pk(y) === Infinity ? -1 : pk(y)) - (pk(x) === Infinity ? -1 : pk(x)));
-  else if (sortBy === 'dt') a.sort((x,y) => ((x.s === 'Сдан' ? '0' : dtOf(x)) > (y.s === 'Сдан' ? '0' : dtOf(y)) ? 1 : -1));
+  else if (sortBy === 'dt'){ const dk = it => it.s === 'Сдан' ? '0' : dtOf(it); a.sort((x,y) => { const p = dk(x), q = dk(y); return p > q ? 1 : p < q ? -1 : 0; }); }
   else if (sortBy === 'c') a.sort((x,y) => (y.c||0) - (x.c||0));
   else a.sort((x,y) => x.n.localeCompare(y.n, 'ru'));
   return a;
@@ -349,7 +367,7 @@ function select(it, fly){
   $('openPage').onclick = () => openPage(it);
   document.querySelectorAll('.it.cur').forEach(e => e.classList.remove('cur'));
   const li = document.querySelector('.it[data-i="' + it.i + '"]'); if (li) li.classList.add('cur');
-  if (prev !== it) layout();
+  if (prev !== it) syncSel();
   // После отрисовки карточки (и её версии из feeds.js) — убрать ЖК из-под неё
   // Из списка и с маркера — один плавный перелёт сразу после отрисовки карточки, в центр свободной от неё части карты.
   // Масштаб только приближается до среднего: прежний перелёт с маркера через 1,5 с и с отдалением воспринимался как рывок
@@ -425,7 +443,7 @@ function closeCard(){
   clearTimeout(flyTimer);
   selected = null; hideEl($('card'));
   document.querySelectorAll('.it.cur').forEach(e => e.classList.remove('cur'));
-  layout();
+  syncSel();
 }
 
 /* ---------- controls ---------- */
