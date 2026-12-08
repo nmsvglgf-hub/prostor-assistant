@@ -40,6 +40,18 @@ export function enterWhen(el, ready, wait = 700) {
 // Что отвечает волной: всё нажимаемое. Огромные области (карта, полотна) — без волны.
 const PRESS = 'a[href],button:not(:disabled),[role=button],[role=tab],[role=menuitem],[role=option],[role=switch],summary,label,select,input[type=checkbox],input[type=radio],input[type=button],input[type=submit],.chip,.fd-card,.fd-row';
 
+// Мягкое нажатие (стили — [data-press=soft] в cube-theme.css): класс держится, пока палец прижат,
+// но не меньше 140 мс — короткий клик тоже успевает «вдавить» карточку, а возврат идёт пружиной.
+function softPress(el, w) {
+  const t0 = Date.now();
+  el.classList.add('is-pressed');
+  const up = () => {
+    w.removeEventListener('pointerup', up, true); w.removeEventListener('pointercancel', up, true);
+    setTimeout(() => el.classList.remove('is-pressed'), Math.max(0, 140 - (Date.now() - t0)));
+  };
+  w.addEventListener('pointerup', up, true); w.addEventListener('pointercancel', up, true);
+}
+
 export function installDrops(doc = document) {
   if (!doc?.documentElement || doc.documentElement.dataset.paDrops) return;
   doc.documentElement.dataset.paDrops = '1';
@@ -52,11 +64,14 @@ export function installDrops(doc = document) {
   doc.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || calm(w)) return;
     const el = e.target.closest?.(PRESS); if (!el) return;
+    const soft = el.closest('[data-press=soft]');
+    if (soft && soft === el) return softPress(soft, w);
     const r = el.getBoundingClientRect();
     if (!r.width || r.width * r.height > 420000) return;
     const cs = w.getComputedStyle(el);
     const clip = doc.createElement('span'); clip.className = 'pa-clip';
-    Object.assign(clip.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: cs.borderRadius, color: cs.color, opacity: '.14' });
+    // clip-path, а не только border-radius: Chrome не обрезает скруглением анимируемый слой, и волна заливала углы
+    Object.assign(clip.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: cs.borderRadius, clipPath: `inset(0 round ${cs.borderRadius})`, color: cs.color, opacity: '.14' });
     const x = e.clientX - r.left, y = e.clientY - r.top;
     const s = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y)); // диаметр, чтобы залить весь элемент
     const i = doc.createElement('i');

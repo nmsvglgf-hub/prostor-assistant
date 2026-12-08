@@ -66,6 +66,11 @@ body .rv.rv-in{transition:opacity var(--cube-slow) var(--cube-ease) var(--rv-d,0
 .pa-drops{position:fixed;inset:0;pointer-events:none;z-index:2147483000}
 .pa-clip{position:fixed;overflow:hidden;pointer-events:none}
 .pa-clip i{position:absolute;border-radius:50%;background:currentColor}
+/* Мягкое нажатие вместо волны (data-press="soft", напр. карточки туров): карточка плавно «вдавливается» и пружинисто
+   возвращается. Тень опускается вместе с ней — ощущение глубины без заливки. Волна такие элементы пропускает. */
+[data-press=soft]{transition:transform var(--cube-slow) var(--cube-spring),box-shadow var(--cube-normal) var(--cube-ease),border-color var(--cube-normal) var(--cube-ease);-webkit-tap-highlight-color:transparent;will-change:transform}
+[data-press=soft]:hover{transform:translateY(-1px)}
+[data-press=soft].is-pressed{transform:scale(.982);box-shadow:none;transition:transform 140ms var(--cube-ease),box-shadow 140ms var(--cube-ease)}
 
 /* Телефон: разделы сборки не выезжают за край экрана.
    Сетки с одной колонкой «auto» растягивались по самому широкому ряду фильтров (Статистика, КВ, Рейтинг);

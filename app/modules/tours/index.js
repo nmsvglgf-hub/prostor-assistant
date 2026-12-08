@@ -4,7 +4,7 @@
 // Вид — как у прежнего раздела сборки ПРОСТОРа: классы ig/tcard/drawer берутся из её стилей, подключённых в app/index.html.
 import { api, esc, say, busy } from '../../core/ui.js';
 import { icon } from '../../core/icons.js';
-import { enterWhen } from '../../core/drops.js';
+import { enterWhen, EASE } from '../../core/drops.js';
 
 const SHEET = 'https://docs.google.com/spreadsheets/d/1L9WhfNccurYFQLSk2pkwr8vkIKsmjNGZ-HaJ8LFbrkY/edit#gid=1095435533';
 const MSK = { timeZone: 'Europe/Moscow' };
@@ -54,7 +54,7 @@ function tcard(t, today) {
   const past = t.date && t.date < today;
   const date = t.date ? `<b class="tnum">${fmt(t.date, { day: 'numeric' })}</b><span>${fmt(t.date, { month: 'short' }).replace('.', '')}</span><em>${fmt(t.date, { weekday: 'short' })}</em>` : '<span>Без даты</span>';
   const meta = [t.time && `<span>${I.clock} ${esc(t.time)}</span>`, t.date && `<span>${ago(t.date, today)}</span>`, t.developer && `<span>${esc(t.developer)}</span>`].filter(Boolean).join('');
-  return `<li><div class="tcard" role="button" tabindex="0" data-id="${esc(t.id)}"${t.status === 'cancelled' ? ' style="opacity:.6"' : ''}>
+  return `<li><div class="tcard" role="button" tabindex="0" data-press="soft" data-id="${esc(t.id)}"${t.status === 'cancelled' ? ' style="opacity:.6"' : ''}>
     <div class="tcard__date">${date}</div>
     <div class="tcard__main"><span class="tcard__title">${esc(t.project)}</span>
       ${meta ? `<span class="row__meta">${meta}</span>` : ''}
@@ -207,15 +207,34 @@ export default {
       const box = $('[data-drawer]');
       const t = shown && shown !== 'new' && !String(shown).startsWith('edit:') ? data.tours.find((x) => x.id === shown) : null;
       const edit = String(shown || '').startsWith('edit:') ? data.tours.find((x) => 'edit:' + x.id === shown) : null;
-      if (!t && !edit && shown !== 'new') { box.innerHTML = ''; return; }
+      if (!t && !edit && shown !== 'new') return hide(box);
       const title = shown === 'new' ? 'Новый брокер-тур' : edit ? 'Изменить тур' : t.project;
+      const opening = !box.querySelector('.drawer') || box.dataset.closing;
+      box.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+      delete box.dataset.closing;
       box.innerHTML = `<div data-scrim style="position:fixed;inset:0;background:rgba(15,23,42,.32);z-index:60"></div>
         <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="transform:none;z-index:61">
           <header class="drawer__head"><div style="min-width:0;flex:1"><span class="eyebrow">Брокер-тур</span><h2 class="drawer__title">${esc(title)}</h2></div>
             <button class="btn btn--ghost btn--icon" type="button" data-close aria-label="Закрыть">${I.x}</button></header>
           <div class="drawer__body">${shown === 'new' ? form() : edit ? form(edit) : detail(t, data.canManage, data.today)}</div></aside>`;
-      box.querySelector('input, [data-close]')?.focus();
+      if (opening && !calm()) {
+        // Панель выезжает справа с затуханием фона, движутся только transform и opacity
+        box.querySelector('[data-scrim]').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: EASE });
+        box.querySelector('.drawer').animate([{ transform: 'translateX(48px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: EASE });
+      }
+      box.querySelector('input, [data-close]')?.focus({ preventScroll: true });
     }
+    // Закрытие — обратное движение, короче открытия; повторный клик во время ухода панель возвращает (drawer выше)
+    function hide(box) {
+      const d = box.querySelector('.drawer');
+      if (!d || box.dataset.closing) return;
+      if (calm()) { box.innerHTML = ''; return; }
+      box.dataset.closing = '1';
+      box.querySelector('[data-scrim]').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+      d.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(48px)', opacity: 0 }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' })
+        .finished.then(() => { if (box.dataset.closing) { delete box.dataset.closing; box.innerHTML = ''; } }, () => {});
+    }
+    const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     const show = (id) => { shown = id; drawer(); };
 
     const load = async () => { data = await api('/api/tours'); draw(); };
