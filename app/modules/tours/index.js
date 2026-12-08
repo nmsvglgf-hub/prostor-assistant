@@ -5,6 +5,35 @@ import { api, esc, say, busy, mskDate } from '../../core/ui.js';
 import { enterWhen } from '../../core/drops.js';
 
 const SHEET = 'https://docs.google.com/spreadsheets/d/1L9WhfNccurYFQLSk2pkwr8vkIKsmjNGZ-HaJ8LFbrkY/edit#gid=1095435533';
+const SHEET_CSV = 'https://docs.google.com/spreadsheets/d/1L9WhfNccurYFQLSk2pkwr8vkIKsmjNGZ-HaJ8LFbrkY/export?format=csv&gid=1095435533';
+
+// CSV из Google-таблицы: поля в кавычках могут содержать запятые и переносы строк
+function csv(s) {
+  const rows = [[]];
+  let f = '', q = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) { if (c !== '"') f += c; else if (s[i + 1] === '"') { f += '"'; i++; } else q = false; }
+    else if (c === '"') q = true;
+    else if (c === ',') { rows.at(-1).push(f); f = ''; }
+    else if (c === '\n') { rows.at(-1).push(f); f = ''; rows.push([]); }
+    else if (c !== '\r') f += c;
+  }
+  rows.at(-1).push(f);
+  return rows;
+}
+
+// Строки плана (Дата, Время, Статус, ЖК, Застройщик, Лимит, Контакт организатора, Сопровождающий) → туры для /api/tours/import.
+// Строки без даты (идеи на будущее) пропускаем. Опечатка в годе («0202») — берём год предыдущей строки: план идёт по порядку.
+const fromSheet = (text) => { let year = ''; return csv(text).flatMap(([date, time = '', status = '', project = '', developer = '', seats = '', contact = '', responsible = '']) => {
+  const d = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(date.trim());
+  if (!d) return [];
+  if (/^20\d\d$/.test(d[3])) year = d[3]; else if (year) d[3] = year; else return [];
+  const t = /(\d{1,2}):(\d\d)/.exec(time);
+  const notes = [time.trim() && t && time.trim() !== t[0] ? 'Время: ' + time.trim() : '', contact.trim() && 'Организатор: ' + contact.trim()].filter(Boolean).join('\n');
+  return [{ date: `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`, time: t ? `${t[1].padStart(2, '0')}:${t[2]}` : '', project, developer, responsible, notes,
+    seats: parseInt(seats, 10) || 0, status: /отмен/i.test(status) ? 'cancelled' : 'open' }];
+}); };
 const WEEKDAY = (d) => new Date(d + 'T12:00:00+03:00').toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow', weekday: 'short' });
 const phone = (p) => p && p.length === 11 ? `+7 ${p.slice(1, 4)} ${p.slice(4, 7)}-${p.slice(7, 9)}-${p.slice(9)}` : p ? '+' + p : '—';
 const plural = (n, one, few, many) => { const a = n % 100, b = n % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
@@ -80,6 +109,7 @@ export default {
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
       <nav class="seg" aria-label="Какие туры показать"><button class="seg__btn" type="button" data-tab="upcoming" aria-pressed="true">Предстоящие</button><button class="seg__btn" type="button" data-tab="past" aria-pressed="false">Прошедшие</button></nav>
       <button class="btn btn--primary" type="button" data-create hidden>Создать тур</button>
+      <button class="btn btn--ghost" type="button" data-import hidden>Перенести из Google-таблицы</button>
       <a class="muted" href="${SHEET}" target="_blank" rel="noopener">Старый план в Google-таблице (только чтение)</a>
     </div>
     <div class="notice" data-msg hidden role="status" style="margin-bottom:16px"></div>
@@ -93,7 +123,7 @@ export default {
 
     function draw() {
       const { tours, today, canManage } = data;
-      $('[data-create]').hidden = !canManage;
+      $('[data-create]').hidden = $('[data-import]').hidden = !canManage;
       if (canManage) $('[data-lead]').textContent = 'Создайте тур — агенты увидят его и запишутся сами. Здесь же телефоны записавшихся и отметка явки.';
       root.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === tab));
       const list = tab === 'past' ? tours.filter((t) => t.date < today).reverse() : tours.filter((t) => t.date >= today);
@@ -111,6 +141,17 @@ export default {
       if (el.dataset.tab) { tab = el.dataset.tab; return draw(); }
       if (el.matches('[data-create]')) { $('[data-editor]').innerHTML = form(); return $('[data-editor] input').focus(); }
       if (el.matches('[data-close]')) { $('[data-editor]').innerHTML = ''; return; }
+      if (el.matches('[data-import]')) {
+        try {
+          await busy(el, async () => {
+            const r = await fetch(SHEET_CSV);
+            if (!r.ok) throw new Error('sheet_' + r.status);
+            const { added, skipped } = await api('/api/tours/import', { method: 'POST', body: { tours: fromSheet(await r.text()) } });
+            msg(`Перенесено туров: ${added}.${skipped ? ` Пропущено ${skipped} — уже есть или без даты и мест.` : ''}`);
+          });
+        } catch (err) { fail(err); }
+        return load().catch(fail);
+      }
       const t = tourOf(el);
       if (!t) return;
       if (el.matches('[data-edit]')) { $('[data-editor]').innerHTML = form(t); $('[data-editor]').scrollIntoView({ behavior: 'smooth', block: 'start' }); return $('[data-editor] input').focus(); }

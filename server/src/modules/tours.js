@@ -65,6 +65,26 @@ export default function tours(ctx) {
       return { id };
     },
 
+    // Перенос плана из Google-таблицы: прошедшие туры тоже (это история). Тур с той же датой и ЖК уже есть или строка
+    // неполная — пропускается, поэтому повторный перенос ничего не дублирует.
+    importTours: (u, { tours: rows } = {}) => ctx.tx(() => {
+      manager(u);
+      if (!Array.isArray(rows) || rows.length > MAX_SEATS) throw new CoreError('bad_request');
+      let added = 0;
+      for (const row of rows) {
+        let f;
+        try { f = fields(row); } catch { continue; }
+        if (one('SELECT 1 FROM tours WHERE date = ? AND project = ?', f.date, f.project)) continue;
+        const at = ctx.now();
+        run(`INSERT INTO tours (id, date, time, project, developer, address, notes, seats, responsible, status, created_by, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, 't-' + randomUUID().slice(0, 8), f.date, f.time, f.project, f.developer, f.address, f.notes,
+          f.seats, f.responsible, row.status === 'cancelled' ? 'cancelled' : 'open', u.id, at, at);
+        added++;
+      }
+      if (added) ctx.audit(u, 'tour.import', '', `${added} из Google-таблицы`);
+      return { added, skipped: rows.length - added };
+    }),
+
     // Правка, отмена (status: 'cancelled') и возврат тура. Меньше мест, чем записано, — лишние уходят в лист ожидания.
     updateTour(u, id, body) {
       manager(u);
@@ -115,6 +135,7 @@ export default function tours(ctx) {
   const routes = [
     { method: 'GET', path: '/api/tours', run: (r) => api.tours(r.user()) },
     { method: 'POST', path: '/api/tours', run: (r) => api.createTour(r.user(), r.body) },
+    { method: 'POST', path: '/api/tours/import', run: (r) => api.importTours(r.user(), r.body) },
     { method: 'PATCH', path: '/api/tours/:id', run: (r) => api.updateTour(r.user(), r.params.id, r.body) },
     { method: 'POST', path: '/api/tours/:id/signup', run: (r) => api.signUp(r.user(), r.params.id) },
     { method: 'DELETE', path: '/api/tours/:id/signup', run: (r) => api.leave(r.user(), r.params.id) },

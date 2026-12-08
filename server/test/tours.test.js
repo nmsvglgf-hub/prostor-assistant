@@ -102,3 +102,20 @@ test('без доступа к разделу туры не видны и зап
   assert.throws(() => core.tours(rop()), { code: 'forbidden' });
   assert.throws(() => core.signUp(rop(), id), { code: 'forbidden' });
 });
+
+test('перенос из Google-таблицы: прошедшие туры тоже, без дублей и неполных строк, только организатор', async () => {
+  const { core, person } = await setup();
+  const aup = await person('aup@x.test', 'aup'), agent = await person('ag@x.test', 'agent');
+  const rows = [
+    { date: '2026-01-15', time: '13:00', project: 'Публицист', developer: 'Dogma', seats: 10 },
+    { date: '2026-03-01', project: 'Старый', seats: 5, status: 'cancelled' },
+    { date: '2026-12-10', time: '10:00', project: 'Монс', seats: 12 },
+    { date: '', project: 'Без даты', seats: 5 }
+  ];
+  assert.throws(() => core.importTours(agent(), { tours: rows }), { code: 'forbidden' });
+  assert.deepEqual(core.importTours(aup(), { tours: rows }), { added: 3, skipped: 1 });
+  assert.deepEqual(core.importTours(aup(), { tours: rows }), { added: 0, skipped: 4 });
+  const list = core.tours(aup()).tours;
+  assert.equal(list.length, 3);
+  assert.equal(list.find((t) => t.project === 'Старый').status, 'cancelled');
+});

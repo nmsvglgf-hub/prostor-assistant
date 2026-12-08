@@ -11,6 +11,7 @@
 |---|---|
 | Список | `GET /api/tours` → `api.tours` → tours + tour_signups + users |
 | Создать/изменить/отменить тур | `POST /api/tours`, `PATCH /api/tours/:id` → `createTour/updateTour` → проверка организатора → аудит |
+| Перенос из Google-таблицы | кнопка организатора читает CSV плана → `POST /api/tours/import` → `importTours`: прошедшие тоже, дубли (дата + ЖК) и строки без даты пропускаются → аудит |
 | Записаться/снять запись | `POST/DELETE /api/tours/:id/signup` → `signUp/leave` → транзакция; очередь вычисляется по порядку записи |
 | Явка | `PUT /api/tours/:id/attendance/:user` → `attend` → организатор и дата тура → аудит |
 
