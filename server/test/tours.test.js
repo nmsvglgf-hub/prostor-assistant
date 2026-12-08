@@ -58,7 +58,10 @@ test('запись без дублей, лимит мест, лист ожида
   core.signUp(a(), id); // вернулся — встаёт в конец очереди
   assert.equal(tour(core, a(), id).mine, 'wait');
   core.updateTour(aup(), id, { seats: 3 });
-  assert.equal(tour(core, a(), id).mine, 'going');
+  assert.equal(tour(core, a(), id).mine, 'going');  // Лимит не задан (пустая ячейка в Google-плане) — едут все, и ответ записи это говорит
+  const { id: free } = core.createTour(aup(), { date: '2026-12-10', project: 'ЖК Без лимита', seats: 0 });
+  assert.deepEqual(core.signUp(a(), free), { status: 'going' });
+  assert.equal(tour(core, a(), free).mine, 'going');
 });
 
 test('отменённый или прошедший тур закрыт для записи; без телефона записаться нельзя', async () => {

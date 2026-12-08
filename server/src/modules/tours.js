@@ -153,7 +153,7 @@ export default function tours(ctx) {
       if (!ctx.cipher.decrypt(u.phone_enc)) throw new CoreError('phone_required');
       const added = run('INSERT OR IGNORE INTO tour_signups (tour_id, user_id, at) VALUES (?, ?, ?)', t.id, u.id, ctx.now()).changes;
       const place = all('SELECT user_id FROM tour_signups WHERE tour_id = ? ORDER BY at, rowid', t.id).findIndex((s) => s.user_id === u.id);
-      const status = place < t.seats ? 'going' : 'wait';
+      const status = !t.seats || place < t.seats ? 'going' : 'wait'; // лимит не задан — едут все, как в списке туров
       if (added) ctx.audit(u, status === 'going' ? 'tour.signup' : 'tour.wait', t.id, `${t.date} ${t.project}`);
       return { status };
     }),
