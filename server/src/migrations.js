@@ -52,7 +52,13 @@ export const MIGRATIONS = [
 
   // 7. Брокер-туры стали своим разделом с записью на сервере: АУП создаёт туры — открываем ему раздел
   //    (таблицы tours и tour_signups создаёт schema.sql)
-  (db) => { db.exec("INSERT OR IGNORE INTO role_modules VALUES ('aup', 'tours')"); }
+  (db) => { db.exec("INSERT OR IGNORE INTO role_modules VALUES ('aup', 'tours')"); },
+
+  // 8. Туры подтягиваются из Google-таблицы сами: статус плана и ключ строки таблицы
+  (db) => {
+    if (!hasColumn(db, 'tours', 'stage')) db.exec("ALTER TABLE tours ADD COLUMN stage TEXT NOT NULL DEFAULT ''");
+    if (!hasColumn(db, 'tours', 'sheet_key')) db.exec('ALTER TABLE tours ADD COLUMN sheet_key TEXT');
+  }
 ];
 
 export function migrate(db) {

@@ -30,7 +30,7 @@ test('тур создают АУП и консультант, агент — н�
   assert.throws(() => core.createTour(aup(), { date: '2026-12-01', project: 'X', seats: 1 }), { code: 'tour_past' });
   assert.throws(() => core.createTour(aup(), { date: '2026-02-30', project: 'X', seats: 1 }), { code: 'bad_request' });
   assert.throws(() => core.createTour(aup(), { date: '2026-12-10', project: ' ', seats: 1 }), { code: 'bad_request' });
-  assert.throws(() => core.createTour(aup(), { date: '2026-12-10', project: 'X', seats: 0 }), { code: 'bad_request' });
+  assert.throws(() => core.createTour(aup(), { date: '2026-12-10', project: 'X', seats: -1 }), { code: 'bad_request' });
   const list = core.tours(agent());
   assert.equal(list.canManage, false);
   assert.equal(list.tours.length, 2);
@@ -103,19 +103,36 @@ test('без доступа к разделу туры не видны и зап
   assert.throws(() => core.signUp(rop(), id), { code: 'forbidden' });
 });
 
-test('перенос из Google-таблицы: прошедшие туры тоже, без дублей и неполных строк, только организатор', async () => {
+test('синхронизация с Google-таблицей: все строки, статусы, без дублей, правки в ассистенте не перезаписываются', async () => {
   const { core, person } = await setup();
   const aup = await person('aup@x.test', 'aup'), agent = await person('ag@x.test', 'agent');
-  const rows = [
-    { date: '2026-01-15', time: '13:00', project: 'Публицист', developer: 'Dogma', seats: 10 },
-    { date: '2026-03-01', project: 'Старый', seats: 5, status: 'cancelled' },
-    { date: '2026-12-10', time: '10:00', project: 'Монс', seats: 12 },
-    { date: '', project: 'Без даты', seats: 5 }
-  ];
-  assert.throws(() => core.importTours(agent(), { tours: rows }), { code: 'forbidden' });
-  assert.deepEqual(core.importTours(aup(), { tours: rows }), { added: 3, skipped: 1 });
-  assert.deepEqual(core.importTours(aup(), { tours: rows }), { added: 0, skipped: 4 });
-  const list = core.tours(aup()).tours;
-  assert.equal(list.length, 3);
-  assert.equal(list.find((t) => t.project === 'Старый').status, 'cancelled');
+  const sheet = [
+    '"ПРОСТОР, план брокер-туров на 2026 г.",,,,,,,,,',
+    'Дата,Время,Статус,ЖК,Застройщик, Лимит агентов,Контакт организатора,Сопровождающий,,',
+    '15.01.2026,13:00,состоялся,Публицист,Dogma,10,Оксана Иванова,,,',
+    '19.11.2026,10:00,отменён,Старый,ЛСР,15,,,,',
+    '26.11.0202,10:00/12:00,состоялся,Сидней Сити,ФСК,15,"з, Кирилл",Синило Александр,,',
+    '10.12.2026,10:00/12:00,согласован,"Монс + Апсайд",Брусника,12,,Мищенков Никита,,',
+    ',,,Сезар,,,,,,',
+    ',,,,,,,,,'
+  ].join('\r\n');
+  assert.deepEqual(core.syncTours(sheet), { added: 5 });
+  assert.deepEqual(core.syncTours(sheet), { added: 0 });
+  const list = core.tours(agent()).tours, by = (p) => list.find((t) => t.project === p);
+  assert.equal(list.length, 5);
+  assert.equal(by('Старый').status, 'cancelled');
+  assert.equal(by('Сидней Сити').date, '2026-11-26');
+  assert.deepEqual([by('Монс + Апсайд').stage, by('Монс + Апсайд').time, by('Монс + Апсайд').notes], ['agreed', '10:00/12:00', '']);
+  assert.deepEqual([by('Сезар').date, by('Сезар').seats, by('Сезар').free], ['', 0, null]);
+  assert.throws(() => core.signUp(agent(), by('Сезар').id), { code: 'tour_closed' });
+  // переименование в ассистенте не порождает дубль при следующей синхронизации
+  core.updateTour(aup(), by('Монс + Апсайд').id, { project: 'Монс' });
+  assert.deepEqual(core.syncTours(sheet), { added: 0 });
+  // тур, заведённый раньше вручную с той же датой и ЖК, не дублируется, а получает статус и точки сбора из таблицы
+  const { id: manual } = core.createTour(aup(), { date: '2026-12-17', time: '11:00', project: 'Ручной', seats: 5 });
+  assert.deepEqual(core.syncTours(sheet + '\r\n17.12.2026,11:00/13:00,согласован,Ручной,X,5,,,,'), { added: 0 });
+  assert.deepEqual([tour(core, aup(), manual).stage, tour(core, aup(), manual).time], ['agreed', '11:00/13:00']);
+  // тур без даты и без лимита организатор заводит сам
+  core.createTour(aup(), { date: '', project: 'Идея', stage: 'tbd' });
+  assert.throws(() => core.createTour(aup(), { date: '2026-12-20', project: 'X', stage: 'nope' }), { code: 'bad_request' });
 });

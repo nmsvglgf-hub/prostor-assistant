@@ -90,15 +90,17 @@ CREATE TABLE IF NOT EXISTS audit (
 -- Брокер-туры: создают АУП, консультант, разработчик (TOUR_MANAGERS в modules/tours.js). Отменённый тур не удаляется — остаётся в истории.
 CREATE TABLE IF NOT EXISTS tours (
   id TEXT PRIMARY KEY,
-  date TEXT NOT NULL,                       -- ГГГГ-ММ-ДД по Москве
+  date TEXT NOT NULL,                       -- ГГГГ-ММ-ДД по Москве; '' — без даты («в проработке»)
   time TEXT NOT NULL DEFAULT '',            -- ЧЧ:ММ сбора
   project TEXT NOT NULL,                    -- ЖК (через « + », если несколько)
   developer TEXT NOT NULL DEFAULT '',
   address TEXT NOT NULL DEFAULT '',
   notes TEXT NOT NULL DEFAULT '',
-  seats INTEGER NOT NULL,                   -- лимит агентов
+  seats INTEGER NOT NULL,                   -- лимит агентов; 0 — не задан
   responsible TEXT NOT NULL DEFAULT '',     -- кто едет от «Простора»
   status TEXT NOT NULL DEFAULT 'open',      -- open | cancelled
+  stage TEXT NOT NULL DEFAULT '',           -- статус плана: '' | tbd (уточняем) | agreed (согласован) | done (состоялся)
+  sheet_key TEXT,                           -- строка Google-таблицы «дата|ЖК», из которой тур пришёл: повторная синхронизация его не дублирует
   created_by TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL

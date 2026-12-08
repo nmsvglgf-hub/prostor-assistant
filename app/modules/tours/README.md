@@ -11,7 +11,7 @@
 |---|---|
 | Список | `GET /api/tours` → `api.tours` → tours + tour_signups + users |
 | Создать/изменить/отменить тур | `POST /api/tours`, `PATCH /api/tours/:id` → `createTour/updateTour` → проверка организатора → аудит |
-| Перенос из Google-таблицы | кнопка организатора читает CSV плана → `POST /api/tours/import` → `importTours`: прошедшие тоже, дубли (дата + ЖК) и строки без даты пропускаются → аудит |
+| Google-план | [main.js](../../../server/src/main.js) при запуске и раз в час → `syncTours(csv)`: новые строки (и без даты — «в проработке») добавляются, ключ строки `sheet_key` не даёт дублей, правки в ассистенте не перезаписываются → аудит `tour.import` |
 | Записаться/снять запись | `POST/DELETE /api/tours/:id/signup` → `signUp/leave` → транзакция; очередь вычисляется по порядку записи |
 | Явка | `PUT /api/tours/:id/attendance/:user` → `attend` → организатор и дата тура → аудит |
 
@@ -20,4 +20,4 @@
 Изменение лимита/очереди влияет на список и запись; изменение выдачи пользователей не должно раскрывать телефоны обычным сотрудникам.
 Схема: [schema.sql](../../../server/src/schema.sql) ↔ [migrations.js](../../../server/src/migrations.js).
 Проверка: [tours.test.js](../../../server/test/tours.test.js), общие [structure.test.js](../../../server/test/structure.test.js).
-Google-план — только ссылка для чтения; главная legacy может показывать данные из него, а не из нового API туров.
+Вид (инфографика, вкладки, карточки, боковая панель) — классы `ig`/`tcard`/`drawer` из стилей сборки ПРОСТОРа, подключённых в app/index.html. Главная legacy может показывать ближайший тур прямо из Google-плана, а не из API туров.
