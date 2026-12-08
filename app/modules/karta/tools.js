@@ -4,6 +4,7 @@
 (() => {
   const wrap = $('map').parentElement, gl = map.gl;
   const ICON = {
+    metro: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 8.5 6l3.5 8 3.5-8L20 18"/><path d="M2.5 18h4M17.5 18h4"/></svg>',
     ruler: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg>',
     area: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M4 7 11 3l9 6-3 11-12-2z" fill="currentColor" fill-opacity=".18"/><circle cx="4" cy="7" r="1.6"/><circle cx="20" cy="9" r="1.6"/><circle cx="5" cy="18" r="1.6"/></svg>'
   };
@@ -13,6 +14,7 @@
   };
   wrap.insertAdjacentHTML('beforeend',
     '<div class="tools" role="group" aria-label="Инструменты">' +
+    '<button type="button" class="tm" id="metroBtn" aria-label="Метро">' + ICON.metro + '<span>Метро</span></button>' +
     '<button type="button" data-t="ruler" aria-pressed="false" title="Линейка: расстояние и время пешком" aria-label="Линейка">' + ICON.ruler + '</button>' +
     '<button type="button" data-t="area" aria-pressed="false" title="Площадь участка в гектарах" aria-label="Площадь">' + ICON.area + '</button></div>' +
     '<div class="thint" id="thint" hidden><span id="thintT"></span><button type="button" class="btn ghost" id="tUndo">Убрать точку</button><button type="button" class="btn ghost" id="tClear">Очистить</button><button type="button" class="x" id="tClose" aria-label="Закрыть инструмент">×</button></div>');
@@ -21,13 +23,22 @@
 
   function setTool(t) {
     tool = t; map.tool = t; pts = [];
-    box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === t)));
+    box.querySelectorAll('button[data-t]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === t)));
     $('thint').hidden = !t; $('thintT').textContent = t ? HINT[t] : '';
     gl.getCanvas().style.cursor = t ? 'crosshair' : '';
     if (t) { closeCard(); closePops(); }
     draw();
   }
-  box.onclick = (e) => { const b = e.target.closest('button'); if (b) setTool(tool === b.dataset.t ? null : b.dataset.t); };
+  box.onclick = (e) => { const b = e.target.closest('button[data-t]'); if (b) setTool(tool === b.dataset.t ? null : b.dataset.t); };
+  // «Метро»: прячет линии, станции (в т. ч. новые и МЦД) и названия; выбор запоминается на устройстве (basemap.js)
+  const metroBtn = $('metroBtn');
+  const syncMetro = () => {
+    const on = kartaMetroOn();
+    metroBtn.setAttribute('aria-pressed', String(on));
+    metroBtn.title = on ? 'Метро и новые станции на карте — нажмите, чтобы скрыть' : 'Метро скрыто — нажмите, чтобы показать';
+  };
+  metroBtn.onclick = () => { kartaMetro(!kartaMetroOn()); syncMetro(); };
+  syncMetro();
   $('tClose').onclick = () => setTool(null);
   $('tClear').onclick = () => { pts = []; draw(); };
   $('tUndo').onclick = () => { pts.pop(); draw(); };

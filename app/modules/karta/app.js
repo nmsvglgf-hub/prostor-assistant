@@ -135,17 +135,7 @@ const map = kmap($('map'), { center:[55.74, 37.62], zoom:10 });
 const wrapEl = $('map').parentElement;
 wrapEl.insertAdjacentHTML('beforeend', '<div class="zoomb"><button type="button" data-z="1" aria-label="Приблизить" title="Приблизить">+</button><button type="button" data-z="-1" aria-label="Отдалить" title="Отдалить">−</button></div>');
 wrapEl.querySelector('.zoomb').onclick = e => { const b = e.target.closest('button'); if (b) map.zoomBy(+b.dataset.z); };
-// «Метро» в шапке карты — переключатель как «Выгода»: прячет линии, станции и их названия (запоминается на устройстве)
-const metroBtn = Object.assign(document.createElement('button'), { type:'button', className:'pill fee-tg' });
-function syncMetroBtn(){
-  const on = kartaMetroOn();
-  metroBtn.setAttribute('aria-pressed', String(on));
-  metroBtn.innerHTML = '<span class="sw"><svg viewBox="0 0 24 24" fill="none" stroke-width="3">' + (on ? '<path d="m5 12 5 5 9-10"/>' : '<path d="M6 6l12 12M18 6 6 18"/>') + '</svg></span>Метро';
-  metroBtn.title = on ? 'Метро на карте — нажмите, чтобы скрыть' : 'Метро скрыто — нажмите, чтобы показать';
-}
-metroBtn.onclick = () => { kartaMetro(!kartaMetroOn()); syncMetroBtn(); };
-syncMetroBtn();
-$('zoneSel').closest('.pill').before(metroBtn);
+// Переключатель «Метро» — в группе инструментов справа сверху (tools.js)
 
 /* ---------- метки: точки и ценники рисует видеокарта (слои zk-dot, zk-label, zk-hot) ---------- */
 // HTML-меток нет: браузер не двигает их на каждом кадре, поэтому прокрутка и масштаб плавные и на телефоне.
@@ -361,11 +351,10 @@ function select(it, fly){
   const li = document.querySelector('.it[data-i="' + it.i + '"]'); if (li) li.classList.add('cur');
   if (prev !== it) layout();
   // После отрисовки карточки (и её версии из feeds.js) — убрать ЖК из-под неё
-  // Из списка — плавный перелёт к ЖК сразу (после отрисовки карточки); с маркера — через 1,5 с, на средний масштаб.
-  // Оба — в центр свободной от карточки части карты
+  // Из списка и с маркера — один плавный перелёт сразу после отрисовки карточки, в центр свободной от неё части карты.
+  // Масштаб только приближается до среднего: прежний перелёт с маркера через 1,5 с и с отдалением воспринимался как рывок
   clearTimeout(flyTimer);
-  if (fly) requestAnimationFrame(() => { if (selected === it) map.setView([it.la, it.lo], Math.max(map.getZoom(), 14), { offset:freeOffset() }); });
-  else flyTimer = setTimeout(() => { if (selected === it) map.setView([it.la, it.lo], MID_ZOOM, { offset:freeOffset() }); }, 1500);
+  requestAnimationFrame(() => { if (selected === it) map.setView([it.la, it.lo], Math.max(map.getZoom(), MID_ZOOM), { offset:freeOffset() }); });
 }
 // Средний масштаб: видно ЖК, соседние дома и ближайшее метро
 const MID_ZOOM = 14;

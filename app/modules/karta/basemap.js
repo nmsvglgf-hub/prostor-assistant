@@ -76,7 +76,7 @@ const FAR = (() => {
 const FAR_BOUNDS = [[RED_SQ[0] - 9, RED_SQ[1] - 5], [RED_SQ[0] + 9, RED_SQ[1] + 5]];
 
 // Метро можно спрятать кнопкой «Метро» в шапке карты; выбор запоминается на устройстве
-const METRO_LAYERS = ['metro-line', 'metro-station', 'metro-name'];
+const METRO_LAYERS = ['metro-line', 'metro-station', 'metro-name', 'mnew-line', 'mnew-st', 'mnew-name'];
 let metroOn = true;
 try { metroOn = localStorage.getItem('karta.metro') !== '0'; } catch {}
 function kartaMetro(on) {
@@ -102,18 +102,37 @@ function addMetro(gl) {
     layout: { 'text-field': NAME, 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 16, 14],
       'text-anchor': 'left', 'text-offset': [0.8, 0], 'text-optional': true },
     paint: { 'text-color': dark ? '#e7ebf0' : '#1c1f24', 'text-halo-color': dark ? '#0f141b' : '#ffffff', 'text-halo-width': 1.6 } });
+  // Новые станции и МЦД (metro-new.js): линии пунктиром, станции залиты цветом линии, под названием — срок.
+  // Цвет срока: зелёный — до 2027, жёлтый — 2028–2030, серый — позже
+  if (window.METRO_NEW) {
+    const halo = dark ? '#0f141b' : '#ffffff';
+    const when = ['step', ['get', 'y'], '#7b8494', 1, '#1f9d55', 2028, '#d98200', 2031, '#7b8494'];
+    gl.addSource('mnew', { type: 'geojson', data: window.METRO_NEW });
+    gl.addLayer({ id: 'mnew-line', type: 'line', source: 'mnew', filter: ['==', ['geometry-type'], 'LineString'],
+      layout: { 'line-cap': 'butt', 'line-join': 'round' },
+      paint: { 'line-color': ['get', 'c'], 'line-opacity': 0.85, 'line-dasharray': [2, 1.2],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1.6, 12, 3, 16, 5.5] } }, before);
+    gl.addLayer({ id: 'mnew-st', type: 'circle', source: 'mnew', filter: ['==', ['geometry-type'], 'Point'], minzoom: 9,
+      paint: { 'circle-color': ['get', 'c'], 'circle-stroke-color': halo,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 2.6, 13, 5, 16, 7.5], 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 1, 16, 2.4] } });
+    gl.addLayer({ id: 'mnew-name', type: 'symbol', source: 'mnew', filter: ['==', ['geometry-type'], 'Point'], minzoom: 10.5,
+      layout: { 'text-field': ['format', ['get', 'n'], {}, '\n', {}, ['get', 's'], { 'text-color': when, 'font-scale': 0.88 }],
+        'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 10.5, 16, 13.5],
+        'text-anchor': 'left', 'text-justify': 'left', 'text-offset': [0.9, 0], 'text-optional': true },
+      paint: { 'text-color': dark ? '#e7ebf0' : '#1c1f24', 'text-halo-color': halo, 'text-halo-width': 1.6 } });
+  }
   if (!metroOn) METRO_LAYERS.forEach((id) => gl.getLayer(id) && gl.setLayoutProperty(id, 'visibility', 'none'));
 }
 
-// Мягкие кривые движения: перелёт — плавный разгон и долгое торможение, отклик на кнопки — сразу и с мягкой остановкой
-const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+// Мягкие кривые движения: перелёт — плавный разгон и долгое торможение (smootherstep, без рывка на старте и в конце), отклик на кнопки — сразу и с мягкой остановкой
+const easeInOut = (t) => t * t * t * (t * (6 * t - 15) + 10);
 const easeOut = (t) => 1 - (1 - t) ** 4;
 
 function kmap(el, { center, zoom, min = 7, max = 18, wheel = true }) {
   const gl = new maplibregl.Map({
     container: el, style: STYLE[kartaTheme()], center: [center[1], center[0]], zoom, minZoom: min, maxZoom: max,
     scrollZoom: wheel, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, attributionControl: { compact: true },
-    maxBounds: FAR_BOUNDS, renderWorldCopies: false, refreshExpiredTiles: false, fadeDuration: 180,
+    maxBounds: FAR_BOUNDS, renderWorldCopies: false, refreshExpiredTiles: false, fadeDuration: 300,
     // Плотность пикселей не выше 2: на экранах 3x карта рисовала бы в 2,25 раза больше точек без видимой разницы
     pixelRatio: Math.min(devicePixelRatio || 1, 2)
   });
@@ -137,9 +156,9 @@ function kmap(el, { center, zoom, min = 7, max = 18, wheel = true }) {
     // offset — куда в пикселях от центра поставить точку (например, в свободную от карточки часть)
     setView([la, lo], z = gl.getZoom(), opt = {}) {
       const to = { center: [lo, la], zoom: z, offset: opt.offset || [0, 0] };
-      if (opt.animate === false) gl.jumpTo(to); else gl.easeTo({ ...to, duration: 900, easing: easeInOut });
+      if (opt.animate === false) gl.jumpTo(to); else gl.easeTo({ ...to, duration: 1100, easing: easeInOut });
     },
-    zoomBy: (d) => gl.easeTo({ zoom: Math.round(gl.getZoom()) + d, duration: 500, easing: easeOut }),
+    zoomBy: (d) => gl.easeTo({ zoom: Math.round(gl.getZoom()) + d, duration: 650, easing: easeOut }),
     // Точка карты → пиксели внутри el
     point: ([la, lo]) => { const p = gl.project([lo, la]); return { x: p.x, y: p.y }; },
     // Сдвинуть карту: точка в dx, dy от центра станет центром
