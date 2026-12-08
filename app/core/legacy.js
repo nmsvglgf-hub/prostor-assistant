@@ -52,7 +52,7 @@ export function legacyFrame(role, route, active, go) {
     open(r) {
       const w = frame.contentWindow; if (!w || routeOf(w) === r) return;
       w.addEventListener('hashchange', () => w.scrollTo(0, 0), { once: true });
-      w.location.hash = r;
+      w.location.replace('#' + r); // без своей записи в истории: «назад» — забота оболочки, иначе откатывалось только окно
     }
   };
 }

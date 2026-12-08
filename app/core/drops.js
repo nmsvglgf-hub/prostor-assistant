@@ -88,6 +88,21 @@ export function installDrops(doc = document) {
     grow.finished.then(() => setTimeout(leave, 600), () => {});
   }, { capture: true, passive: true });
 
+  // Свайп от левого края экрана — «назад» (main.js → paBack). Ставится в каждое окно: касания внутри iframe до оболочки не доходят
+  let sx = -1, sy = 0, st = 0;
+  doc.addEventListener('touchstart', (e) => {
+    const t = e.touches[0]; sx = -1;
+    if (e.touches.length !== 1) return;
+    let x = t.clientX; // от края экрана, а не окна
+    try { for (let f = w; f.frameElement; f = f.parent) x += f.frameElement.getBoundingClientRect().left; } catch {}
+    if (x < 24) { sx = t.clientX; sy = t.clientY; st = Date.now(); }
+  }, { capture: true, passive: true });
+  doc.addEventListener('touchend', (e) => {
+    if (sx < 0) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy); sx = -1;
+    if (dx > 70 && dy < dx / 2 && Date.now() - st < 800) { try { w.top.paBack?.(); } catch {} }
+  }, { capture: true, passive: true });
+
   // Вложенные окна (Гранель, карта внутри сборки) получают ту же тему и отклик
   const hook = (f) => { const go = () => { try { installDrops(f.contentDocument); } catch {} }; f.addEventListener('load', go); if (f.contentDocument?.readyState === 'complete') go(); };
   doc.querySelectorAll('iframe').forEach(hook);

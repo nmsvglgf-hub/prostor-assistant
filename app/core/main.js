@@ -213,10 +213,26 @@ async function start(me) {
   }
   function go(id, replace = false) {
     if (id === active && pathId() === id) return;
-    history[replace ? 'replaceState' : 'pushState'](null, '', '/' + id);
+    // pa — глубина внутри ассистента: «назад» свайпом не уводит со страницы, а с первого экрана ведёт на главный
+    history[replace ? 'replaceState' : 'pushState']({ pa: (history.state?.pa || 0) + (replace ? 0 : 1) }, '', '/' + id);
     show(id);
   }
-  addEventListener('popstate', () => show(pathId()));
+  let popAt = 0;
+  addEventListener('popstate', () => { popAt = Date.now(); show(pathId()); });
+  const kartaWin = () => fullViews.get('karta')?.el.querySelector('iframe')?.contentWindow;
+  // Свайп от левого края в любом окне (drops.js): меню → слой карты → прошлый экран → главный
+  window.paBack = () => {
+    if (Date.now() - popAt < 700) return; // жест браузера (Safari) уже вернул назад
+    if (nav.dataset.open === 'true') return setMenu(false);
+    if (active === 'karta' && kartaWin()?.kartaBack?.()) return;
+    if (history.state?.pa > 0) history.back(); else if (active !== first) go(first, true);
+  };
+  // Логотип: в карте — к самой карте (закрыть ЖК, застройщика, квартиру), в остальных разделах — на главный экран
+  root.querySelectorAll('.nav__logo, .topbar__logo').forEach((a) => a.addEventListener('click', (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); setMenu(false);
+    if (active === 'karta') kartaWin()?.kartaHome?.(); else go(first);
+  }));
   // Ссылки на разделы — без перезагрузки страницы
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="/"]');
