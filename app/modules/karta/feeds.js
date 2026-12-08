@@ -260,6 +260,19 @@
     document.head.appendChild(st);
   })();
 
+  // Лот для презентации клиенту (present.js): только то, что можно показать клиенту — без комиссии и ссылок застройщика.
+  // Планировка — растровая копия из фида, если основная — вектор с CDN (сервер SVG не принимает).
+  function lotOf(f, data, plan) {
+    const it = ITEMS.find((x) => String(x.i) === String(data.zk)) || {}, s0 = it.t && it.t.sub && it.t.sub[0];
+    const src = PLAN_LO[plan] || plan || '';
+    return { key: data.zk + ':' + f.id, zk: data.name || it.n || '', dev: it.d || '', addr: [it.r, it.a].filter(Boolean).join(', '),
+      metro: s0 ? s0[0] + (s0[1] ? ', ' + s0[1] + ' мин ' + (s0[2] === 1 ? 'пешком' : 'транспортом') : '') : (it.m || '').split('; ')[0] || '',
+      type: f.r === 'st' ? 'Студия' : TYPES[f.r] || String(f.r), a: f.a ?? null, la: f.la ?? null, ka: f.ka ?? null, fl: f.fl ?? null, fls: f.fls ?? null,
+      b: f.b ? bLbl(f.b) : '', sec: f.sec || '', no: f.no || '', q: f.q || '', done: !!f.done, d: f.d || '',
+      p: f.p, p0: f.p0 || null, pe: f.pe || '', ppm: f.ppm || null, feat: f.feat || [], plan: /^data:image\/svg/.test(src) ? '' : src };
+  }
+  const addBtn = (key, short) => (window.KartaPresent && window.KartaPresent.has
+    ? '<button type="button" class="' + (short ? 'fd-add' : 'btn wide fm-add') + '" data-pkey="' + esc(key) + '"' + (short ? ' data-short="1"' : '') + ' aria-pressed="false"></button>' : '');
   function flatModal(f, data, getPlans) {
     document.querySelector('.fm-back')?.remove();
     let pl = getPlans()[f.pk];
@@ -280,6 +293,7 @@
         : '<div class="fm-price"><b>' + rub(f.p) + '</b><small>' + rub(f.ppm) + ' за м²</small></div>')
       // Р-158: в фиде ЛСР есть отдельная цена при покупке в ипотеку
       + (f.pm && f.pm !== f.p ? '<div class="fm-pm"><span>Цена при ипотеке (по фиду)</span><b>' + rub(f.pm) + '</b></div>' : '')
+      + addBtn(data.zk + ':' + f.id)
       + '<dl class="zk-kv">' + rows.map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>'
       + (f.feat && f.feat.length ? '<div class="toks">' + f.feat.map((x) => '<span class="tok">' + esc(x) + '</span>').join('') + '</div>' : '')
       + (f.desc ? '<p class="fm-desc">' + esc(f.desc) + '</p>' : '')
@@ -297,6 +311,7 @@
     });
     el.addEventListener('click', (e) => {
       if (e.target.closest('.fm-x')) return close();
+      if (e.target.closest('.fm-add')) { window.KartaPresent.toggle(lotOf(f, data, pl)); return; }
       const b = e.target.closest('.fm-tabs button'); if (!b) return;
       el.querySelectorAll('.fm-tabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       const img = el.querySelector('.fm-plan img') || el.querySelector('.fm-plan').insertAdjacentElement('afterbegin', document.createElement('img'));
@@ -314,6 +329,7 @@
       if (!cur || cur.dataset.v === 'P') { const img = box.querySelector('img') || box.insertAdjacentElement('afterbegin', document.createElement('img')); img.alt = 'Планировка'; img.src = src; }
     });
     document.body.appendChild(el); el.scrollTop = 0; el.querySelector('.fm-x').focus({ preventScroll: true });
+    window.KartaPresent?.sync?.();
     planZoom(el.querySelector('.fm-plan'));
   }
 
@@ -431,7 +447,7 @@
     if (data.plans) loadPlans(data.zk).then((p) => { plans = p || {}; draw(); });
     st.ct = ''; st.cb = ''; st.cq = ''; st.sort = 'p'; st.shownC = 24;
     const planImg = (f) => (f.pk && plans[f.pk] ? '<img src="' + plans[f.pk] + '" alt="Планировка" loading="lazy">' : '<span class="fd-noplan">' + (data.plans && f.pk ? 'планировка загружается…' : 'Планировки нет в фиде') + '</span>');
-    const cardHtml = (f) => '<article class="fd-card" data-fid="' + esc(f.id) + '" tabindex="0"><div class="fd-plan">' + planImg(f) + (f.p0 ? '<span class="fd-sale">−' + Math.round((1 - f.p / f.p0) * 100) + '%</span>' : '') + '</div>'
+    const cardHtml = (f) => '<article class="fd-card" data-fid="' + esc(f.id) + '" tabindex="0"><div class="fd-plan">' + planImg(f) + addBtn(data.zk + ':' + f.id, true) + (f.p0 ? '<span class="fd-sale">−' + Math.round((1 - f.p / f.p0) * 100) + '%</span>' : '') + '</div>'
       + '<div class="fd-cb"><div class="fd-ttl"><h4>' + esc(TYPES[f.r] || f.r) + ', ' + sq(f.a) + '</h4><span>Подробнее</span></div>'
       + '<div class="fd-facts"><div><small>Этаж</small><b>' + (f.fl ?? '—') + (f.fls ? ' из ' + f.fls : '') + '</b></div><div><small>Сдача</small><b>' + esc(f.done ? 'Сдан' : f.q || '—') + '</b></div><div><small>За м²</small><b>' + rub(f.ppm) + '</b></div></div>'
       + '<div class="fd-prices">' + (f.p0 ? '<div class="fd-pl"><span>Базовая цена</span><s>' + rub(f.p0) + '</s></div><div class="fd-fin"><small>Цена со скидкой' + (f.pe ? ' до ' + f.pe.slice(8, 10) + '.' + f.pe.slice(5, 7) : '') + '</small><b>' + rub(f.p) + '</b><span class="fd-save">выгода ' + rub(f.p0 - f.p) + '</span></div>'
@@ -451,6 +467,7 @@
       const types = ORDER.filter((t) => all.some((f) => f.r === t));
       sec.querySelector('.fd-types').innerHTML = '<button class="chip" type="button" data-ct="" aria-pressed="' + !st.ct + '">Все</button>' + types.map((t) => '<button class="chip" type="button" data-ct="' + t + '" aria-pressed="' + (st.ct === t) + '">' + TYPES[t] + '</button>').join('');
       sec.querySelector('.fd-cards').innerHTML = l.slice(0, st.shownC).map(cardHtml).join('') || '<p class="fd-empty">Нет квартир с такими условиями</p>';
+      window.KartaPresent?.sync?.();
       const more = sec.querySelector('.fd-cmore'); more.hidden = l.length <= st.shownC; more.textContent = 'Показать ещё · ' + (l.length - st.shownC);
     }
     const openFlat = (id) => { const f = all.find((x) => String(x.id) === String(id)); if (f) flatModal(f, data, () => plans); };
@@ -476,6 +493,7 @@
     };
     sec.addEventListener('click', (e) => {
       if (e.target.closest('a')) return;
+      const ad = e.target.closest('.fd-add'); if (ad) { const f = data.flats.find((x) => data.zk + ':' + x.id === ad.dataset.pkey); if (f) window.KartaPresent.toggle(lotOf(f, data, f.pk && plans[f.pk])); return; }
       const ct = e.target.closest('[data-ct]'); if (ct) { st.ct = ct.dataset.ct; st.shownC = 24; drawCards(); return; }
       const lb = e.target.closest('.fd-laybtn');
       if (lb) { layOpen = !layOpen; lb.setAttribute('aria-expanded', String(layOpen)); sec.querySelector('.fd-lay').hidden = !layOpen; drawCards(); return; }
@@ -1449,13 +1467,14 @@
     pg.classList.add('dv');
     const list = devItems(k), inn = pg.querySelector(':scope > .pg-in');
     const sh = document.createElement('div'); sh.className = 'dv-shell';
-    sh.innerHTML = '<aside class="dv-side"><div class="dv-brand">' + (LOGO ? '<img src="' + LOGO + '" alt="Простор недвижимость">' : '') + '<span class="dv-badge">' + esc(k) + '</span></div>'
+    sh.innerHTML = '<aside class="dv-side"><div class="dv-brand">' + (LOGO ? '<img src="' + LOGO + '" alt="Простор недвижимость — к карте" title="К карте" data-home style="cursor:pointer">' : '') + '<span class="dv-badge">' + esc(k) + '</span></div>'
       + '<nav class="dv-nav" aria-label="ЖК застройщика"><button type="button" data-go="map">← Карта новостроек</button>'
       + '<button type="button" data-go="dev" class="' + (cur ? '' : 'on') + '">Все ЖК застройщика <i>' + list.length + '</i></button><hr><span class="cap">' + esc(k) + '</span>'
       + list.map((x) => '<button type="button" class="sub' + (x === cur ? ' on' : '') + '" data-i="' + x.i + '"' + (x === cur ? ' aria-current="page"' : '') + '>' + esc(x.n) + (x.c ? '<i>' + x.c + '</i>' : '') + '</button>').join('')
       + '</nav></aside><div class="dv-main"></div>';
     pg.prepend(sh);
     if (inn) sh.querySelector('.dv-main').appendChild(inn);
+    const home = sh.querySelector('[data-home]'); if (home) home.onclick = () => window.kartaHome?.();
     sh.querySelector('.dv-nav').onclick = (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.go === 'map') closePage();

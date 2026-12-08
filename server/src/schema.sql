@@ -118,3 +118,13 @@ CREATE TABLE IF NOT EXISTS tour_signups (
   PRIMARY KEY (tour_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS tour_signups_user ON tour_signups(user_id);
+
+-- Презентации для клиента из лотов карты (modules/presentations.js): снимок выбранных лотов, ссылка без входа, срок 90 дней
+CREATE TABLE IF NOT EXISTS presentations (
+  id TEXT PRIMARY KEY,                      -- случайный ключ ссылки (96 бит)
+  data TEXT NOT NULL,                       -- JSON: название, клиент, контакты создателя, лоты (поля по белому списку)
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS presentations_exp ON presentations(expires_at);

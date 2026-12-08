@@ -23,13 +23,13 @@ const PAGE_IDS = new Set([...MODULE_IDS, ...PAGES, 'login']);
 // Открыто без входа: стили, шрифты и картинки сборки (на них нарисован экран входа). Скрипты с данными — только после входа.
 const PUBLIC_LEGACY = /^legacy\/assets\/[^/]+\.(css|woff2|png)$/;
 
-function readJson(req) {
+function readJson(req, max = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (ch) => {
       size += ch.length;
-      if (size > MAX_BODY) { reject(new CoreError('too_large', 413)); req.destroy(); return; }
+      if (size > max) { reject(new CoreError('too_large', 413)); req.destroy(); return; }
       chunks.push(ch);
     });
     req.on('end', () => {
@@ -106,7 +106,7 @@ export function createApi(core, { staticDir = null, secureCookie = false } = {})
         if (!m) continue;
         // Защита от подделки запроса с чужого сайта: простая HTML-форма не умеет слать application/json
         if (req.method !== 'GET' && !(req.headers['content-type'] || '').startsWith('application/json')) throw new CoreError('bad_content_type', 415);
-        const body = req.method === 'GET' ? {} : await readJson(req);
+        const body = req.method === 'GET' ? {} : await readJson(req, r.maxBody); // свой предел — у маршрутов с картинками (презентации карты)
         // Ограничение частоты: адрес + поле (почта), см. rateLimiter
         if (r.limit) authLimit(`${req.socket.remoteAddress}|${String(body?.[r.limit] || '').trim().toLowerCase()}`);
         if (r.ipLimit) ipLimit(req.socket.remoteAddress);

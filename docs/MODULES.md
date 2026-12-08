@@ -65,6 +65,13 @@
 - Связанные изменения: телефон из [профиля](../app/modules/profile/index.js); роль и галочки из [access](#access).
 - Проверка: [tours.test.js](../server/test/tours.test.js); схема/миграции — также [structure.test.js](../server/test/structure.test.js).
 
+### presentations
+
+[presentations.js](../server/src/modules/presentations.js) ← [present.js и share.html карты](../app/modules/karta/README.md).
+- API: `POST /api/karta/presentations` (вход + раздел карты; предел тела 4 МБ — планировки), `GET /api/karta/p/:id` — **без входа**, по ключу ссылки.
+- Следом: ctx.need/run/one/cipher/now → `presentations` (снимок лотов по белому списку полей, срок 90 дней).
+- Проверка: [presentations.test.js](../server/test/presentations.test.js); UI — подборка в карте, ссылка, PDF.
+
 ## Legacy
 
 Главная, старые студии, калькулятор, КВ, контакты, статистика, сделки, аренда, дежурства, рейтинг,
@@ -79,7 +86,7 @@
 | Изменение | Кого проверить следующим |
 |---|---|
 | [catalog.js](../app/core/catalog.js) | Оболочка → legacyRole → допуски ядра → миграции стартовых галочек → structure/core tests |
-| [ctx/core.js](../server/src/core.js) | Все пять серверных модулей выше → HTTP → core/tours/structure tests |
+| [ctx/core.js](../server/src/core.js) | Все шесть серверных модулей выше → HTTP → core/tours/structure tests |
 | [ui.js](../app/core/ui.js) | Экраны, импортирующие изменённый помощник; поиск имени через rg → тексты ошибок → UI |
 | [http.js](../server/src/http.js) | Все API и статические данные карты/сборки → core tests; транспорт не переносить в бизнес-модули |
 | [schema.sql](../server/src/schema.sql) | Миграция для существующей базы → модули, читающие таблицу → их тесты |

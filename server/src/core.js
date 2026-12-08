@@ -12,10 +12,11 @@ import users from './modules/users.js';
 import access from './modules/access.js';
 import activity from './modules/activity.js';
 import tours from './modules/tours.js';
+import presentations from './modules/presentations.js';
 
 export * from './kit.js';
 
-const MODULES = [auth, users, access, activity, tours];
+const MODULES = [auth, users, access, activity, tours, presentations];
 const CLEAN_STEP_MS = 60 * 60 * 1000;
 
 // emailCodes — подтверждение кодом на корпоративную почту: второй шаг входа и смена телефона.

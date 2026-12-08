@@ -370,12 +370,15 @@ function select(it, fly){
   if (prev !== it) syncSel();
   // После отрисовки карточки (и её версии из feeds.js) — убрать ЖК из-под неё
   // Из списка и с маркера — один плавный перелёт сразу после отрисовки карточки, в центр свободной от неё части карты.
-  // Масштаб только приближается до среднего: прежний перелёт с маркера через 1,5 с и с отдалением воспринимался как рывок
+  // С маркера — через 1,5 с (сначала видно карточку, карта не дёргается под курсором); из списка — сразу.
+  // Масштаб только приближается до среднего: отдаление воспринималось как рывок. Перерисовка того же ЖК карту не двигает.
   clearTimeout(flyTimer);
-  requestAnimationFrame(() => { if (selected === it) map.setView([it.la, it.lo], Math.max(map.getZoom(), MID_ZOOM), { offset:freeOffset() }); });
+  const go = () => { if (selected === it) map.setView([it.la, it.lo], Math.max(map.getZoom(), MID_ZOOM), { offset:freeOffset() }); };
+  if (fly) requestAnimationFrame(go); else if (prev !== it) flyTimer = setTimeout(go, FLY_DELAY);
 }
 // Средний масштаб: видно ЖК, соседние дома и ближайшее метро
 const MID_ZOOM = 14;
+const FLY_DELAY = 1500;
 let flyTimer = 0;
 // Сотрудник сам двигает карту, пока ждёт перелёта, — перелёт отменяется
 map.gl.on('movestart', e => { if (e.originalEvent) clearTimeout(flyTimer); });
@@ -641,5 +644,16 @@ $('openDrawer').onclick = e => { e.stopPropagation(); openDrawer(); };
 $('closeDrawer').onclick = closeDrawer; $('scrim').onclick = closeDrawer; $('applyDrawer').onclick = closeDrawer;
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (ddKey) ddClose(); else if (!$('page').hidden) closePage(); else if (!$('drawer').hidden) closeDrawer(); else if (POPS.some(([, p]) => !$(p).hidden)) closePops(); else closeCard(); });
 map.on('click', () => { closeCard(); closePops(); });
+// «Назад» для оболочки (свайп от края, логотип): снимает один слой тем же путём, что Esc — каждый слой закрывает себя сам.
+// true — что-то закрылось; false — уже голая карта (тогда оболочка идёт назад по своей истории).
+window.kartaBack = () => {
+  const mo = new MutationObserver(() => {});
+  mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+  (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const changed = mo.takeRecords().length > 0; mo.disconnect();
+  return changed;
+};
+window.kartaHome = () => { for (let i = 0; i < 10 && window.kartaBack(); i++); };
+document.querySelector('.top .logo')?.addEventListener('click', () => window.kartaHome());
 
 apply();
