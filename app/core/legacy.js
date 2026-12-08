@@ -38,7 +38,7 @@ export function legacyFrame(role, route, active, go) {
     d.addEventListener('click', () => (clicked = Date.now()), true);
     w.addEventListener('hashchange', (e) => {
       // Убранный раздел сборки не открываем — возвращаемся туда, откуда пришли
-      if (REMOVED_LEGACY.includes(routeOf(w))) { w.location.replace(e.oldURL || '#dashboard'); return; }
+      if (REMOVED_LEGACY.includes(routeOf(w))) { w.location.replace(e.oldURL || new URL('#dashboard', w.location.href).href); return; }
       if (Date.now() - clicked > 1500 || !active()) return;
       const target = MODULES.find((x) => (x.legacy || x.id) === routeOf(w)); // раздел, переписанный своим модулем, открывает оболочка
       if (target && target.id !== active()) go(target.id);
@@ -52,7 +52,9 @@ export function legacyFrame(role, route, active, go) {
     open(r) {
       const w = frame.contentWindow; if (!w || routeOf(w) === r) return;
       w.addEventListener('hashchange', () => w.scrollTo(0, 0), { once: true });
-      w.location.replace('#' + r); // без своей записи в истории: «назад» — забота оболочки, иначе откатывалось только окно
+      // Без своей записи в истории: «назад» — забота оболочки, иначе откатывалось только окно.
+      // Адрес полный: относительный «#раздел» браузер разрешает от документа оболочки (/deals#deals) — окно грузило оболочку в себя
+      w.location.replace(new URL('#' + r, w.location.href).href);
     }
   };
 }
