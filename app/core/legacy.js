@@ -3,9 +3,9 @@
 // мгновенно, без новой загрузки. Роль сборка читает только при запуске, поэтому окно на каждую роль своё.
 // Своей папки у такого раздела нет: оболочка берёт его по пометке legacy в каталоге. Переписать по-своему —
 // убрать legacy в catalog.js и создать app/modules/<id>/index.js; галочки доступа и учёт кликов останутся.
-import { MODULES } from './catalog.js';
+import { MODULES, REMOVED_LEGACY } from './catalog.js';
 import { watchClicks } from './track.js';
-import { installDrops, enter } from './drops.js';
+import { installDrops } from './drops.js';
 
 // Своё меню и верхнюю панель сборки прячем: навигация, роль и профиль — в оболочке
 const HIDE = '.shell>.nav,.shell>.main>.topbar{display:none!important}.shell{display:block!important;grid-template-columns:1fr!important}.shell>.main{margin:0!important;padding-left:0!important;max-width:none!important}';
@@ -36,26 +36,23 @@ export function legacyFrame(role, route, active, go) {
     // Только после клика: свои перенаправления сборки и смену раздела оболочкой не трогаем.
     let clicked = 0;
     d.addEventListener('click', () => (clicked = Date.now()), true);
-    w.addEventListener('hashchange', () => {
+    w.addEventListener('hashchange', (e) => {
+      // Убранный раздел сборки не открываем — возвращаемся туда, откуда пришли
+      if (REMOVED_LEGACY.includes(routeOf(w))) { w.location.replace(e.oldURL || '#dashboard'); return; }
       if (Date.now() - clicked > 1500 || !active()) return;
       const target = MODULES.find((x) => x.legacy === routeOf(w));
       if (target && target.id !== active()) go(target.id);
     });
     resolve(frame);
   }, { once: true }));
-  const main = () => frame.contentDocument?.querySelector('.shell>.main');
   return {
     frame, ready,
-    // Открыть раздел сборки в этом окне — её маршрутом, без перезагрузки. Прежний раздел сразу прячется,
-    // новый входит, когда сборка его уже нарисовала: иначе на миг проявлялся старый раздел, и переход «рвался».
+    // Открыть раздел сборки в этом окне — её маршрутом, без перезагрузки. Вход раздела анимирует сама сборка
+    // (framer-motion, ключ — раздел): свой вход поверх неё прятал раздел и при частых кликах оставлял пустой экран.
     open(r) {
-      const w = frame.contentWindow; if (!w) return;
-      if (routeOf(w) === r) return enter(main());
-      main()?.classList.add('pa-wait');
-      w.addEventListener('hashchange', () => w.requestAnimationFrame(() => { w.scrollTo(0, 0); enter(main()); }), { once: true });
+      const w = frame.contentWindow; if (!w || routeOf(w) === r) return;
+      w.addEventListener('hashchange', () => w.scrollTo(0, 0), { once: true });
       w.location.hash = r;
-      // Страховка: раздел не должен остаться невидимым, даже если сборка не ответила на смену адреса
-      setTimeout(() => { if (main()?.classList.contains('pa-wait')) enter(main()); }, 400);
     }
   };
 }

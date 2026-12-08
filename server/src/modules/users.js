@@ -3,7 +3,6 @@
 import { randomUUID } from 'node:crypto';
 import { hashPassword, generatePassword } from '../crypto.js';
 import { CoreError } from '../kit.js';
-import { ROLES, ROLE_IDS } from '../../../app/core/catalog.js';
 
 export default function users(ctx) {
   const { all, run, now, cipher: c } = ctx;
@@ -15,13 +14,13 @@ export default function users(ctx) {
     `${first ? 'Для вас создан аккаунт' : 'Пароль от аккаунта сброшен'} в «Ассистенте по новостройкам».\n\nЛогин: ${email}\nПароль: ${password}\n${ctx.appUrl ? `Вход: ${ctx.appUrl}\n` : ''}\n${ctx.emailCodes ? 'При входе на эту почту придёт ещё и одноразовый код. ' : ''}Пароль можно сменить в профиле.`);
 
   // Роль по ключу или названию («rop», «РОП»)
-  const roleFrom = (s) => ROLE_IDS.find((r) => r === s.toLowerCase() || ROLES[r].title.toLowerCase() === s.toLowerCase());
+  const roleFrom = (s) => ctx.roles().find((r) => r.id === s.toLowerCase() || r.title.toLowerCase() === s.toLowerCase());
   // Роль с ownerGrants выдаёт только владелец
-  const mayGrant = (actor, role) => { if (ROLES[role]?.ownerGrants && !actor?.is_owner) throw new CoreError('forbidden', 403); };
+  const mayGrant = (actor, role) => { if (ctx.role(role)?.ownerGrants && !actor?.is_owner) throw new CoreError('forbidden', 403); };
 
   async function createUser({ email, name = '', role = 'agent', password }, actor = null, { sendMail = true } = {}) {
     const e = ctx.corporate(email);
-    if (!ROLES[role]) throw new CoreError('bad_role');
+    if (!ctx.role(role)) throw new CoreError('bad_role');
     if (password !== undefined && (typeof password !== 'string' || password.length < 10)) throw new CoreError('weak_password');
     const pass = password ?? generatePassword();
     const id = randomUUID();
@@ -81,8 +80,8 @@ export default function users(ctx) {
           const [email, name = '', role = 'agent'] = line.split(/[;,\t]/).map((s) => s.trim());
           const r = roleFrom(role);
           try {
-            if (!r || ROLES[r].ownerGrants) throw new CoreError('bad_role');
-            await createUser({ email, name, role: r }, u);
+            if (!r || r.ownerGrants) throw new CoreError('bad_role');
+            await createUser({ email, name, role: r.id }, u);
             job.results.push({ email, ok: true });
           } catch (e) {
             if (!(e instanceof CoreError)) ctx.log('bulk:', e.message);

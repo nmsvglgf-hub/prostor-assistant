@@ -114,7 +114,10 @@ test('кто что видит — галочки по ролям; разраб�
   assert.ok(!sees(ag, 'brief') && sees(co, 'brief') && sees(rp, 'brief'));
   // Разработчик видит всё, даже то, что ни одной роли не открыто
   core.setAccess(own, { role: 'rop', module: 'karta', allowed: false });
-  assert.deepEqual(core.me(dv).modules.length, core.me(own).modules.length - 1);
+  // …кроме вкладок центра управления: источники данных и сам центр — только владельцу
+  assert.deepEqual(core.me(dv).modules.length, core.me(own).modules.length - 2);
+  assert.ok(!sees(dv, 'sources') && core.me(own).modules.includes('sources'));
+  assert.throws(() => core.setAccess(own, { role: 'rop', module: 'sources', allowed: true }), { code: 'bad_request' });
   assert.throws(() => core.setAccess(own, { role: 'developer', module: 'karta', allowed: false }), { code: 'bad_request' });
   assert.throws(() => core.setAccess(rp, { role: 'agent', module: 'stats', allowed: true }), { code: 'forbidden' });
   assert.throws(() => core.users(rp), { code: 'forbidden' });
@@ -318,4 +321,42 @@ test('HTTP: карта новостроек — данные, фото и фид
     assert.equal((await get('/modules/karta/img/99999.jpg')).headers.get('location'), 'https://yushkaaa1818-max.github.io/trade-in-prostor/assistant/karta/img/99999.jpg');
     assert.equal((await get('/modules/karta/media/x.webp')).status, 404);
   } finally { server.close(); }
+});
+
+test('роли: АУП есть сразу; добавить, переименовать, закрепить и удалить может только владелец', async () => {
+  const { core, signIn, owner } = setup();
+  const own = await owner();
+  const titles = () => core.access(own).roles.map((r) => r.title);
+  assert.deepEqual(titles(), ['Агент', 'Консультант', 'РОП', 'АУП', 'Разработчик']);
+  assert.ok(core.access(own).access.aup.includes('dashboard'));
+
+  const { id } = core.addRole(own, { title: '  Юрист ' });
+  assert.ok(titles().includes('Юрист'));
+  assert.throws(() => core.addRole(own, { title: 'юрист' }), { code: 'role_exists' });
+  assert.throws(() => core.addRole(own, { title: ' ' }), { code: 'bad_request' });
+  core.setRole(own, id, { title: 'Юристы' });
+  core.setAccess(own, { role: id, module: 'stats', allowed: true });
+
+  // Сотрудник новой роли видит отмеченное; пока он есть — роль не удалить
+  await core.addUser(own, { email: 'yu@prostor.test', role: id });
+  const yu = await signIn('yu@prostor.test');
+  assert.deepEqual(core.me(yu).modules, ['stats']);
+  assert.equal(core.me(yu).roleTitle, 'Юристы');
+  assert.throws(() => core.deleteRole(own, id), { code: 'role_in_use' });
+  core.setUser(own, yu.id, { role: 'aup' });
+
+  // Закреплённая не удаляется; «Агент» и «Разработчик» — никогда
+  core.setRole(own, id, { pinned: true });
+  assert.throws(() => core.deleteRole(own, id), { code: 'role_pinned' });
+  core.setRole(own, id, { pinned: false });
+  assert.throws(() => core.deleteRole(own, 'developer'), { code: 'bad_role' });
+  core.setRole(own, 'agent', { pinned: false });
+  assert.throws(() => core.deleteRole(own, 'agent'), { code: 'role_default' });
+  assert.throws(() => core.addRole(yu, { title: 'Хакер' }), { code: 'forbidden' });
+
+  core.deleteRole(own, id);
+  assert.ok(!titles().includes('Юристы'));
+  assert.ok(!(id in core.access(own).access));
+  assert.throws(() => core.setUser(own, yu.id, { role: id }), { code: 'bad_role' });
+  assert.ok(core.access(own).log.some((l) => l.action === 'role.delete' && l.detail === 'Юристы'));
 });

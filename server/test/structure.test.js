@@ -63,3 +63,13 @@ test('подпись клика без личных данных: телефон
   assert.equal(maskLabel('  Бриф   №1234 от 03.12 '), 'Бриф №#### от ##.##');
   assert.equal(maskLabel('x'.repeat(100)).length, 80);
 });
+
+test('дизайн cube CRM: тема подключена в оболочке и встраивается в окна, шрифты из неё на месте', () => {
+  const app = new URL('../../app/', import.meta.url);
+  const css = readFileSync(new URL('core/cube-theme.css', app), 'utf8');
+  assert.match(readFileSync(new URL('index.html', app), 'utf8'), /href="\/core\/cube-theme\.css"/);
+  assert.match(readFileSync(new URL('core/drops.js', app), 'utf8'), /'\/core\/cube-theme\.css'/);
+  const fonts = [...css.matchAll(/url\("\.\.\/(assets\/fonts\/[^"]+)"\)/g)].map((m) => m[1]);
+  assert.ok(fonts.length >= 6);
+  for (const f of fonts) assert.ok(existsSync(new URL(f, app)), `нет app/${f}`);
+});

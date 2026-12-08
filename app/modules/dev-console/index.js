@@ -1,9 +1,11 @@
 // Консоль разработчика: активность сотрудников, клики по модулям, последний вход, регистрация списком, новый пароль.
 import { api, esc, errText, when, mskTime, mskDate, generatePassword, showPassword, notice, busy } from '../../core/ui.js';
-import { MODULES, ROLE_IDS, roleTitle } from '../../core/catalog.js';
+import { MODULES } from '../../core/catalog.js';
 import { icon } from '../../core/icons.js';
+import { enterWhen } from '../../core/drops.js';
 
-const title = (id) => MODULES.find((m) => m.id === id)?.title || id;
+// Разделы, убранные из ассистента, остаются в истории активности — подписываем их понятно
+const title = (id) => MODULES.find((m) => m.id === id)?.title || `Удалённый раздел (${id})`;
 const tile = (ic, label, value, sub = '', viz = '') =>
   `<div class="ig__tile"><span class="ig__label">${icon(ic, 14)}${esc(label)}</span><b class="ig__value tnum">${esc(value)}</b>${sub ? `<span class="ig__sub">${esc(sub)}</span>` : ''}${viz}</div>`;
 const rows = (list) => `<div class="ig__viz"><ul class="ig-rows">${list.map(([name, v, max]) =>
@@ -34,7 +36,7 @@ export default {
         <div class="cols" style="margin:0">
           <label class="field"><span class="field__label">Корпоративная почта</span><input class="input" name="email" type="email" required></label>
           <label class="field"><span class="field__label">Имя и фамилия</span><input class="input" name="name"></label>
-          <label class="field"><span class="field__label">Уровень допуска</span><select class="select" name="role">${ROLE_IDS.map((r) => `<option value="${r}">${esc(roleTitle(r))}</option>`).join('')}</select></label>
+          <label class="field"><span class="field__label">Уровень допуска</span><select class="select" name="role" data-roles></select></label>
         </div>
         <label class="field"><span class="field__label">Пароль</span>
           <div style="display:flex;gap:8px"><input class="input" name="password" type="password" autocomplete="new-password" minlength="10" placeholder="Пусто — система придумает сама" data-pass>
@@ -47,16 +49,18 @@ export default {
     <section class="card card--pad">
       <h2 class="card__title">Регистрация списком</h2>
       <div class="stack">
-        <p class="field__hint">Строка — один сотрудник: <code>почта; имя; роль</code>. Роль — агент, консультант или РОП (по умолчанию агент). Пароль каждому уйдёт на почту. Роль «Разработчик» и владельца выдаёт только центр управления.</p>
+        <p class="field__hint">Строка — один сотрудник: <code>почта; имя; роль</code>. Роль — её название из центра управления, например «агент» или «АУП» (по умолчанию агент). Пароль каждому уйдёт на почту. Роль «Разработчик» и владельца выдаёт только центр управления.</p>
         <textarea class="textarea" data-lines aria-label="Список сотрудников" placeholder="ivanov@naprostore.ru; Иван Иванов; агент"></textarea>
         <div><button class="btn btn--primary" type="button" data-bulk>Зарегистрировать</button></div>
         <div class="stack" data-bulk-out></div>
       </div>
     </section>`,
 
-  mount(root) {
+  mount(root, { me } = {}) {
     let days = 30;
     const $ = (s) => root.querySelector(s);
+    // Роли — из базы (центр управления); «Разработчик» в списке, только если его может выдать этот сотрудник
+    $('[data-roles]').innerHTML = (me?.roles || []).filter((r) => !r.ownerGrants || me.isOwner).map((r) => `<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('');
 
     async function load() {
       const [users, s] = await Promise.all([api('/api/dev/users'), api('/api/dev/stats?days=' + days)]);
@@ -86,7 +90,7 @@ export default {
           const a = byUser[u.id] || { opens: 0, clicks: 0 };
           const status = u.blocked ? '<span class="badge badge--bad">отключён</span>' : u.locked ? '<span class="badge badge--bad">блок за перебор</span>' : '<span class="badge badge--ok">активен</span>';
           return `<tr><td><b>${esc(u.name || '—')}</b><div class="muted">${esc(u.email)}</div></td>
-            <td>${esc(roleTitle(u.role))}${u.isOwner ? '<div class="muted">владелец</div>' : ''}</td><td>${esc(when(u.lastLogin))}</td><td>${esc(when(a.lastAction || u.lastSeen))}</td>
+            <td>${esc(u.roleTitle)}${u.isOwner ? '<div class="muted">владелец</div>' : ''}</td><td>${esc(when(u.lastLogin))}</td><td>${esc(when(a.lastAction || u.lastSeen))}</td>
             <td class="num tnum">${a.opens}</td><td class="num tnum">${a.clicks}</td><td>${status}</td>
             <td><div style="display:flex;gap:6px"><button class="btn btn--ghost btn--sm" type="button" data-detail-id="${u.id}">Активность</button>
             <button class="btn btn--ghost btn--sm" type="button" data-reset="${u.id}" data-email="${esc(u.email)}">Новый пароль</button></div></td></tr>`;
@@ -105,22 +109,24 @@ export default {
           ${list('Последние действия', d.recent.slice(0, 15).map((r) => `<tr><td class="muted">${esc(when(r.at))}</td><td>${esc(title(r.module))}</td><td>${r.action === 'open' ? 'открыл раздел' : esc(r.label)}</td></tr>`), 'Пусто')}
         </div>`;
       box.querySelector('[data-close]').onclick = () => (box.hidden = true);
-      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }
 
+    // Ошибка обновления — плашкой над сводкой, а не тихий сбой в консоли браузера
+    const reload = () => load().catch((err) => ($('[data-updated]').textContent = errText(err)));
     root.addEventListener('click', async (e) => {
       const t = e.target.closest('button');
       if (!t || !root.contains(t)) return;
-      if (t.hasAttribute('data-refresh')) load();
+      if (t.hasAttribute('data-refresh')) reload();
       else if (t.hasAttribute('data-gen')) { $('[data-pass]').value = generatePassword(); showPassword($('[data-pass]'), true); }
       else if (t.dataset.days) {
         days = +t.dataset.days;
         root.querySelectorAll('[data-days]').forEach((b) => b.setAttribute('aria-pressed', b === t));
-        load();
-      } else if (t.dataset.detailId) detail(t.dataset.detailId);
+        reload();
+      } else if (t.dataset.detailId) detail(t.dataset.detailId).catch((err) => alert(errText(err)));
       else if (t.dataset.reset) {
         if (!confirm(`Выслать новый пароль на ${t.dataset.email}? Старый перестанет работать, блокировка за перебор снимется.`)) return;
-        await busy(t, () => api(`/api/dev/users/${encodeURIComponent(t.dataset.reset)}/reset`, { method: 'POST', body: {} }).then(load, (err) => alert(errText(err))));
+        await busy(t, () => api(`/api/dev/users/${encodeURIComponent(t.dataset.reset)}/reset`, { method: 'POST', body: {} }).then(reload, (err) => alert(errText(err))));
       } else if (t.hasAttribute('data-bulk')) {
         const out = $('[data-bulk-out]');
         await busy(t, async () => {
@@ -136,7 +142,7 @@ export default {
               if (j.done) break;
               await new Promise((r) => setTimeout(r, 2000));
             }
-            load();
+            reload();
           } catch (err) { out.innerHTML = notice(errText(err), true); }
         });
       }
@@ -152,13 +158,14 @@ export default {
         out.innerHTML = notice(`Сотрудник ${b.email} добавлен.${b.sendMail ? ' Логин и пароль ушли на почту.' : ''}`) +
           (pass && !b.sendMail ? `<div class="notice">Пароль для передачи: <b class="tnum">${esc(pass)}</b> — больше он нигде не показывается.</div>` : '');
         f.reset();
-        load();
+        reload();
       } catch (err) { out.innerHTML = notice(errText(err), true); }
     };
 
     // Сводка обновляется сама раз в минуту, пока вкладка открыта
     const timer = setInterval(() => document.visibilityState === 'visible' && load().catch(() => {}), 60000);
-    load().catch((err) => ($('[data-kpis]').innerHTML = notice(errText(err), true)));
+    // Первый показ — каскадом уже с цифрами и таблицами
+    enterWhen(root.firstElementChild, load().catch((err) => ($('[data-kpis]').innerHTML = notice(errText(err), true))));
     return () => clearInterval(timer); // оболочка зовёт при уходе с раздела
   }
 };

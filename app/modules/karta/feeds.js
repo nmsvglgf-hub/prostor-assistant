@@ -1302,27 +1302,7 @@
     document.addEventListener('scroll', hide, true);
   })();
 
-  // ——— Прокрутка страницы ЖК и квартиры: колесо мыши — плавно, трекпад не трогаем ———
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  (function smoothWheel() {
-    let box = null, target = 0, raf = 0;
-    const step = () => {
-      const d = target - box.scrollTop;
-      if (Math.abs(d) < 1) { box.scrollTop = target; raf = 0; return; }
-      box.scrollTop += d * 0.16; raf = requestAnimationFrame(step);
-    };
-    addEventListener('wheel', (e) => {
-      if (calm.matches || e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      // колесо мыши: строки или шаг, кратный 120; трекпад шлёт мелкие частые шаги — он и так плавный
-      const wheel = e.deltaMode === 1 || (Math.abs(e.wheelDeltaY) >= 120 && e.wheelDeltaY % 120 === 0);
-      const b = e.target.closest && e.target.closest('#page, .fp'); if (!wheel || !b) return;
-      for (let n = e.target; n && n !== b; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return; // вложенная прокрутка — своя
-      e.preventDefault();
-      if (b !== box || !raf) { box = b; target = b.scrollTop; }
-      target = Math.max(0, Math.min(b.scrollHeight - b.clientHeight, target + e.deltaY * (e.deltaMode === 1 ? 40 : 1)));
-      if (!raf) raf = requestAnimationFrame(step);
-    }, { passive: false });
-  })();
 
   // ——— Появление разделов и карточек при прокрутке: короткий подъём с проявлением ———
   (function reveal() {

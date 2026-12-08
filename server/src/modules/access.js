@@ -1,16 +1,31 @@
-// Центр управления (только владельцы): галочки «роль видит раздел», роли сотрудников, отключение, владельцы, журнал.
+// Центр управления (только владельцы): роли (добавить, переименовать, закрепить, удалить), галочки «роль видит раздел»,
+// роли сотрудников, отключение, владельцы, журнал.
+import { randomUUID } from 'node:crypto';
 import { CoreError } from '../kit.js';
-import { ROLES, ACCESS_ROLES, MODULE_IDS } from '../../../app/core/catalog.js';
+import { MODULE_IDS, OWNER_ONLY } from '../../../app/core/catalog.js';
+
+// Роль, которую получает каждый новый сотрудник (запрос доступа, регистрация без роли)
+const DEFAULT_ROLE = 'agent';
 
 export default function access(ctx) {
   const { one, all, run } = ctx;
   const owners = () => one('SELECT COUNT(*) AS n FROM users WHERE is_owner = 1 AND blocked = 0').n;
+  const accessRoles = () => ctx.roles().filter((r) => !r.seesAll).map((r) => r.id);
+  // Роль из базы (не «Разработчик» — его не правят)
+  const own = (id) => one('SELECT * FROM roles WHERE id = ?', String(id)) || (() => { throw new CoreError('bad_role'); })();
+  const cleanTitle = (t, id = '') => {
+    const title = String(t ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+    if (!title) throw new CoreError('bad_request');
+    if (ctx.roles().some((r) => r.id !== id && r.title.toLowerCase() === title.toLowerCase())) throw new CoreError('role_exists', 409);
+    return title;
+  };
 
   const api = {
     access(u) {
       ctx.owner(u);
       return {
-        access: Object.fromEntries(ACCESS_ROLES.map((r) => [r, all('SELECT module FROM role_modules WHERE role = ?', r).map((x) => x.module)])),
+        roles: ctx.roles().map((r) => ({ ...r, users: one('SELECT COUNT(*) AS n FROM users WHERE role = ?', r.id).n, isDefault: r.id === DEFAULT_ROLE })),
+        access: Object.fromEntries(accessRoles().map((r) => [r, all('SELECT module FROM role_modules WHERE role = ?', r).map((x) => x.module)])),
         log: all('SELECT actor_id AS actor, action, target, detail, at FROM audit ORDER BY id DESC LIMIT 100')
       };
     },
@@ -24,12 +39,42 @@ export default function access(ctx) {
     // Галочка «роль видит раздел». Роли, которые видят всё (seesAll), не настраиваются.
     setAccess(u, { role, module, allowed }) {
       ctx.owner(u);
-      if (!ACCESS_ROLES.includes(role) || !MODULE_IDS.includes(module)) throw new CoreError('bad_request');
+      if (!accessRoles().includes(role) || !MODULE_IDS.includes(module) || OWNER_ONLY.includes(module)) throw new CoreError('bad_request');
       if (allowed) run('INSERT OR IGNORE INTO role_modules VALUES (?, ?)', role, module);
       else run('DELETE FROM role_modules WHERE role = ? AND module = ?', role, module);
       ctx.audit(u, allowed ? 'access.grant' : 'access.revoke', module, role);
       return { ok: true };
     },
+
+    addRole(u, { title }) {
+      ctx.owner(u);
+      const t = cleanTitle(title), id = 'r-' + randomUUID().slice(0, 8);
+      run('INSERT INTO roles (id, title, pinned, created_at) VALUES (?, ?, 0, ?)', id, t, ctx.now());
+      ctx.audit(u, 'role.create', id, t);
+      return { id };
+    },
+
+    // Переименовать или закрепить (закреплённую роль нельзя удалить)
+    setRole(u, id, { title, pinned }) {
+      ctx.owner(u);
+      const r = own(id);
+      if (title !== undefined) { const t = cleanTitle(title, r.id); run('UPDATE roles SET title = ? WHERE id = ?', t, r.id); ctx.audit(u, 'role.rename', r.id, t); }
+      if (pinned !== undefined) { run('UPDATE roles SET pinned = ? WHERE id = ?', pinned ? 1 : 0, r.id); ctx.audit(u, pinned ? 'role.pin' : 'role.unpin', r.id, r.title); }
+      return { ok: true };
+    },
+
+    // Удаляется только незакреплённая роль без сотрудников; роль новых сотрудников (агент) — никогда
+    deleteRole: (u, id) => ctx.tx(() => {
+      ctx.owner(u);
+      const r = own(id);
+      if (r.id === DEFAULT_ROLE) throw new CoreError('role_default');
+      if (r.pinned) throw new CoreError('role_pinned');
+      if (one('SELECT COUNT(*) AS n FROM users WHERE role = ?', r.id).n) throw new CoreError('role_in_use');
+      run('DELETE FROM role_modules WHERE role = ?', r.id);
+      run('DELETE FROM roles WHERE id = ?', r.id);
+      ctx.audit(u, 'role.delete', r.id, r.title);
+      return { ok: true };
+    }),
 
     // Всё или ничего: ошибка «последний владелец» не оставляет наполовину применённую правку
     setUser: (u, id, patch) => ctx.tx(() => setUser(u, id, patch))
@@ -39,7 +84,7 @@ export default function access(ctx) {
     ctx.owner(u);
     const t = ctx.byId(id);
     if (role !== undefined) {
-      if (!ROLES[role]) throw new CoreError('bad_role');
+      if (!ctx.role(role)) throw new CoreError('bad_role');
       run('UPDATE users SET role = ? WHERE id = ?', role, t.id);
       ctx.audit(u, 'user.role', t.id, role);
     }
@@ -64,7 +109,10 @@ export default function access(ctx) {
     { method: 'GET', path: '/api/control', run: (r) => api.access(r.user()) },
     { method: 'GET', path: '/api/control/users', run: (r) => api.people(r.user()) },
     { method: 'PUT', path: '/api/control/access', run: (r) => api.setAccess(r.user(), r.body) },
-    { method: 'PATCH', path: '/api/control/users/:id', run: (r) => api.setUser(r.user(), r.params.id, r.body) }
+    { method: 'PATCH', path: '/api/control/users/:id', run: (r) => api.setUser(r.user(), r.params.id, r.body) },
+    { method: 'POST', path: '/api/control/roles', run: (r) => api.addRole(r.user(), r.body) },
+    { method: 'PATCH', path: '/api/control/roles/:id', run: (r) => api.setRole(r.user(), r.params.id, r.body) },
+    { method: 'DELETE', path: '/api/control/roles/:id', run: (r) => api.deleteRole(r.user(), r.params.id) }
   ];
   return { api, routes };
 }

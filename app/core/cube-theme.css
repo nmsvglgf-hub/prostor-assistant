@@ -1,0 +1,81 @@
+/* Дизайн cube CRM v3 поверх ассистента: шрифт Inter, скругления, тайминги и отклик на нажатие.
+   Цвета не трогаем — палитра ПРОСТОРа остаётся в его стилях. Подключается во все документы: оболочку,
+   окна сборки, карту и вложенные окна (core/drops.js → installDrops), поэтому селекторы — по классам всех трёх интерфейсов. */
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url("../assets/fonts/inter-cyrillic-400-normal.woff2") format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url("../assets/fonts/inter-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+20BD,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Inter;font-style:normal;font-weight:500 600;font-display:swap;src:url("../assets/fonts/inter-cyrillic-600-normal.woff2") format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Inter;font-style:normal;font-weight:500 600;font-display:swap;src:url("../assets/fonts/inter-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+20BD,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Inter;font-style:normal;font-weight:700 800;font-display:swap;src:url("../assets/fonts/inter-cyrillic-700-normal.woff2") format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Inter;font-style:normal;font-weight:700 800;font-display:swap;src:url("../assets/fonts/inter-latin-700-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+20BD,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* Токены CRM (Проект ТГ/app/core/tokens.css): радиусы 10/14/20/24/28, движение 160/260/420 мс, пружина */
+:root{
+  --cube-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --cube-radius-sm:10px;--cube-radius:14px;--cube-radius-lg:20px;--cube-radius-panel:24px;--cube-radius-dialog:28px;--cube-radius-pill:999px;
+  --cube-ease:cubic-bezier(.22,1,.36,1);--cube-ease-in:cubic-bezier(.4,0,1,1);--cube-ease-io:cubic-bezier(.65,0,.35,1);
+  --cube-spring:cubic-bezier(.34,1.36,.64,1);
+  --cube-fast:160ms;--cube-normal:260ms;--cube-slow:420ms;--cube-stagger:35ms;
+}
+@supports (transition-timing-function:linear(0,1)){
+  :root{--cube-spring:linear(0,0.063 2.5%,0.237 5.4%,0.496 9.2%,0.766 13.8%,0.947 18.2%,1.044 22.8%,1.077 26.6%,1.074 31.3%,1.039 38.4%,1.008 46.7%,0.996 57.3%,1)}
+}
+/* Переменные интерфейсов ПРОСТОРа переводим на токены CRM — всё, что на них построено, меняется само */
+:root,:root[data-pa-theme],:root[data-theme]{
+  --font:var(--cube-font);--f-ui:var(--cube-font);--f-body:var(--cube-font);--f-display:var(--cube-font);
+  --r-xs:var(--cube-radius-sm);--r-sm:var(--cube-radius-sm);--r:var(--cube-radius);--r-lg:var(--cube-radius-lg);--r-xl:var(--cube-radius-panel);--r-site:var(--cube-radius-panel);
+  --ease:var(--cube-ease);--ease-out:var(--cube-ease);--ease-in:var(--cube-ease-in);
+  --dur-fast:var(--cube-fast);--dur:var(--cube-normal);--dur-slow:var(--cube-slow);--dur-out:var(--cube-normal);
+  --pa-dur:var(--cube-slow);--pa-dur-out:var(--cube-normal);--pa-ease:var(--cube-ease);--pa-ease-in:var(--cube-ease-in);
+}
+html body{font-family:var(--cube-font);font-feature-settings:"cv11","calt";-webkit-font-smoothing:antialiased}
+/* Полотна промо и сторис не трогаем: их шрифт — часть выгружаемой картинки */
+body :is(button,input,select,textarea,h1,h2,h3,h4,.h1,.h2,.h3){font-family:var(--cube-font)}
+body :is(h1,.h1){letter-spacing:-.022em}
+body :is(h2,.h2){letter-spacing:-.012em}
+
+/* Скругления: кнопки и чипы — «пилюли», поля 14, карточки 20, панели 24, окна 28 */
+body :is(.btn,.fb,.chip,.dc-btn,.dt-btn,.zk-nav a,.fd-laybtn,.fab,.pill,.tok){border-radius:var(--cube-radius-pill)}
+body :is(.btn--icon,.x,.fm-x,.pg-x,.call-dlg__x,.nav__burger,.topbar__menu){border-radius:50%}
+body :is(.input,.sel,.dd,.dd-q,.f-in,.search,.q,.fg input,.fld input,.price input,.sg-prompt textarea,.textarea){border-radius:var(--cube-radius)}
+body :is(.seg,.seg__btn,.seg__pill,.seg button,.nav__item,.nav__drop,.opt,.modes button){border-radius:var(--cube-radius-sm)}
+body :is(.card,.widget,.pcard,.dc-card,.dl-card,.rt-card,.tcard,.kpi,.panel,.step,.ti-b,details.blk,.it,.fd-card,.fd-lay,.zk-side,.zp-sum,.facts>div,.sg-preset,.sg-img-ctl){border-radius:var(--cube-radius-lg)}
+body :is(.side,.sbar,.fd-rows,.pg-in>section,.gal .g0,.sg-prompt,.fd-pv){border-radius:var(--cube-radius-panel)}
+body :is(dialog,.drawer,.fm,.call-dlg,.sg-modal){border-radius:var(--cube-radius-dialog)}
+body .zc-hero{border-radius:var(--cube-radius-lg) var(--cube-radius-lg) 0 0}
+body .zc .card-foot{border-radius:0 0 var(--cube-radius-lg) var(--cube-radius-lg)}
+body :is(.pop,.dd-pop,.sg-add__menu){border-radius:var(--cube-radius);transform-origin:top center}
+
+/* Отклик на нажатие — как в CRM: пружинное поджатие. Свойство scale, а не transform: не спорит с framer-motion сборки */
+body :is(.btn,.fb,.chip,.dc-btn,.dt-btn,.fd-laybtn,.nav__burger,.x,.opt,.seg__btn,.zk-nav a){
+  transition:scale var(--cube-normal) var(--cube-spring),background-color var(--cube-normal) var(--cube-ease),color var(--cube-normal) var(--cube-ease),border-color var(--cube-normal) var(--cube-ease),box-shadow var(--cube-normal) var(--cube-ease);
+}
+body :is(.btn,.fb,.chip,.dc-btn,.dt-btn,.fd-laybtn,.nav__burger,.x,.opt,.seg__btn,.zk-nav a):active{scale:.95}
+body :is(.tile,.it,.fd-card){transition:scale var(--cube-normal) var(--cube-spring),box-shadow var(--cube-normal) var(--cube-ease),background-color var(--cube-normal) var(--cube-ease)}
+body :is(.tile,.it,.fd-card):active{scale:.985}
+body :focus-visible{outline:2px solid var(--accent,#0058a3);outline-offset:2px}
+
+/* Меню и окна: всплывающие списки раскрываются пружиной, окна — подъёмом */
+@keyframes cube-pop{from{opacity:0;translate:0 12px;scale:.96}}
+@keyframes cube-menu{from{opacity:0;scale:.92;translate:0 -6px}}
+body :is(.pop,.dd-pop,.sg-add__menu):not([hidden]){animation:cube-menu var(--cube-normal) var(--cube-spring)}
+body :is(dialog[open],.fm){animation:cube-pop var(--cube-slow) var(--cube-spring)}
+/* Карта: появление блоков страницы ЖК — тайминги CRM */
+body .rv.rv-in{transition:opacity var(--cube-slow) var(--cube-ease) var(--rv-d,0ms),transform var(--cube-slow) var(--cube-ease) var(--rv-d,0ms)}
+
+/* Волна отклика (core/drops.js) — одна, как .rpl в CRM */
+.pa-drops{position:fixed;inset:0;pointer-events:none;z-index:2147483000}
+.pa-clip{position:fixed;overflow:hidden;pointer-events:none}
+.pa-clip i{position:absolute;border-radius:50%;background:currentColor}
+
+/* Телефон: разделы сборки не выезжают за край экрана.
+   Сетки с одной колонкой «auto» растягивались по самому широкому ряду фильтров (Статистика, КВ, Рейтинг);
+   длинные ссылки и «______» в текстах (Регламент, Без ПВ) не переносились; подвал карточки промо не помещался. */
+@media (max-width:640px){
+  .cmp,.ta-list,.st{grid-template-columns:minmax(0,1fr)}
+  .pm-card__foot{flex-wrap:wrap}
+}
+.doc{overflow-wrap:anywhere}
+
+@media (prefers-reduced-motion:reduce){
+  :root *,:root *::before,:root *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

@@ -3,7 +3,7 @@
 [hidden]{display:none!important}
 /* Подложка выбранной кнопки переключателя — как .seg__pill сборки, но без отдельного элемента */
 .seg__btn{isolation:isolate}
-.seg__btn[aria-pressed=true]::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--surface);border-radius:7px;box-shadow:var(--shadow-1)}
+.seg__btn[aria-pressed=true]::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--surface);border-radius:var(--r-sm);box-shadow:var(--shadow-1)}
 
 /* Разделы сборки открываются во встроенном окне во всю высоту под верхней панелью */
 .main--frame{height:100vh}
@@ -13,10 +13,8 @@
 .view--frame{flex:1;min-height:0;display:flex;flex-direction:column}
 .view--off{position:fixed;inset:0;width:100vw;height:100vh;visibility:hidden;pointer-events:none;z-index:-1}
 
-/* Перетекающая подсветка выбранного пункта меню (core/drops.js, flowPill) — вместо .nav__item-bg сборки */
-.nav__drop-goo{position:absolute;top:0;left:0;width:100%;pointer-events:none;z-index:0}
-.nav__drop-goo.is-moving{filter:url(#pa-goo)}
-.nav__drop{position:absolute;top:0;left:0;background:var(--accent-soft);border-radius:var(--r-sm);will-change:transform}
+/* Подсветка выбранного пункта меню (core/drops.js, flowPill) — плашка CRM с пружиной, вместо .nav__item-bg сборки */
+.nav__drop{position:absolute;top:0;left:0;z-index:0;pointer-events:none;background:var(--accent-soft);border-radius:var(--r-sm);transition:transform var(--cube-slow) var(--cube-spring),width var(--cube-normal) var(--cube-ease),height var(--cube-normal) var(--cube-ease)}
 .nav__item{z-index:1}
 
 /* Сворачивание меню — без анимации ширины сетки (сдвиг рабочей области — main.js, setCollapsed) */

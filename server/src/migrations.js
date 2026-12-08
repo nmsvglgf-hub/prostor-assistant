@@ -2,7 +2,7 @@
 // Номер последнего выполненного хранится в самой базе (PRAGMA user_version).
 // schema.sql описывает текущую структуру для новой базы; здесь — шаги, которые доводят до неё базы, созданные раньше.
 // Новое изменение: поправить schema.sql и дописать шаг в КОНЕЦ списка. Старые шаги не менять и не удалять.
-import { DEFAULT_ACCESS } from '../../app/core/catalog.js';
+import { DEFAULT_ACCESS, ROLES } from '../../app/core/catalog.js';
 import { MSK_OFFSET_MS } from './kit.js';
 
 const hasColumn = (db, table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
@@ -34,7 +34,21 @@ export const MIGRATIONS = [
     db.prepare(`INSERT INTO events_daily (day, user_id, module, opens, clicks, last_at)
       SELECT date((at + ?) / 1000, 'unixepoch'), user_id, module, SUM(action = 'open'), SUM(action = 'click'), MAX(at)
       FROM events GROUP BY 1, user_id, module`).run(MSK_OFFSET_MS);
-  }
+  },
+
+  // 4. Студия сторис 3.0 — новый раздел: видят те роли, кому уже открыта Студия сторис 2.0
+  (db) => { db.exec("INSERT OR IGNORE INTO role_modules SELECT role, 'studio' FROM role_modules WHERE module = 'promo'"); },
+
+  // 5. Роли переехали из кода в базу, чтобы их можно было добавлять и удалять. Стартовые роли (и новая АУП) — закреплены.
+  (db) => {
+    const ins = db.prepare('INSERT OR IGNORE INTO roles (id, title, pinned, created_at) VALUES (?, ?, 1, ?)');
+    Object.entries(ROLES).filter(([, r]) => !r.seesAll).forEach(([id, r], i) => ins.run(id, r.title, i + 1));
+    const grant = db.prepare('INSERT OR IGNORE INTO role_modules VALUES (?, ?)');
+    if (!db.prepare("SELECT 1 FROM role_modules WHERE role = 'aup' LIMIT 1").get()) DEFAULT_ACCESS.aup.forEach((m) => grant.run('aup', m));
+  },
+
+  // 6. Убраны «Регламент и скрипт», «Почему через ПРОСТОР», «Простор × Гранель»; «Источники данных» — вкладка центра управления (только владельцам)
+  (db) => { db.exec("DELETE FROM role_modules WHERE module IN ('process', 'speech', 'granel', 'sources')"); }
 ];
 
 export function migrate(db) {

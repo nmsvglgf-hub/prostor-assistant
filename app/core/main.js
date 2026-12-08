@@ -3,12 +3,12 @@
 // Тяжёлые разделы во встроенных окнах (сборка ПРОСТОРа, карта) живут всё время сеанса и только прячутся;
 // лёгкие свои экраны (профиль, консоль, центр управления) рисуются заново при каждом открытии.
 // Оболочка повторяет разметку сборки ПРОСТОРа (классы .shell, .nav, .topbar, .content) и берёт её стили.
-import { MODULES, CONTROL_ID, PAGES, legacyRole } from './catalog.js';
+import { MODULES, CONTROL_ID, OWNER_ONLY, PAGES, legacyRole } from './catalog.js';
 import { track, watchClicks } from './track.js';
 import { api, esc, toggleTheme, passwordEyes } from './ui.js';
 import { icon } from './icons.js';
 import { legacyFrame } from './legacy.js';
-import { installDrops, flowPill, enter } from './drops.js';
+import { installDrops, flowPill, enter, EASE } from './drops.js';
 
 const root = document.getElementById('root');
 const LOGO = '/legacy/assets/logo-CWH-um2M.png';
@@ -92,7 +92,9 @@ async function start(me) {
   let focus = false; // раздел на весь экран (карта): меню свёрнуто, шапка скрыта — остаются «☰» и логотип
   const pill = flowPill(nav, { className: 'nav__drop' });
   const navItem = (id) => nav.querySelector(`[data-nav="${id}"]`);
-  const placePill = (animate) => { const a = navItem(active); pill(a && a.offsetParent ? a : null, animate); };
+  // Вкладки центра управления (источники данных) подсвечивают в меню сам центр
+  const navOf = (id) => (OWNER_ONLY.includes(id) ? CONTROL_ID : id);
+  const placePill = (animate) => { const a = navItem(navOf(active)); pill(a && a.offsetParent ? a : null, animate); };
   // На карте раскрытое меню лежит поверх неё (app.css), поэтому нужна подложка для закрытия кликом мимо
   const setCollapsed = (c) => {
     // Меню сворачивается сразу, а рабочая область доезжает сдвигом (FLIP): раньше анимировалась ширина сетки,
@@ -101,7 +103,7 @@ async function start(me) {
     shell.classList.toggle('is-collapsed', c);
     const dx = x0 - main.getBoundingClientRect().left;
     if (dx && !focus && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-      main.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], { duration: 300, easing: 'cubic-bezier(.2,0,0,1)' });
+      main.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], { duration: 420, easing: EASE });
     collapseBtn.setAttribute('aria-expanded', !c);
     if (focus) scrim.hidden = c || !desk();
     else { userCollapsed = c; try { localStorage.setItem('pa.navCollapsed', c ? '1' : '0'); } catch {} }
@@ -182,19 +184,21 @@ async function start(me) {
       el.innerHTML = `<main class="content">${ok ? mod.render() : `<div class="page-head"><div class="page-head__text"><span class="eyebrow">Доступ</span><h1 class="h1">Нет доступа</h1><p class="lead">Этот раздел не открыт для вашего уровня допуска. Уровни выдаёт центр управления.</p></div></div>`}</main>`;
     }
     if (active !== id) return;
-    // убрать прошлый лёгкий экран, спрятать остальные окна, показать нужный вид; вход — у содержимого
-    // (у раздела сборки — внутри окна, когда новый раздел уже нарисован: legacy.js → open)
+    // убрать прошлый лёгкий экран, спрятать остальные окна, показать нужный вид
     if (light && light.el !== el) { try { light.cleanup?.(); } catch {} light.el.remove(); light = null; }
     main.querySelectorAll(':scope>.view').forEach((v) => { if (v !== el) v.classList.add('view--off'); });
     if (!el.isConnected) main.append(el);
+    const changed = el.classList.contains('view--off');
     el.classList.remove('view--off');
     const isFull = !!(lg || mod?.full);
-    if (!lg) enter(isFull ? el : el.firstElementChild);
+    // Вход: свой экран — каскадом блоков; окно (сборка, карта) — проявлением, только когда сменилось само окно.
+    // Смену раздела внутри окна сборки анимирует сама сборка.
+    if (!isFull) enter(el.firstElementChild); else if (changed) enter(el, { frame: true });
     main.classList.toggle('main--frame', isFull);
     // режим на весь экран: меню свёрнуто (выбор сотрудника не трогаем — вернётся при уходе с карты)
     const f = !!mod?.focus;
     if (f !== focus) { focus = f; shell.classList.toggle('is-focus', f); shell.classList.toggle('is-collapsed', f || userCollapsed); collapseBtn.setAttribute('aria-expanded', !(f || userCollapsed)); scrim.hidden = true; }
-    nav.querySelectorAll('[data-nav]').forEach((a) => { if (a.dataset.nav === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    nav.querySelectorAll('[data-nav]').forEach((a) => { if (a.dataset.nav === navOf(id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     requestAnimationFrame(() => placePill(true));
     setMenu(false);
     document.title = (ok ? (mod?.title || MODULES.find((m) => m.id === id)?.title) : 'Нет доступа') + ' — Ассистент по новостройкам';

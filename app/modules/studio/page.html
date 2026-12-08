@@ -1,0 +1,88 @@
+<!doctype html><html lang="ru" data-pa-theme="light"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Студия сторис 3.0</title>
+<link rel="stylesheet" href="/legacy/assets/index-II-ftO6O.css">
+<link rel="stylesheet" href="engine/fonts.css"><link rel="stylesheet" href="engine/story-generator.css">
+<link rel="stylesheet" href="/core/cube-theme.css"><link rel="stylesheet" href="style.css">
+<script>try{document.documentElement.dataset.paTheme=JSON.parse(localStorage.getItem('pa.theme'))||'light'}catch{}</script>
+<script type="module" src="app.js"></script>
+</head><body>
+<div class="sg s3">
+<header class="sg-top s3-top">
+  <div class="sg-top__brand"><img src="engine/assets/prostor-logo.png" alt="ПРОСТОР недвижимость"><div class="sg-top__label"><b>Студия сторис 3.0</b><span id="saved" role="status">Загрузка…</span></div></div>
+  <div class="sg-seg s3-tabs" role="tablist" aria-label="Режим"><button role="tab" data-tab="promo" aria-pressed="true" aria-selected="true">Промо</button><button role="tab" data-tab="story" aria-pressed="false" aria-selected="false">История</button></div>
+  <span class="sg-top__spacer"></span>
+  <button class="sg-icon-btn" id="undo" title="Отменить (⌘Z)" aria-label="Отменить" disabled>↶</button>
+  <button class="sg-icon-btn" id="redo" title="Повторить (⇧⌘Z)" aria-label="Повторить" disabled>↷</button>
+  <button class="sg-btn sg-btn_ghost s3-only-mobile" id="panel-toggle">Макеты</button>
+</header>
+<div class="s3-work">
+<aside class="sg-left s3-form" aria-label="Данные объекта"><div class="sg-left__body">
+  <h2 class="sg-h">Объект</h2>
+  <label>Название ЖК<input class="sg-input" id="name" data-field="name" placeholder="ЖК и название проекта" maxlength="120"></label>
+  <label>Заголовок<input class="sg-input" id="title" data-field="title" placeholder="Например: квартира с видом на парк" maxlength="120"></label>
+  <div class="s3-chips" data-for="title"></div>
+  <label>Метро или район<input class="sg-input" id="location" data-field="location" placeholder="Метро, время в пути или район" maxlength="120"></label>
+  <div class="s3-chips" data-for="location"></div>
+  <div class="s3-row">
+    <label>Комнаты<select id="rooms" data-field="rooms"><option value="">—</option><option>Студия</option><option>1</option><option>2</option><option>3</option><option>4</option><option>Евро-2</option><option>Евро-3</option></select></label>
+    <label>Площадь, м²<input class="sg-input" id="area" data-field="area" inputmode="decimal" placeholder="55,9"></label>
+    <label>Этаж<input class="sg-input" id="floor" data-field="floor" placeholder="13 из 25" maxlength="30"></label>
+  </div>
+  <div class="s3-row">
+    <label>Цена, ₽<input class="sg-input" id="price" data-field="price" inputmode="decimal" placeholder="12 500 000"></label>
+    <label>Срок сдачи<input class="sg-input" id="deadline" data-field="deadline" placeholder="Квартал и год" maxlength="60"></label>
+  </div>
+  <div class="s3-chips" data-for="deadline"></div>
+  <label>Акция или предложение<input class="sg-input" id="offer" data-field="offer" placeholder="Только подтверждённые условия" maxlength="120"></label>
+  <div class="s3-chips" data-for="offer"></div>
+  <label>Преимущества<textarea class="sg-input" id="perks" data-perks rows="3" placeholder="Каждое с новой строки, до трёх"></textarea></label>
+  <div class="s3-chips" data-for="perks"></div>
+
+  <h2 class="sg-h">Фото и планировка</h2>
+  <div class="s3-uploads">
+    <label class="s3-upload"><input type="file" accept="image/*" data-upload="photo"><img alt="" id="photo-thumb" hidden><span>Фото ЖК</span></label>
+    <label class="s3-upload"><input type="file" accept="image/*" data-upload="plan"><img alt="" id="plan-thumb" hidden><span>Планировка</span></label>
+  </div>
+  <div class="s3-links"><button class="sg-link" data-clear="photo">Убрать фото</button><button class="sg-link" data-clear="plan">Убрать планировку</button></div>
+
+  <h2 class="sg-h">Расчёт</h2>
+  <div class="sg-seg" id="kind" role="group" aria-label="Тип расчёта"><button data-kind="none">Нет</button><button data-kind="mortgage">Ипотека</button><button data-kind="installment">Рассрочка</button><button data-kind="discount">Скидка</button></div>
+  <div class="s3-row" id="finance-fields"></div>
+  <output id="calculation" class="s3-calc"></output>
+
+  <h2 class="sg-h">Ваш контакт</h2>
+  <label>Имя и фамилия<input class="sg-input" id="agentName" data-field="agentName" placeholder="Как представить вас клиенту" maxlength="80" autocomplete="name"></label>
+  <label>Телефон<input class="sg-input" id="agentPhone" data-field="agentPhone" inputmode="tel" autocomplete="tel" placeholder="+7 999 123-45-67" maxlength="24"></label>
+  <div class="s3-agent"><label class="s3-upload s3-upload_round"><input type="file" accept="image/*" data-upload="agent"><img alt="" id="agent-thumb" hidden><span>Фото</span></label><button class="sg-link" data-clear="agent">Убрать портрет</button></div>
+  <p class="s3-hint">Фото и данные хранятся только на этом устройстве.</p>
+</div></aside>
+
+<main class="s3-main" id="result">
+  <div class="s3-bar">
+    <div id="promo-bar" class="s3-bar__group"><span class="s3-label">Фирменные темы</span><div class="sg-seg" id="theme-seg" role="group" aria-label="Блоки тем"><button data-theme="light">Светлые</button><button data-theme="dark">Тёмные</button></div></div>
+    <div id="story-bar" class="s3-bar__group" hidden>
+      <label>Сценарий<select id="topic"><option value="sales_start">Старт продаж</option><option value="exclusive">Эксклюзив</option><option value="discount">Акция</option><option value="mortgage">Ипотека</option><option value="installment">Рассрочка</option></select></label>
+      <label>Тема<select id="template"></select></label>
+      <label>Блоки<select id="theme"><option value="light">Светлые</option><option value="dark">Тёмные</option></select></label>
+    </div>
+    <span class="sg-top__spacer"></span>
+    <label class="s3-format">Файл<select id="format"><option value="png">PNG</option><option value="jpg">JPEG</option></select></label>
+    <button class="sg-btn sg-btn_ghost" id="audit">Проверить</button>
+    <button class="sg-btn sg-btn_primary" id="zip" hidden>Скачать ZIP</button>
+  </div>
+  <div id="checks" class="s3-checks" role="status" aria-live="polite"></div>
+
+  <section id="promo-view" aria-label="Варианты промо"><div id="grid" class="s3-grid"></div></section>
+
+  <section id="story-view" class="s3-story" aria-label="История" hidden>
+    <div id="slides" class="s3-slides" role="listbox" aria-label="Слайды"></div>
+    <div class="s3-story__body">
+      <div class="s3-stage"><div class="s3-paper" id="slide-preview"></div></div>
+      <div class="s3-edit" id="slide-edit"></div>
+    </div>
+  </section>
+</main>
+</div>
+</div>
+</body></html>

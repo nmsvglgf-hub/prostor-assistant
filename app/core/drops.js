@@ -1,111 +1,102 @@
-// Капельные анимации: «жидкий» отклик на нажатие и перетекающая подсветка выбранного пункта.
-// Как в исходной сборке ПРОСТОРа (подложка пункта перетекала за выбором) и капли cube CRM: пружина + SVG-фильтр «goo».
-// installDrops(doc) — на любой документ: оболочку и встроенные окна (разделы сборки, карта). Без зависимостей.
+// Движение интерфейса в духе cube CRM: волна отклика на нажатие, подсветка выбранного пункта меню, вход раздела.
+// installDrops(doc) — на любой документ: оболочку и встроенные окна (разделы сборки, карта, вложенные окна).
 // Двигаются только transform и opacity; при «уменьшении движения» в системе — ничего не анимируется.
 
-// Плавное замедление без перелёта: перелёт пружины вместе с фильтром «goo» давал дрожащие края
-export const EASE = 'cubic-bezier(.2,0,0,1)';
-const GOO = '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>'
-  + '<filter id="pa-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/><feColorMatrix in="b" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -9"/></filter>'
-  + '</defs></svg>';
-const CSS = [
-  '.pa-drops{position:fixed;inset:0;pointer-events:none;z-index:2147483000}',
-  '.pa-clip{position:fixed;overflow:hidden;pointer-events:none}',
-  '.pa-splash{position:absolute;inset:0;filter:url(#pa-goo)}',
-  '.pa-splash i{position:absolute;border-radius:50%;background:currentColor}',
-  // Вход раздела: подъём на 8 px и проявление, один раз при открытии (enter)
-  '@keyframes pa-enter{from{opacity:0;translate:0 8px}}',
-  '@media (prefers-reduced-motion:reduce){@keyframes pa-enter{from{opacity:0}}}',
-  '.pa-wait{opacity:0}',
-  '.pa-enter{animation:pa-enter .3s ' + 'cubic-bezier(.2,0,0,1) both}',
-].join('');
-
-// Вход раздела. Класс снимается по окончании: сдвиг, оставшийся на элементе, ломал бы окна position:fixed внутри него
-export function enter(el) {
-  if (!el) return;
-  el.classList.remove('pa-wait', 'pa-enter'); void el.offsetWidth; el.classList.add('pa-enter');
-  el.addEventListener('animationend', (e) => { if (e.target === el) el.classList.remove('pa-enter'); }, { once: true });
-}
-// Что отвечает каплей: всё нажимаемое. Огромные области (карта, полотна) — без капли.
-const PRESS = 'a[href],button:not(:disabled),[role=button],[role=tab],[role=menuitem],[role=option],[role=switch],summary,label,select,input[type=checkbox],input[type=radio],input[type=button],input[type=submit],.chip,.fd-card,.fd-row';
+export const EASE = 'cubic-bezier(.22,1,.36,1)'; // --ease CRM
+const SLOW = 420, STAGGER = 35;
+const THEME = '/core/cube-theme.css';
 
 const calm = (w) => w.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Вход раздела — как .page-enter в CRM: блоки поднимаются на 14 px каскадом.
+// Анимация без заливки после конца: на элементе не остаётся сдвига, и окна position:fixed внутри него не съезжают.
+// frame — окно раздела (iframe): только проявление, сдвиг крупного окна дорого перерисовывать.
+export function enter(el, { frame = false } = {}) {
+  const w = el?.ownerDocument?.defaultView;
+  if (!w || calm(w)) return;
+  const run = (n, delay) => {
+    n.getAnimations().forEach((a) => a.id === 'pa-enter' && a.cancel());
+    const a = n.animate(frame ? [{ opacity: 0 }, { opacity: 1 }]
+      : [{ opacity: 0, translate: '0 14px', scale: '.985' }, { opacity: 1, translate: '0 0', scale: '1' }],
+    { duration: frame ? 260 : SLOW, delay, easing: EASE, fill: 'backwards' });
+    a.id = 'pa-enter';
+  };
+  if (frame) return run(el, 0);
+  [...el.children].slice(0, 8).forEach((n, i) => run(n, i * STAGGER * 1.5));
+}
+
+// Экран, который дорисовывается данными с сервера: прячем до ответа и показываем каскадом уже целиком —
+// иначе блоки въезжают пустыми, а таблицы появляются посреди движения и сдвигают всё ниже.
+// Ответ дольше wait мс — показываем как есть, чтобы пустой экран не висел.
+export function enterWhen(el, ready, wait = 700) {
+  if (!el) return;
+  el.style.visibility = 'hidden';
+  let shown = false;
+  const show = () => { if (shown) return; shown = true; el.style.visibility = ''; enter(el); };
+  const t = setTimeout(show, wait);
+  Promise.resolve(ready).finally(() => { clearTimeout(t); show(); });
+}
+
+// Что отвечает волной: всё нажимаемое. Огромные области (карта, полотна) — без волны.
+const PRESS = 'a[href],button:not(:disabled),[role=button],[role=tab],[role=menuitem],[role=option],[role=switch],summary,label,select,input[type=checkbox],input[type=radio],input[type=button],input[type=submit],.chip,.fd-card,.fd-row';
+
 export function installDrops(doc = document) {
-  if (!doc || doc.documentElement.dataset.paDrops) return;
+  if (!doc?.documentElement || doc.documentElement.dataset.paDrops) return;
   doc.documentElement.dataset.paDrops = '1';
   const w = doc.defaultView;
-  doc.head.append(Object.assign(doc.createElement('style'), { textContent: CSS }));
-  const svg = doc.createElement('div'); svg.innerHTML = GOO; doc.body.append(svg.firstChild);
+  if (!doc.querySelector(`link[href="${THEME}"]`)) doc.head.append(Object.assign(doc.createElement('link'), { rel: 'stylesheet', href: THEME }));
   const layer = Object.assign(doc.createElement('div'), { className: 'pa-drops' }); layer.setAttribute('aria-hidden', 'true');
   doc.body.append(layer);
 
+  // Волна — как .rpl в CRM: круг цветом текста элемента расходится от пальца и гаснет после отпускания
   doc.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || calm(w)) return;
     const el = e.target.closest?.(PRESS); if (!el) return;
     const r = el.getBoundingClientRect();
     if (!r.width || r.width * r.height > 420000) return;
     const cs = w.getComputedStyle(el);
-    // Капля — цветом текста элемента, прозрачная: на заливке акцентом — светлая, на светлом — тёмная
     const clip = doc.createElement('span'); clip.className = 'pa-clip';
-    Object.assign(clip.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: cs.borderRadius, color: cs.color, opacity: '.16' });
+    Object.assign(clip.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: cs.borderRadius, color: cs.color, opacity: '.14' });
     const x = e.clientX - r.left, y = e.clientY - r.top;
-    const R = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y)); // радиус, чтобы залить весь элемент
-    const sp = doc.createElement('span'); sp.className = 'pa-splash';
-    // Основная капля и две маленькие: вылетают и сливаются с ней (фильтр goo склеивает их края)
-    const drops = [[1, 0, 0], [0.32, -0.55, -0.35], [0.26, 0.6, 0.3]].map(([k, dx, dy]) => {
-      const i = doc.createElement('i'); const s = Math.max(8, R * 2 * k);
-      Object.assign(i.style, { width: s + 'px', height: s + 'px', left: x - s / 2 + 'px', top: y - s / 2 + 'px' });
-      sp.append(i); return [i, dx * R * 0.5, dy * R * 0.5, k];
-    });
-    clip.append(sp); layer.append(clip);
-    const grow = drops.map(([i, dx, dy, k], n) => i.animate(
-      [{ transform: 'translate(0,0) scale(0)' }, { transform: `translate(${dx}px,${dy}px) scale(${k === 1 ? 1 : 1.1})` }],
-      { duration: 400 + n * 60, easing: EASE, fill: 'forwards' }));
+    const s = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y)); // диаметр, чтобы залить весь элемент
+    const i = doc.createElement('i');
+    Object.assign(i.style, { width: s + 'px', height: s + 'px', left: x - s / 2 + 'px', top: y - s / 2 + 'px' });
+    clip.append(i); layer.append(clip);
+    const grow = i.animate([{ scale: 0 }, { scale: 1 }], { duration: 520, easing: EASE, fill: 'forwards' });
     let gone = false;
     const leave = () => {
       if (gone) return; gone = true;
-      clip.animate([{ opacity: 0.16 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' }).finished.then(() => clip.remove(), () => clip.remove());
+      clip.animate([{ opacity: 0.14 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.then(() => clip.remove(), () => clip.remove());
     };
-    // Держит палец/кнопку — капля остаётся; отпустил — растворяется (но не раньше, чем доросла наполовину)
-    const up = () => { w.removeEventListener('pointerup', up, true); w.removeEventListener('pointercancel', up, true); setTimeout(leave, 160); };
+    const up = () => { w.removeEventListener('pointerup', up, true); w.removeEventListener('pointercancel', up, true); setTimeout(leave, 120); };
     w.addEventListener('pointerup', up, true); w.addEventListener('pointercancel', up, true);
-    grow[0].finished.then(() => setTimeout(leave, 900), () => {});
+    grow.finished.then(() => setTimeout(leave, 600), () => {});
   }, { capture: true, passive: true });
+
+  // Вложенные окна (Гранель, карта внутри сборки) получают ту же тему и отклик
+  const hook = (f) => { const go = () => { try { installDrops(f.contentDocument); } catch {} }; f.addEventListener('load', go); if (f.contentDocument?.readyState === 'complete') go(); };
+  doc.querySelectorAll('iframe').forEach(hook);
+  new w.MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
+    if (n.nodeType !== 1) return;
+    if (n.tagName === 'IFRAME') hook(n); else n.querySelectorAll?.('iframe').forEach(hook);
+  }))).observe(doc.body, { childList: true, subtree: true });
 }
 
-// Перетекающая подсветка выбранного пункта в группе (меню, переключатели): голова с пружиной, хвост догоняет.
-// box — контейнер (position: relative или fixed), pick(el) → элемент-пункт; move(el, animate) двигает каплю к пункту.
+// Подсветка выбранного пункта — как .side-pill в CRM: одна плашка переезжает с пружиной (переход в CSS, app.css).
+// Переход CSS при частых кликах продолжает движение из текущей точки, а не прыгает к прошлому пункту.
+// box — контейнер (position: relative или fixed); move(el, animate) ставит плашку под пункт.
 export function flowPill(box, { className = 'pa-pill' } = {}) {
-  const doc = box.ownerDocument, w = doc.defaultView;
-  const goo = doc.createElement('div'); goo.className = className + '-goo'; goo.setAttribute('aria-hidden', 'true');
-  const head = doc.createElement('span'), tail = doc.createElement('span');
-  head.className = className; tail.className = className + ' ' + className + '--tail';
-  goo.append(tail, head); box.prepend(goo);
-  let cur = null;
-  const rectOf = (el) => {
-    const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return { x: r.left - b.left + box.scrollLeft, y: r.top - b.top + box.scrollTop, w: r.width, h: r.height };
-  };
-  const place = (n, p) => { n.style.width = p.w + 'px'; n.style.height = p.h + 'px'; n.style.transform = `translate(${p.x}px,${p.y}px)`; };
+  const pill = box.ownerDocument.createElement('span');
+  pill.className = className; pill.setAttribute('aria-hidden', 'true');
+  box.prepend(pill);
   return function move(el, animate = true) {
-    if (!el) { goo.hidden = true; cur = null; return; }
-    goo.hidden = false;
-    goo.style.height = box.scrollHeight + 'px';
-    const to = rectOf(el), from = cur;
-    place(head, to); place(tail, to);
-    cur = to;
-    if (!animate || !from || calm(w) || (from.x === to.x && from.y === to.y)) return;
-    // «Склейка» капель — только пока подсветка в пути: в покое фильтр делает края зубчатыми
-    goo.classList.add('is-moving');
-    const T = (p, sx = 1, sy = 1) => `translate(${p.x}px,${p.y}px) scale(${sx},${sy})`;
-    const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-    const vert = Math.abs(to.y - from.y) >= Math.abs(to.x - from.x);
-    // голова вытягивается по ходу движения и пружинит на месте; хвост отстаёт и «втекает» в неё
-    head.animate([{ transform: T(from) }, { transform: T(mid, vert ? 0.96 : 1.08, vert ? 1.14 : 0.94), offset: 0.45 }, { transform: T(to) }],
-      { duration: 400, easing: EASE });
-    const t = tail.animate([{ transform: T(from, 0.8, 0.8) }, { transform: T(from, 0.8, 0.8), offset: 0.15 }, { transform: T(to, 0.86, 0.86) }],
-      { duration: 520, easing: EASE });
-    t.finished.then(() => { if (cur === to) goo.classList.remove('is-moving'); }, () => {});
+    if (!el) { pill.hidden = true; return; }
+    const wasHidden = pill.hidden;
+    pill.hidden = false;
+    const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    const jump = !animate || wasHidden;
+    if (jump) pill.style.transition = 'none';
+    Object.assign(pill.style, { width: r.width + 'px', height: r.height + 'px', transform: `translate(${r.left - b.left + box.scrollLeft}px,${r.top - b.top + box.scrollTop}px)` });
+    if (jump) { void pill.offsetWidth; pill.style.transition = ''; }
   };
 }

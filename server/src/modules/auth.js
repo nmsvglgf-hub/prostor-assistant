@@ -92,7 +92,7 @@ export default function auth(ctx) {
       return u;
     },
 
-    me: (u) => ({ ...ctx.publicUser(u), phone: c.decrypt(u.phone_enc), modules: ctx.modulesOf(u) }),
+    me: (u) => ({ ...ctx.publicUser(u), phone: c.decrypt(u.phone_enc), modules: ctx.modulesOf(u), roles: ctx.roles().map(({ id, title, ownerGrants }) => ({ id, title, ownerGrants })) }),
 
     logout(token) { run('DELETE FROM sessions WHERE token_hash = ?', sha256(String(token))); },
 

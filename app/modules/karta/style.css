@@ -209,7 +209,10 @@ button,input,select{font:inherit;color:inherit}
 @media (max-width:1180px){ .fb .new{display:none} .pill.date{display:none} }
 @media (max-width:980px){ .sbar .fb.hidem{display:none} .total{display:none} .onlym{display:inline-flex} }
 @media (max-width:640px){
-  .top{gap:10px;padding-block:8px}
+  /* «Выгода», «Метро» и регион не помещаются в ширину — ряд листается пальцем, как ряды чипов */
+  .top{gap:10px;padding-block:8px;overflow-x:auto;scrollbar-width:none}
+  .top::-webkit-scrollbar{display:none}
+  .top>*{flex:none}
   .logo .full{display:none}
   .logo .mark{display:block;height:34px}
   .title{font-size:15px}

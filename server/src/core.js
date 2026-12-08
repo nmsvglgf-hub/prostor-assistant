@@ -4,7 +4,7 @@
 // Работает с любой базой с интерфейсом node:sqlite (prepare/get/all/run); HTTP — отдельно, в http.js.
 import { readFileSync } from 'node:fs';
 import { makeCipher, normalizeEmail } from './crypto.js';
-import { ROLES, MODULE_IDS, CONTROL_ID } from '../../app/core/catalog.js';
+import { ROLES, MODULE_IDS, CONTROL_ID, OWNER_ONLY } from '../../app/core/catalog.js';
 import { CoreError, EVENTS_KEEP_MS } from './kit.js';
 import { migrate } from './migrations.js';
 import auth from './modules/auth.js';
@@ -35,17 +35,23 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
   const domains = corpDomains.map((d) => d.trim().toLowerCase()).filter(Boolean);
   const emailOf = (u) => c.decrypt(u.email_enc);
 
+  // Роли: из базы + «видящие всё» из catalog.js (их в базе нет)
+  const SEES_ALL = Object.entries(ROLES).filter(([, r]) => r.seesAll).map(([id, r]) => ({ id, title: r.title, pinned: true, seesAll: true, ownerGrants: !!r.ownerGrants }));
+  const roles = () => [...all('SELECT id, title, pinned FROM roles ORDER BY created_at, rowid').map((r) => ({ ...r, pinned: !!r.pinned })), ...SEES_ALL];
+  const role = (id) => roles().find((r) => r.id === id);
+
   // Кто что видит: галочки по ролям; роль с seesAll — все разделы; владелец — ещё и центр управления.
   const modulesOf = (u) => {
     if (u.is_owner) return [...MODULE_IDS, CONTROL_ID];
-    if (ROLES[u.role]?.seesAll) return [...MODULE_IDS];
+    const open = MODULE_IDS.filter((m) => !OWNER_ONLY.includes(m)); // вкладки центра управления — только владельцам
+    if (role(u.role)?.seesAll) return open;
     const mine = new Set(all('SELECT module FROM role_modules WHERE role = ?', u.role).map((x) => x.module));
-    return MODULE_IDS.filter((m) => mine.has(m));
+    return open.filter((m) => mine.has(m));
   };
 
   let cleanedAt = 0;
   const ctx = {
-    db, one, all, run, tx, cipher: c, now, log, appUrl, emailCodes,
+    db, one, all, run, tx, cipher: c, now, log, appUrl, emailCodes, roles, role,
 
     // Корпоративная почта: проверка формата и домена
     corporate(raw) {
@@ -58,7 +64,7 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
     byId: (id) => one('SELECT * FROM users WHERE id = ?', String(id)) || (() => { throw new CoreError('not_found', 404); })(),
     emailOf,
     publicUser: (u) => ({
-      id: u.id, email: emailOf(u), name: u.name, role: u.role, roleTitle: ROLES[u.role]?.title || u.role,
+      id: u.id, email: emailOf(u), name: u.name, role: u.role, roleTitle: role(u.role)?.title || u.role,
       isOwner: !!u.is_owner, blocked: !!u.blocked, locked: u.locked_until > now(),
       createdAt: u.created_at, lastLogin: u.last_login, lastSeen: u.last_seen
     }),

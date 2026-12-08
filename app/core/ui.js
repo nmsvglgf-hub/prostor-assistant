@@ -6,12 +6,13 @@ const DEMO = globalThis.location?.hostname.endsWith('.github.io');
 async function demoApi(path, method) {
   const { MODULES, ROLES, DEFAULT_ACCESS, CONTROL_ID } = await import('./catalog.js');
   const me = { id: 'demo', email: 'demo@prostor', name: 'Демо-доступ', role: 'developer', isOwner: true };
-  if (path === '/api/me') return { ...me, roleTitle: ROLES.developer.title, modules: [...MODULES.map((m) => m.id), CONTROL_ID] };
+  const roles = Object.entries(ROLES).map(([id, r]) => ({ id, title: r.title, pinned: true, seesAll: !!r.seesAll, ownerGrants: !!r.ownerGrants, users: id === 'developer' ? 1 : 0, isDefault: id === 'agent' }));
+  if (path === '/api/me') return { ...me, roleTitle: ROLES.developer.title, modules: [...MODULES.map((m) => m.id), CONTROL_ID], roles };
   // Консоль разработчика и центр управления в демо — с одним демо-аккаунтом и без активности
   if (path === '/api/dev/users' || path === '/api/control/users') return [me];
   if (path.startsWith('/api/dev/stats')) return { now: Date.now(), active: 0, users: [], modules: [], daily: [] };
   if (path.startsWith('/api/dev/users/')) return { user: me, modules: [], top: [], recent: [] };
-  if (path === '/api/control') return { access: DEFAULT_ACCESS, log: [] };
+  if (path === '/api/control') return { roles, access: DEFAULT_ACCESS, log: [] };
   if (method === 'GET') return {};
   if (path === '/api/track' || path === '/api/auth/logout') return {};
   throw Object.assign(new Error('В демо-версии изменения не сохраняются'), { code: 'demo', status: 403 });
@@ -75,6 +76,10 @@ export const ERRORS = {
   mail_failed: 'Не удалось отправить письмо. Попробуйте позже или сообщите разработчику.',
   bad_phone: 'Проверьте номер: нужен российский, 10 или 11 цифр.',
   bad_role: 'Неизвестная роль.',
+  role_exists: 'Роль с таким названием уже есть.',
+  role_pinned: 'Роль закреплена — сначала снимите закрепление.',
+  role_in_use: 'У этой роли есть сотрудники — сначала переведите их на другую роль.',
+  role_default: 'Эту роль получают новые сотрудники — её нельзя удалить.',
   too_many: 'Слишком длинный список: не больше 500 строк за раз.',
   bad_request: 'Неверные данные запроса. Обновите страницу и попробуйте снова.',
   not_found: 'Не найдено — возможно, запись уже удалена. Обновите страницу.',
