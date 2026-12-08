@@ -86,3 +86,33 @@ CREATE TABLE IF NOT EXISTS audit (
   detail TEXT,
   at INTEGER NOT NULL
 );
+
+-- Брокер-туры: создают АУП, консультант, разработчик (TOUR_MANAGERS в modules/tours.js). Отменённый тур не удаляется — остаётся в истории.
+CREATE TABLE IF NOT EXISTS tours (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,                       -- ГГГГ-ММ-ДД по Москве
+  time TEXT NOT NULL DEFAULT '',            -- ЧЧ:ММ сбора
+  project TEXT NOT NULL,                    -- ЖК (через « + », если несколько)
+  developer TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  seats INTEGER NOT NULL,                   -- лимит агентов
+  responsible TEXT NOT NULL DEFAULT '',     -- кто едет от «Простора»
+  status TEXT NOT NULL DEFAULT 'open',      -- open | cancelled
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tours_date ON tours(date);
+
+-- Запись агента на тур: одна на пару (тур, сотрудник) — дубль невозможен на уровне базы.
+-- Кто едет, а кто в листе ожидания, не хранится: первые seats по времени записи едут, остальные ждут.
+-- Поэтому отмена записи или прибавка мест сама поднимает следующего из листа ожидания.
+CREATE TABLE IF NOT EXISTS tour_signups (
+  tour_id TEXT NOT NULL REFERENCES tours(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  attended INTEGER,                         -- NULL — не отмечено, 1 — был, 0 — не приехал
+  PRIMARY KEY (tour_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS tour_signups_user ON tour_signups(user_id);

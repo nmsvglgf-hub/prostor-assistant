@@ -48,7 +48,11 @@ export const MIGRATIONS = [
   },
 
   // 6. Убраны «Регламент и скрипт», «Почему через ПРОСТОР», «Простор × Гранель»; «Источники данных» — вкладка центра управления (только владельцам)
-  (db) => { db.exec("DELETE FROM role_modules WHERE module IN ('process', 'speech', 'granel', 'sources')"); }
+  (db) => { db.exec("DELETE FROM role_modules WHERE module IN ('process', 'speech', 'granel', 'sources')"); },
+
+  // 7. Брокер-туры стали своим разделом с записью на сервере: АУП создаёт туры — открываем ему раздел
+  //    (таблицы tours и tour_signups создаёт schema.sql)
+  (db) => { db.exec("INSERT OR IGNORE INTO role_modules VALUES ('aup', 'tours')"); }
 ];
 
 export function migrate(db) {

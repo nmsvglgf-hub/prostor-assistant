@@ -30,7 +30,7 @@ export const MODULES = [
   { id: 'studio', title: 'Студия сторис 3.0', group: 'main' }, // свой раздел: app/modules/studio (обе студии в одной)
   { id: 'promo', title: 'Студия сторис 2.0', group: 'main', legacy: 'promo' },
   { id: 'stories', title: 'Студия сторис', group: 'main', legacy: 'stories' },
-  { id: 'tours', title: 'Брокер-туры', group: 'main', legacy: 'tours' },
+  { id: 'tours', title: 'Брокер-туры', group: 'main' },
   { id: 'calculator', title: 'Ипотечный калькулятор', group: 'main', legacy: 'calculator' },
   { id: 'commission', title: 'КВ застройщиков', group: 'main', legacy: 'commission' },
   { id: 'dev-contacts', title: 'Контакты застройщиков', group: 'main', legacy: 'dev-contacts' },
@@ -64,7 +64,7 @@ export const DEFAULT_ACCESS = {
   agent: AGENT,
   consultant: [...AGENT, 'consult-dash'],
   rop: MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id),
-  aup: ['dashboard']
+  aup: ['dashboard', 'tours']
 };
 
 // Какие разделы есть у каждой роли внутри сборки ПРОСТОРа (у неё свои роли). Нужны, чтобы открыть раздел

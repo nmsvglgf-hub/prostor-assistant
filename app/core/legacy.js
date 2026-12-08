@@ -40,7 +40,7 @@ export function legacyFrame(role, route, active, go) {
       // Убранный раздел сборки не открываем — возвращаемся туда, откуда пришли
       if (REMOVED_LEGACY.includes(routeOf(w))) { w.location.replace(e.oldURL || '#dashboard'); return; }
       if (Date.now() - clicked > 1500 || !active()) return;
-      const target = MODULES.find((x) => x.legacy === routeOf(w));
+      const target = MODULES.find((x) => (x.legacy || x.id) === routeOf(w)); // раздел, переписанный своим модулем, открывает оболочка
       if (target && target.id !== active()) go(target.id);
     });
     resolve(frame);

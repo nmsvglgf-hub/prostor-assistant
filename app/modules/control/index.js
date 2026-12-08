@@ -8,7 +8,9 @@ const ACTIONS = {
   'user.create': 'создан аккаунт', 'user.role': 'новая роль', 'user.block': 'отключён', 'user.unblock': 'включён',
   'user.reset': 'новый пароль', 'user.locked': 'блок за перебор', 'owner.grant': 'стал владельцем', 'owner.revoke': 'больше не владелец',
   'access.grant': 'открыт раздел для роли', 'access.revoke': 'закрыт раздел для роли', 'user.phone': 'сменил телефон',
-  'role.create': 'добавлена роль', 'role.rename': 'переименована роль', 'role.pin': 'закреплена роль', 'role.unpin': 'откреплена роль', 'role.delete': 'удалена роль'
+  'role.create': 'добавлена роль', 'role.rename': 'переименована роль', 'role.pin': 'закреплена роль', 'role.unpin': 'откреплена роль', 'role.delete': 'удалена роль',
+  'tour.create': 'создан брокер-тур', 'tour.update': 'изменён брокер-тур', 'tour.cancel': 'отменён брокер-тур', 'tour.reopen': 'возвращён брокер-тур',
+  'tour.signup': 'записался на тур', 'tour.wait': 'в листе ожидания тура', 'tour.leave': 'отменил запись на тур', 'tour.attend': 'отмечена явка на туре'
 };
 // Вкладки центра: сам центр и разделы группы 'control' (источники данных)
 const TABS = [{ id: 'control', title: 'Доступ и роли' }, ...MODULES.filter((m) => OWNER_ONLY.includes(m.id))];
@@ -67,7 +69,7 @@ export default {
           <td class="muted">${esc(when(u.lastLogin))}</td></tr>`).join('')}</tbody></table>`;
       const name = (id) => { const u = users.find((x) => x.id === id); return u ? u.name || u.email : id || 'сервер'; };
       $('[data-log]').innerHTML = ctl.log.length ? `<table class="table table--compact"><tbody>${ctl.log.map((l) => `<tr><td class="muted">${esc(when(l.at))}</td><td>${esc(name(l.actor))}</td>
-        <td>${esc(ACTIONS[l.action] || l.action)}</td><td>${esc(l.action.startsWith('access.') ? MODULES.find((m) => m.id === l.target)?.title || l.target : l.action.startsWith('role.') ? l.detail : name(l.target))}</td>
+        <td>${esc(ACTIONS[l.action] || l.action)}</td><td>${esc(l.action.startsWith('access.') ? MODULES.find((m) => m.id === l.target)?.title || l.target : l.action.startsWith('role.') || l.action.startsWith('tour.') ? l.detail : name(l.target))}</td>
         <td class="muted">${esc(l.action === 'user.role' || l.action.startsWith('access.') ? roleTitle(l.detail) : '')}</td></tr>`).join('')}</tbody></table>`
         : '<div class="empty" style="margin:0 20px 20px">Пусто</div>';
       if (focus) [...root.querySelectorAll('input,select,button')].find((el) => keyOf(el) === focus)?.focus({ preventScroll: true });

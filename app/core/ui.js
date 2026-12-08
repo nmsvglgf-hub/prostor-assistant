@@ -13,6 +13,7 @@ async function demoApi(path, method) {
   if (path.startsWith('/api/dev/stats')) return { now: Date.now(), active: 0, users: [], modules: [], daily: [] };
   if (path.startsWith('/api/dev/users/')) return { user: me, modules: [], top: [], recent: [] };
   if (path === '/api/control') return { roles, access: DEFAULT_ACCESS, log: [] };
+  if (path === '/api/tours') return { today: new Date().toISOString().slice(0, 10), canManage: true, tours: [] };
   if (method === 'GET') return {};
   if (path === '/api/track' || path === '/api/auth/logout') return {};
   throw Object.assign(new Error('В демо-версии изменения не сохраняются'), { code: 'demo', status: 403 });
@@ -87,7 +88,11 @@ export const ERRORS = {
   too_large: 'Слишком большой объём данных за один раз.',
   bad_json: 'Неверный формат запроса. Обновите страницу.',
   bad_content_type: 'Неверный формат запроса. Обновите страницу.',
-  unauthorized: 'Сессия закончилась. Войдите заново.'
+  unauthorized: 'Сессия закончилась. Войдите заново.',
+  tour_closed: 'Запись на этот тур закрыта: он отменён или уже прошёл.',
+  tour_past: 'Дата тура уже прошла — выберите сегодняшнюю или будущую.',
+  tour_not_started: 'Явку можно отметить в день тура или позже.',
+  phone_required: 'Чтобы записаться, укажите телефон в профиле — его увидят организаторы тура.'
 };
 // Подпись клика для журнала без личных данных: у ссылок-телефонов и почты — только тип, цифры → #
 export function maskLabel(text, href = '') {
