@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/server/.env)",
+      "Read(/server/.data/**)",
+      "Read(/app/legacy/assets/**)",
+      "Read(/app/modules/karta/data/**)",
+      "Read(/app/modules/karta/feeds/**)",
+      "Read(/app/modules/karta/media/**)",
+      "Read(/app/modules/karta/gal/**)",
+      "Read(/app/modules/karta/img/**)",
+      "Read(/.pages/**)"
+    ]
+  }
+}

@@ -2,7 +2,8 @@ server/.data/
 .DS_Store
 node_modules/
 server/.env
-.claude/
+.claude/*
+!.claude/settings.json
 # Фиды, фото и галереи карты — данные, забирает server/src/karta-sync.js
 app/modules/karta/feeds/
 app/modules/karta/gal/

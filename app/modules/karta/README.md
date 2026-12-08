@@ -1,0 +1,26 @@
+# Карта новостроек
+
+[Общая карта](../../../docs/MODULES.md#экраны) · [границы ядра](../../../docs/ARCHITECTURE.md#контракты-и-границы)
+
+Вход: [index.js](index.js) → iframe [page.html](page.html). Допуск к данным — [http.js](../../../server/src/http.js).
+Внутри страницы классические скрипты связаны общими переменными: порядок загрузки менять только после проверки потребителей.
+
+| Блок | Следующая связь |
+|---|---|
+| [page.html](page.html) | Загрузка данных → `basemap.js → filters.js → app.js → measure.js → tools.js → feeds.js` |
+| [basemap.js](basemap.js) | MapLibre/OpenFreeMap → `kmap`, объект карты, слои и режим инструментов |
+| [filters.js](filters.js) | `FACETS` и данные фильтров → [app.js](app.js): отбор и UI |
+| [app.js](app.js) | Состояние `F`, выбор ЖК, карта/список/страница → [feeds.js](feeds.js) |
+| [tools.js](tools.js) | Объект `map` → расчёты [measure.js](measure.js); пока инструмент активен, меняется обработка кликов |
+| [feeds.js](feeds.js) | Фиды/фото/квартиры → карточка ЖК; использует состояние app.js, добавляет сохранение/восстановление вида |
+| Данные каталога/фидов | [karta-sync.js](../../../server/src/karta-sync.js) → feeds/gal/media; каталог ЖК проверять отдельно |
+| Фото с сайтов | [karta-photos.js](../../../server/src/karta-photos.js) → media и список фото → feeds.js |
+
+Обратные связи: изменение `F`, `selected`, `map`, `openPage/closePage` проверить в feeds.js и tools.js;
+изменение полей фида — в синхронизации, фильтрах, карте и карточке ЖК. Это существующая связанность, не независимые ES-модули.
+Большие `app.js`, `feeds.js` и page.html читать по найденным функциям, не целиком.
+Данные `data/feeds/gal/media/img` и сторонние библиотеки не загружать в контекст ради навигации.
+
+Проверка: [karta.test.js](../../../server/test/karta.test.js) — расчёты/синхронизация;
+[core.test.js](../../../server/test/core.test.js) — доступ к данным.
+UI: фильтр → выбор ЖК → квартиры → назад, восстановление вида, прокрутка, линейка/площадь и телефон.
