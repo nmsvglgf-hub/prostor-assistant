@@ -20,6 +20,7 @@
 | [Ипотечный калькулятор](../app/modules/calculator/index.js) | [Формулы и связи](../app/modules/calculator/README.md) → расчёт [mortgage.js](../app/core/mortgage.js) в ядре | Без сервера; условия в localStorage браузера | [mortgage.test.js](../server/test/mortgage.test.js) — сверка с calcus.ru |
 | [Студия 3.0](../app/modules/studio/index.js) | [Карта студии](../app/modules/studio/README.md) → анкета/модель/движок | Проект в IndexedDB браузера, серверного сохранения нет | UI: сохранение, PNG, ZIP; [structure.test.js](../server/test/structure.test.js) проверяет подключение |
 | [Карта новостроек](../app/modules/karta/index.js) | [Карта зависимостей](../app/modules/karta/README.md) → скрипты/фиды | Допуск к статическим данным через [http.js](../server/src/http.js) | [karta.test.js](../server/test/karta.test.js), UI карты |
+| [Рейтинг застройщиков](../app/modules/erz/index.js) | [Сбор и данные](../app/modules/erz/README.md) → [erz](#erz) → [erz-sync.js](../server/src/erz-sync.js) | Допуск erz; срезы в `PA_ERZ_DIR` (вне статики); статус и запуск — владелец | [erz.test.js](../server/test/erz.test.js) |
 
 ## Сервер
 
@@ -34,6 +35,13 @@
 - Следом: ctx для пользователей/шифрования/почты/допусков → `users`, `sessions`, `codes`; аудит через ctx.
 - Связанные изменения: [клиент API](../app/core/ui.js), [почта](../server/src/mail.js), [crypto.js](../server/src/crypto.js).
 - Проверка: [core.test.js](../server/test/core.test.js), [mail.test.js](../server/test/mail.test.js).
+
+### erz
+
+[erz.js](../server/src/modules/erz.js) ← экран рейтинга. Данные — файлы срезов, не база: их пишет только [erz-sync.js](../server/src/erz-sync.js) (расписание в [main.js](../server/src/main.js) или команда).
+- API: `/api/erz/:territory` (msk, mo, rf; допуск erz); `/api/control/erz` — статус, `POST /api/control/erz/sync` — запуск (владелец).
+- Следом: `snapshots`/`readStatus` из erz-sync.js; ЕРЗ (`erzrf.ru/erz-rest-oa/top-developers`) — только из сборщика, не из запросов сотрудников.
+- Проверка: [erz.test.js](../server/test/erz.test.js) — подставной ЕРЗ, сравнение срезов, права.
 
 ### users
 

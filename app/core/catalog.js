@@ -38,7 +38,7 @@ export const MODULES = [
   { id: 'deals', title: 'Подтверждённые сделки', group: 'main', legacy: 'deals' },
   { id: 'rental', title: 'Аналитика аренды', group: 'main', legacy: 'rental' },
   { id: 'duty', title: 'График дежурств', group: 'main', legacy: 'duty' },
-  { id: 'erz', title: 'Рейтинг застройщиков', group: 'main', legacy: 'erz' },
+  { id: 'erz', title: 'Рейтинг застройщиков', group: 'main' }, // свой раздел: app/modules/erz (срезы ЕРЗ — server/src/erz-sync.js)
   { id: 'karta', title: 'Карта новостроек', group: 'main' }, // свой раздел: app/modules/karta (Яндекс Карты)
   { id: 'brief', title: 'Бриф клиента', group: 'tools', sub: 'Работа', legacy: 'brief' },
   { id: 'installments', title: 'Рассрочки', group: 'tools', sub: 'База знаний компании', legacy: 'installments' },
@@ -63,7 +63,7 @@ const AGENT = ['dashboard', 'studio', 'promo', 'tours', 'dev-contacts', 'stats',
 export const DEFAULT_ACCESS = {
   agent: [...AGENT, 'karta'], // карта новостроек агентам — решение владельца 2026-12-09
   consultant: [...AGENT, 'consult-dash'],
-  rop: [...MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id), 'calculator'], // калькулятор был у РОПа разделом сборки
+  rop: [...MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id), 'calculator', 'erz'], // калькулятор и рейтинг были у РОПа разделами сборки
   aup: ['dashboard', 'tours']
 };
 
