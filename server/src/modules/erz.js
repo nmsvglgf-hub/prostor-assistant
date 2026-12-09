@@ -1,6 +1,8 @@
 // Рейтинг застройщиков: сохранённые срезы ТОПа ЕРЗ (собирает erz-sync.js — по расписанию в main.js или командой).
 // Сотрудник с разделом erz читает срезы территории; статус с ошибкой и ручной запуск — только владельцу.
 // Запросы сотрудников сбор никогда не запускают: только расписание, команда или кнопка владельца.
+import { stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { CoreError } from '../kit.js';
 import { ERZ_DIR, TERRITORIES, snapshots, readStatus, syncErz } from '../erz-sync.js';
 
@@ -10,6 +12,9 @@ export const ERZ_FIELDS = ['id', 'name', 'place', 'rf', 'change', 'm2', 'share',
 export default (ctx) => {
   const dir = ctx.erz?.dir || ERZ_DIR;
   const sync = ctx.erz?.sync || (() => syncErz({ dir }));
+  // Ответ территории собирается из всех срезов (десятки файлов) — держим готовый, пока не изменился status.json
+  // (сборщик переписывает его после каждого сохранённого среза). Нет status.json — не кешируем.
+  const cache = new Map();
   let running = null; // замок между процессами — в erz-sync.js; это лишь не плодит ожидающие вызовы в одном
 
   const api = {
@@ -17,15 +22,20 @@ export default (ctx) => {
       ctx.need(user, 'erz');
       const T = Object.hasOwn(TERRITORIES, territory) && TERRITORIES[territory];
       if (!T) throw new CoreError('not_found', 404);
+      const key = (await stat(join(dir, 'status.json')).catch(() => null))?.mtimeMs;
+      const hit = cache.get(territory);
+      if (key && hit?.key === key) return hit.data;
       const [slices, status] = await Promise.all([snapshots(dir, territory), readStatus(dir)]);
       const st = status[territory] || {};
-      return {
+      const data = {
         territory, title: T.title, source: T.page, limit: T.limit || null, fields: ERZ_FIELDS,
         territories: Object.entries(TERRITORIES).map(([id, t]) => ({ id, title: t.title })),
         // Сотруднику — только понятное: когда обновилось и удалась ли последняя попытка, без текста ошибки
         status: { lastSuccessAt: st.lastSuccessAt || null, lastAttemptAt: st.lastAttemptAt || null, failed: st.status === 'error' },
         slices: slices.map((s) => ({ date: s.publicationDate, fetchedAt: s.fetchedAt, total: s.totalCount, rows: s.rows.map((r) => ERZ_FIELDS.map((f) => r[f] ?? null)) }))
       };
+      if (key) cache.set(territory, { key, data });
+      return data;
     },
     async erzStatus(user) {
       ctx.owner(user);

@@ -3,6 +3,7 @@
 // Кто едет, а кто ждёт — считается по порядку записи (см. tour_signups в schema.sql), поэтому отмена сама поднимает следующего.
 import { randomUUID } from 'node:crypto';
 import { CoreError, mskDay, csv } from '../kit.js';
+import { normalizePhone } from '../crypto.js';
 
 // Роли, которые создают туры и видят телефоны записавшихся (решение владельца 2026-12-08)
 export const TOUR_MANAGERS = ['aup', 'consultant', 'developer'];
@@ -67,7 +68,7 @@ export function tourList(text, name = '', today = '') {
 }
 
 // Телефон из листа «9375130001» / «8 937…» → «79375130001», как у сотрудников; не похоже на номер — как написано
-const tel = (v) => { const d = String(v).replace(/\D/g, ''); return d.length === 10 ? '7' + d : d.length === 11 && /^[78]/.test(d) ? '7' + d.slice(1) : str(v, 30); };
+const tel = (v) => normalizePhone(v) || str(v, 30); // не похоже на телефон — оставляем как написано в листе
 const str = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
 const isDate = (d) => d === '' || /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().startsWith(d);
 

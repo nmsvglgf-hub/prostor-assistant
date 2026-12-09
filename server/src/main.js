@@ -15,7 +15,11 @@ const syncTours = async () => {
   try {
     core.syncTours(await get(TOUR_SHEET_CSV));
     const sheets = [];
-    for (const { gid, name } of sheetIndex(await get(TOUR_SHEET_INDEX))) sheets.push({ gid, name, text: await get(tourSheetCsv(gid)) });
+    // Один недоступный лист (удалён, закрыт) не мешает остальным: пропускаем его, его архив на сервере остаётся
+    for (const { gid, name } of sheetIndex(await get(TOUR_SHEET_INDEX))) {
+      const text = await get(tourSheetCsv(gid)).catch((e) => console.error(`Брокер-туры, лист «${name}»:`, e.message));
+      if (text) sheets.push({ gid, name, text });
+    }
     core.syncTourLists(sheets);
   } catch (e) { console.error('Брокер-туры, Google-таблица:', e.message); }
 };

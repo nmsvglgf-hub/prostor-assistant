@@ -241,6 +241,15 @@ test('API раздела: срезы — только с допуском erz, �
   assert.throws(() => core.erzSync(agent), { code: 'forbidden' });
   await assert.rejects(core.erzStatus(agent), { code: 'forbidden' });
 
+  // Готовый ответ держится, пока не изменился status.json: новый срез на диске без нового статуса не виден, со статусом — виден
+  const { writeFileSync, readFileSync, utimesSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const dec = JSON.parse(readFileSync(join(dir, 'mo', '2026-12-01.json'), 'utf8'));
+  writeFileSync(join(dir, 'mo', '2027-01-01.json'), JSON.stringify({ ...dec, publicationDate: '2027-01-01' }));
+  assert.equal((await core.erzRating(agent, 'mo')).slices.length, 3);
+  utimesSync(join(dir, 'status.json'), new Date(), new Date(Date.now() + 5000));
+  assert.equal((await core.erzRating(agent, 'mo')).slices.length, 4);
+
   const aup = await signIn('aup@x.test', 'aup'); // у АУП раздела нет — срезы не отдаются
   await assert.rejects(core.erzRating(aup, 'msk'), { code: 'forbidden' });
 
