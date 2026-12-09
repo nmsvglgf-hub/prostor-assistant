@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 # Публичное демо содержит данные всех разделов, включая карту, рейтинг, сделки и КВ.
 rsync -a --delete --exclude .git --exclude .DS_Store app/ .pages/
 # Рейтинг ЕРЗ: в демо нет сервера — снимок ответа /api/erz/<территория> из сохранённых срезов (данные ЕРЗ.РФ публичные)
-mkdir -p .pages/data && node --input-type=module -e "
+[ ! -f server/src/erz-sync.js ] || mkdir -p .pages/data && node --input-type=module -e "
 import { writeFileSync } from 'node:fs'; import { TERRITORIES } from './server/src/erz-sync.js'; import erz from './server/src/modules/erz.js';
 const { api } = erz({ need() {} });
 for (const t of Object.keys(TERRITORIES)) writeFileSync('.pages/data/erz-' + t + '.json', JSON.stringify(await api.erzRating(null, t)));"
