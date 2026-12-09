@@ -1,6 +1,6 @@
 // Центр управления: роли (добавить, переименовать, закрепить, удалить), галочки «какая роль видит раздел»
 // (разработчик видит всё), роли сотрудников, владельцы, журнал; вкладка «Источники данных». Только для владельцев.
-import { api, esc, when, say } from '../../core/ui.js';
+import { api, esc, when, say, ask } from '../../core/ui.js';
 import { MODULES, OWNER_ONLY } from '../../core/catalog.js';
 import { enterWhen } from '../../core/drops.js';
 
@@ -86,7 +86,7 @@ export default {
           await api('/api/control/access', { method: 'PUT', body: { role: el.dataset.role, module: el.dataset.module, allowed: el.checked } });
         } else if (el.dataset.field) {
           const id = el.closest('tr').dataset.id;
-          if (id === me.id && el.dataset.field !== 'role' && !confirm('Это ваш аккаунт. Точно изменить?')) { el.checked = !el.checked; return; }
+          if (id === me.id && el.dataset.field !== 'role' && !(await ask('Это ваш аккаунт. Точно изменить?', { ok: 'Изменить' }))) { el.checked = !el.checked; return; }
           const body = el.dataset.field === 'role' ? { role: el.value } : el.dataset.field === 'isOwner' ? { isOwner: el.checked } : { blocked: !el.checked };
           await api('/api/control/users/' + encodeURIComponent(id), { method: 'PATCH', body });
           // Сняли владельца с себя — центр управления больше не ваш: на главную, с новым меню
@@ -106,7 +106,7 @@ export default {
       const b = e.target.closest('[data-role-delete]');
       if (!b) return;
       const tr = b.closest('tr'), title = tr.querySelector('[data-role-field="title"]').value;
-      if (!confirm(`Удалить роль «${title}»? Её галочки разделов тоже удалятся.`)) return;
+      if (!(await ask(`Удалить роль «${title}»? Её галочки разделов тоже удалятся.`, { ok: 'Удалить роль', danger: true }))) return;
       $('[data-msg]').hidden = true;
       try { await api('/api/control/roles/' + encodeURIComponent(tr.dataset.roleId), { method: 'DELETE', body: {} }); } catch (err) { fail(err); }
       load().catch(fail);

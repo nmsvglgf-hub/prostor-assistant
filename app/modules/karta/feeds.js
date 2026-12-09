@@ -301,8 +301,9 @@
       + '<p class="pg-src">По фиду застройщика от ' + esc(feedWhen(data)) + '.' + (f.pb === 'site' ? ' Базовая цена — с сайта застройщика.' : '') + ' Бронь и цену уточняйте у застройщика.</p></div>'
       + '<section class="fp-calc"><h3>Расчёты</h3><div class="fp-calc-b">' + calcHtml(f, data.zk) + '</div></section></div>';
     window.KARTA_FLAT = f.id; if (window.kartaSave) window.kartaSave();
-    const close = () => { el.remove(); document.removeEventListener('keydown', onEsc, true); window.KARTA_FLAT = null; if (window.kartaSave) window.kartaSave(); };
-    const onEsc = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); } };
+    const back = document.activeElement; // фокус после закрытия — туда, откуда открыли
+    const close = () => { dropEl(el); document.removeEventListener('keydown', onEsc, true); window.KARTA_FLAT = null; if (window.kartaSave) window.kartaSave(); if (back && back.isConnected) back.focus({ preventScroll: true }); };
+    const onEsc = (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { e.stopImmediatePropagation(); e.preventDefault(); close(); } };
     el.addEventListener('change', (e) => {
       const c = e.target.closest('[data-c]'); if (!c) return;
       const v = Number(c.value); if (!(v >= 0)) return;
@@ -993,7 +994,8 @@
     };
     const go = (d) => { i = (i + d + list.length) % list.length; draw(); };
     const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); };
-    const close = () => { ov.remove(); document.removeEventListener('keydown', key, true); };
+    const back = document.activeElement;
+    const close = () => { dropEl(ov); document.removeEventListener('keydown', key, true); if (back && back.isConnected) back.focus({ preventScroll: true }); };
     ov.onclick = (e) => { const b = e.target.closest('button'); if (!b) { if (e.target === ov) close(); return; } if (b.classList.contains('x')) close(); else go(b.classList.contains('l') ? -1 : 1); };
     document.addEventListener('keydown', key, true); document.body.appendChild(ov); draw();
   }
@@ -1315,7 +1317,8 @@
       const lb = document.createElement('div'); lb.className = 'lb'; lb.setAttribute('role', 'dialog');
       lb.innerHTML = '<img alt=""><button class="cl" type="button" aria-label="Закрыть">×</button>' + (srcs.length > 1 ? '<button class="pv" type="button" aria-label="Назад">‹</button><button class="nx" type="button" aria-label="Вперёд">›</button>' : '');
       const show = () => { lb.querySelector('img').src = srcs[k]; };
-      const close = () => { lb.remove(); document.removeEventListener('keydown', key, true); };
+      const back = document.activeElement;
+      const close = () => { dropEl(lb); document.removeEventListener('keydown', key, true); if (back && back.isConnected) back.focus({ preventScroll: true }); };
       const key = (ev) => { if (ev.key === 'Escape') { ev.stopImmediatePropagation(); close(); } if (ev.key === 'ArrowRight') { k = (k + 1) % srcs.length; show(); } if (ev.key === 'ArrowLeft') { k = (k - 1 + srcs.length) % srcs.length; show(); } };
       lb.addEventListener('click', (ev) => {
         if (ev.target.closest('.nx')) { k = (k + 1) % srcs.length; show(); return; }
@@ -1323,7 +1326,7 @@
         close();
       });
       document.addEventListener('keydown', key, true);
-      document.body.appendChild(lb); show();
+      document.body.appendChild(lb); show(); lb.querySelector('.cl').focus();
     });
   })();
   // ——— Страница ЖК: строка фильтров карты — внутри блока квартир, перед вариантами планировок ———

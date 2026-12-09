@@ -1,8 +1,8 @@
 // Консоль разработчика: активность сотрудников, клики по модулям, последний вход, регистрация списком, новый пароль.
-import { api, esc, errText, when, mskTime, mskDate, generatePassword, showPassword, notice, busy } from '../../core/ui.js';
+import { api, esc, errText, when, mskTime, mskDate, generatePassword, showPassword, notice, busy, ask, tell } from '../../core/ui.js';
 import { MODULES } from '../../core/catalog.js';
 import { icon } from '../../core/icons.js';
-import { enterWhen } from '../../core/drops.js';
+import { enterWhen, enter, appear, leave } from '../../core/drops.js';
 
 // Разделы, убранные из ассистента, остаются в истории активности — подписываем их понятно
 const title = (id) => MODULES.find((m) => m.id === id)?.title || `Удалённый раздел (${id})`;
@@ -101,14 +101,17 @@ export default {
       const d = await api('/api/dev/users/' + encodeURIComponent(id));
       const box = $('[data-detail]');
       const list = (head, items, empty) => `<div><h3 class="field__label" style="margin:0 0 8px">${head}</h3>${items.length ? `<table class="table table--compact"><tbody>${items.join('')}</tbody></table>` : `<div class="empty">${empty}</div>`}</div>`;
-      box.hidden = false;
+      const opening = box.hidden;
+      appear(box);
       box.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><h2 class="card__title">${esc(d.user.name || d.user.email)}</h2><button class="btn btn--ghost btn--sm" type="button" data-close>Закрыть</button></div>
         <div class="cols" style="margin:0">
           ${list('По разделам', d.modules.map((m) => `<tr><td>${esc(title(m.module))}</td><td class="num tnum">${m.opens} откр.</td><td class="num tnum">${m.clicks} кл.</td><td class="muted">${esc(when(m.lastAction))}</td></tr>`), 'Нет действий')}
           ${list('Частые клики', d.top.map((t) => `<tr><td class="muted">${esc(title(t.module))}</td><td>${esc(t.label)}</td><td class="num tnum">${t.n}</td></tr>`), 'Нет кликов')}
           ${list('Последние действия', d.recent.slice(0, 15).map((r) => `<tr><td class="muted">${esc(when(r.at))}</td><td>${esc(title(r.module))}</td><td>${r.action === 'open' ? 'открыл раздел' : esc(r.label)}</td></tr>`), 'Пусто')}
         </div>`;
-      box.querySelector('[data-close]').onclick = () => (box.hidden = true);
+      if (opening) enter(box);
+      box.querySelector('[data-close]').onclick = () => leave(box, { to: { translate: '0 8px' } });
+      box.querySelector('[data-close]').focus({ preventScroll: true });
       box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }
 
@@ -123,10 +126,10 @@ export default {
         days = +t.dataset.days;
         root.querySelectorAll('[data-days]').forEach((b) => b.setAttribute('aria-pressed', b === t));
         reload();
-      } else if (t.dataset.detailId) detail(t.dataset.detailId).catch((err) => alert(errText(err)));
+      } else if (t.dataset.detailId) detail(t.dataset.detailId).catch((err) => tell(errText(err)));
       else if (t.dataset.reset) {
-        if (!confirm(`Выслать новый пароль на ${t.dataset.email}? Старый перестанет работать, блокировка за перебор снимется.`)) return;
-        await busy(t, () => api(`/api/dev/users/${encodeURIComponent(t.dataset.reset)}/reset`, { method: 'POST', body: {} }).then(reload, (err) => alert(errText(err))));
+        if (!(await ask(`Выслать новый пароль на ${t.dataset.email}? Старый перестанет работать, блокировка за перебор снимется.`, { ok: 'Выслать пароль' }))) return;
+        await busy(t, () => api(`/api/dev/users/${encodeURIComponent(t.dataset.reset)}/reset`, { method: 'POST', body: {} }).then(reload, (err) => tell(errText(err))));
       } else if (t.hasAttribute('data-bulk')) {
         const out = $('[data-bulk-out]');
         await busy(t, async () => {

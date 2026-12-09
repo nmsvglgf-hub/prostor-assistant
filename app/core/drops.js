@@ -3,6 +3,7 @@
 // Двигаются только transform и opacity; при «уменьшении движения» в системе — ничего не анимируется.
 
 export const EASE = 'cubic-bezier(.22,1,.36,1)'; // --ease CRM
+export const EASE_IN = 'cubic-bezier(.4,0,1,1)'; // --ease-in CRM: уход
 const SLOW = 420, STAGGER = 35;
 const THEME = '/core/cube-theme.css';
 
@@ -23,6 +24,25 @@ export function enter(el, { frame = false } = {}) {
   };
   if (frame) return run(el, 0);
   [...el.children].slice(0, 8).forEach((n, i) => run(n, i * STAGGER * 1.5));
+}
+
+// Всплывающее (панель, подложка, окно) уходит обратным движением, короче входа: 240 мс с ускорением к концу,
+// затем hidden или удаление. Вход — CSS (cube-theme.css) или enter(). Показ во время ухода — appear(el): уход отменяется.
+// to — куда уезжает кроме затухания, например { translate: '48px 0' }.
+export function leave(el, { remove = false, to = {} } = {}) {
+  const w = el?.ownerDocument?.defaultView;
+  if (!el || el.hidden || el.dataset.paLeaving) return;
+  const end = () => { delete el.dataset.paLeaving; if (remove) el.remove(); else el.hidden = true; };
+  if (!w || calm(w)) return end();
+  el.dataset.paLeaving = '1';
+  const a = el.animate([{ opacity: 1 }, { opacity: 0, ...to }], { duration: 240, easing: EASE_IN, fill: 'forwards' });
+  a.id = 'pa-leave';
+  a.finished.then(() => { end(); a.cancel(); }, () => {});
+}
+export function appear(el) {
+  el.getAnimations().forEach((a) => a.id === 'pa-leave' && a.cancel());
+  delete el.dataset.paLeaving;
+  el.hidden = false;
 }
 
 // Экран, который дорисовывается данными с сервера: прячем до ответа и показываем каскадом уже целиком —

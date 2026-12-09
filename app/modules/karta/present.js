@@ -67,13 +67,16 @@
   if (typeof ITEMS === 'undefined') return;
   const KEY = 'karta.present';
   let L = []; try { L = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) { alert('Не хватило места на устройстве для подборки — уберите часть лотов.'); } sync(); };
+  // Окна подтверждения и сообщений ассистента (core/ui.js → ask / tell): карта — обычные скрипты, берём модуль динамически
+  const ui = () => import('/core/ui.js');
+  const say = (text) => ui().then((m) => m.tell(text), () => alert(text));
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) { say('Не хватило места на устройстве для подборки — уберите часть лотов.'); } sync(); };
   const MAX = 30;
   const P = window.KartaPresent;
   P.has = (key) => L.some((x) => x.key === key);
   P.toggle = (lot) => {
     if (P.has(lot.key)) L = L.filter((x) => x.key !== lot.key);
-    else { if (L.length >= MAX) { alert('В подборке уже ' + MAX + ' лотов — это максимум.'); return; } L.push(lot); }
+    else { if (L.length >= MAX) { say('В подборке уже ' + MAX + ' лотов — это максимум.'); return; } L.push(lot); }
     save();
   };
 
@@ -98,7 +101,7 @@
   document.head.appendChild(st);
 
   const fab = document.createElement('button'); fab.type = 'button'; fab.className = 'pr-fab'; fab.hidden = true;
-  const pan = document.createElement('div'); pan.className = 'pr-pan'; pan.hidden = true; pan.setAttribute('role', 'dialog'); pan.setAttribute('aria-label', 'Презентация для клиента');
+  const pan = document.createElement('div'); pan.className = 'pr-pan'; pan.hidden = true; pan.tabIndex = -1; pan.setAttribute('role', 'dialog'); pan.setAttribute('aria-label', 'Презентация для клиента');
   document.body.append(pan, fab);
   const top = document.createElement('button'); top.type = 'button'; top.className = 'pr-fab pr-top';
   const sp = document.querySelector('header.top .sp'); if (sp) sp.after(top); else top.hidden = true;
@@ -126,8 +129,11 @@
       + '<div class="pr-acts"><button class="btn ghost" type="button" data-act="clear"' + (L.length ? '' : ' disabled') + '>Очистить</button><button class="btn ghost" type="button" data-act="close">Свернуть</button></div>';
   }
   // Из шапки панель открывается под ней справа, с плавающей кнопки — над ней слева
-  const open = (b) => { pan.hidden = !pan.hidden; const atTop = b === top; pan.classList.toggle('at-top', atTop);
-    pan.style.top = atTop ? top.closest('header').getBoundingClientRect().bottom + 8 + 'px' : ''; sync(); };
+  // Вход и уход — style.css (.pr-pan, .out) через hideEl/showEl карты; фокус — в панель и обратно на кнопку
+  let opener = null;
+  const shut = () => { hideEl(pan); sync(); if (opener && opener.isConnected && !opener.hidden) opener.focus({ preventScroll: true }); };
+  const open = (b) => { if (isOpen(pan)) return shut(); opener = b; showEl(pan); const atTop = b === top; pan.classList.toggle('at-top', atTop);
+    pan.style.top = atTop ? top.closest('header').getBoundingClientRect().bottom + 8 + 'px' : ''; sync(); pan.focus({ preventScroll: true }); };
   fab.onclick = () => open(fab); top.onclick = () => open(top);
   // Страница ЖК открылась/закрылась — на телефоне показать/убрать плавающую кнопку
   const pg = document.getElementById('page'); if (pg) new MutationObserver(() => sync()).observe(pg, { attributes: true, attributeFilter: ['hidden'] });
@@ -136,8 +142,12 @@
     const del = e.target.closest('[data-del]'); if (del) { L.splice(+del.dataset.del, 1); link = ''; save(); return; }
     const b = e.target.closest('[data-act]'); if (!b) return;
     const act = b.dataset.act;
-    if (act === 'close') { pan.hidden = true; sync(); return; }
-    if (act === 'clear') { if (confirm('Убрать все лоты из презентации?')) { L = []; link = ''; save(); } return; }
+    if (act === 'close') { shut(); return; }
+    if (act === 'clear') {
+      const yes = await ui().then((m) => m.ask('Убрать все лоты из презентации?', { ok: 'Убрать все', danger: true }), () => confirm('Убрать все лоты из презентации?'));
+      if (yes) { L = []; link = ''; save(); }
+      return;
+    }
     const label = b.textContent; b.disabled = true;
     try {
       if (act === 'link') {
@@ -160,9 +170,9 @@
         await downloadPdf({ title: form.title || 'Подборка квартир', client: form.client, agent: me && { name: me.name, phone: me.phone }, lots: L, createdAt: Date.now() });
         b.textContent = label; b.disabled = false;
       }
-    } catch (err) { console.error(err); alert(err.message || 'Не получилось'); b.textContent = label; b.disabled = false; }
+    } catch (err) { console.error(err); say(err.message || 'Не получилось'); b.textContent = label; b.disabled = false; }
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pan.hidden) { e.stopImmediatePropagation(); pan.hidden = true; sync(); } }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen(pan) && !document.querySelector('dialog[open]')) { e.stopImmediatePropagation(); shut(); } }, true);
 
   // ——— PDF ———
   const W = 794, H = 1123, PER = 3;

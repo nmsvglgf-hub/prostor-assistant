@@ -157,3 +157,46 @@ export function showPassword(input, shown) {
   btn.title = btn.getAttribute('aria-label');
   btn.innerHTML = icon(shown ? 'eye-off' : 'eye', 18);
 }
+
+// Подтверждение и сообщение вместо браузерных confirm / alert: окно <dialog> в стиле ассистента (cube-theme.css → .pa-ask).
+// ask(text, { ok, cancel, danger }) → Promise<boolean>; tell(text) → Promise<void>. Escape и клик мимо окна — «нет».
+// danger — кнопка действия красная, а фокус стоит на «Отмене»: случайный Enter ничего не удалит.
+// Карта (обычные скрипты) берёт их через import('/core/ui.js').
+export const ask = (text, { ok = 'Да', cancel = 'Отмена', danger = false } = {}) => dialogBox(text, ok, cancel, danger);
+export const tell = (text) => dialogBox(text, 'Понятно', '', false).then(() => {});
+
+const THEME = '/core/cube-theme.css';
+function dialogBox(text, ok, cancel, danger) {
+  const doc = document;
+  // Вкладка карты без оболочки: тему окна подключаем сами
+  if (!doc.querySelector(`link[href="${THEME}"]`)) doc.head.append(Object.assign(doc.createElement('link'), { rel: 'stylesheet', href: THEME }));
+  const back = doc.activeElement;
+  const dlg = doc.createElement('dialog');
+  dlg.className = 'pa-ask';
+  dlg.innerHTML = `<div class="pa-ask__in"><p class="pa-ask__text">${esc(text)}</p><div class="pa-ask__acts">`
+    + (cancel ? `<button type="button" class="btn btn--ghost ghost" value="no">${esc(cancel)}</button>` : '')
+    + `<button type="button" class="btn btn--primary pri${danger ? ' pa-ask__danger' : ''}" value="ok">${esc(ok)}</button></div></div>`;
+  doc.body.append(dlg);
+  return new Promise((done) => {
+    let answered = false;
+    const finish = (yes) => {
+      if (answered) return;
+      answered = true;
+      const end = () => { dlg.close(); dlg.remove(); back?.focus?.({ preventScroll: true }); done(yes); };
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
+      const out = { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' };
+      try { dlg.animate([{ opacity: 1 }, { opacity: 0 }], { ...out, pseudoElement: '::backdrop' }); } catch {}
+      dlg.animate([{ opacity: 1 }, { opacity: 0, scale: '.97' }], out).finished.then(end, end);
+    };
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
+    // Esc и Enter в окне не доходят до разделов: иначе тот же Esc закрыл бы и панель под окном
+    dlg.addEventListener('keydown', (e) => e.stopPropagation());
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) return finish(false);
+      const b = e.target.closest('button');
+      if (b) finish(b.value === 'ok');
+    });
+    dlg.showModal();
+    dlg.querySelector(danger && cancel ? '[value=no]' : '[value=ok]').focus();
+  });
+}

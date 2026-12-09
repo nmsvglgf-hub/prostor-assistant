@@ -15,6 +15,8 @@
   --cube-ease:cubic-bezier(.22,1,.36,1);--cube-ease-in:cubic-bezier(.4,0,1,1);--cube-ease-io:cubic-bezier(.65,0,.35,1);
   --cube-spring:cubic-bezier(.34,1.36,.64,1);
   --cube-fast:160ms;--cube-normal:260ms;--cube-slow:420ms;--cube-stagger:35ms;
+  /* Подложка под окнами и панелями ассистента и карты — одна на всех */
+  --cube-scrim:rgba(15,20,27,.35);
 }
 @supports (transition-timing-function:linear(0,1)){
   :root{--cube-spring:linear(0,0.063 2.5%,0.237 5.4%,0.496 9.2%,0.766 13.8%,0.947 18.2%,1.044 22.8%,1.077 26.6%,1.074 31.3%,1.039 38.4%,1.008 46.7%,0.996 57.3%,1)}
@@ -39,7 +41,7 @@ body :is(.btn--icon,.x,.fm-x,.pg-x,.call-dlg__x,.nav__burger,.topbar__menu){bord
 body :is(.input,.sel,.dd,.dd-q,.f-in,.search,.q,.fg input,.fld input,.price input,.sg-prompt textarea,.textarea){border-radius:var(--cube-radius)}
 body :is(.seg,.seg__btn,.seg__pill,.seg button,.nav__item,.nav__drop,.opt,.modes button){border-radius:var(--cube-radius-sm)}
 body :is(.card,.widget,.pcard,.dc-card,.dl-card,.rt-card,.tcard,.kpi,.panel,.step,.ti-b,details.blk,.it,.fd-card,.fd-lay,.zk-side,.zp-sum,.facts>div,.sg-preset,.sg-img-ctl){border-radius:var(--cube-radius-lg)}
-body :is(.side,.sbar,.fd-rows,.pg-in>section,.gal .g0,.sg-prompt,.fd-pv){border-radius:var(--cube-radius-panel)}
+body :is(.side,.sbar,.pr-pan,.fd-rows,.pg-in>section,.gal .g0,.sg-prompt,.fd-pv){border-radius:var(--cube-radius-panel)}
 body :is(dialog,.drawer,.fm,.call-dlg,.sg-modal){border-radius:var(--cube-radius-dialog)}
 body .zc-hero{border-radius:var(--cube-radius-lg) var(--cube-radius-lg) 0 0}
 body .zc .card-foot{border-radius:0 0 var(--cube-radius-lg) var(--cube-radius-lg)}
@@ -59,6 +61,18 @@ body :focus-visible{outline:2px solid var(--accent,#0058a3);outline-offset:2px}
 @keyframes cube-menu{from{opacity:0;scale:.92;translate:0 -6px}}
 body :is(.pop,.dd-pop,.sg-add__menu):not([hidden]){animation:cube-menu var(--cube-normal) var(--cube-spring)}
 body :is(dialog[open],.fm){animation:cube-pop var(--cube-slow) var(--cube-spring)}
+/* Окно подтверждения (ui.js → ask / tell) — в оболочке, окнах сборки и карте; цвета — из палитры того окна, где открыто */
+.pa-ask{padding:0;border:0;width:min(420px,calc(100vw - 32px));background:var(--surface,var(--panel,#fff));color:var(--fg,var(--ink,#1c1f24));box-shadow:0 24px 60px -12px rgba(15,20,27,.35);font-family:var(--cube-font)}
+.pa-ask::backdrop{background:var(--cube-scrim);animation:cube-fade var(--cube-normal) var(--cube-ease)}
+.pa-ask__in{padding:24px;display:grid;gap:20px}
+.pa-ask__text{margin:0;font-size:15px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.pa-ask__acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.pa-ask__acts .btn{min-width:110px}
+body .pa-ask__danger{background:#d4380d;border-color:#d4380d;color:#fff}
+@keyframes cube-fade{from{opacity:0}}
+/* Сообщения на экранах (ui.js → notice/say) проявляются, а не выпрыгивают */
+@keyframes cube-note{from{opacity:0;translate:0 -4px}}
+body .notice:not([hidden]){animation:cube-note var(--cube-normal) var(--cube-ease)}
 /* Карта: появление блоков страницы ЖК — тайминги CRM */
 body .rv.rv-in{transition:opacity var(--cube-slow) var(--cube-ease) var(--rv-d,0ms),transform var(--cube-slow) var(--cube-ease) var(--rv-d,0ms)}
 

@@ -8,7 +8,7 @@ import { track, watchClicks } from './track.js';
 import { api, esc, toggleTheme, passwordEyes } from './ui.js';
 import { icon } from './icons.js';
 import { legacyFrame } from './legacy.js';
-import { installDrops, flowPill, enter, EASE } from './drops.js';
+import { installDrops, flowPill, enter, appear, leave, EASE } from './drops.js';
 
 const root = document.getElementById('root');
 const LOGO = '/legacy/assets/logo-CWH-um2M.png';
@@ -87,7 +87,11 @@ async function start(me) {
   const main = root.querySelector('.main');
   const scrim = root.querySelector('[data-scrim]');
   const collapseBtn = root.querySelector('[data-collapse]');
-  const setMenu = (open) => { nav.dataset.open = open; scrim.hidden = !open; };
+  // Шторка меню на телефоне: подложка проявляется и гаснет (drops.js), фокус уходит в меню и возвращается на «☰»
+  const setMenu = (open) => {
+    if (open) { appear(scrim); nav.querySelector('[data-nav]')?.focus({ preventScroll: true }); } else leave(scrim);
+    nav.dataset.open = open;
+  };
   const desk = () => matchMedia('(min-width:961px)').matches;
   let focus = false; // раздел на весь экран (карта): меню свёрнуто, шапка скрыта — остаются «☰» и логотип
   const pill = flowPill(nav, { className: 'nav__drop' });
@@ -105,7 +109,7 @@ async function start(me) {
     if (dx && !focus && !matchMedia('(prefers-reduced-motion: reduce)').matches)
       main.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], { duration: 420, easing: EASE });
     collapseBtn.setAttribute('aria-expanded', !c);
-    if (focus) scrim.hidden = c || !desk();
+    if (focus) { if (c || !desk()) scrim.hidden = true; else appear(scrim); }
     else { userCollapsed = c; try { localStorage.setItem('pa.navCollapsed', c ? '1' : '0'); } catch {} }
     requestAnimationFrame(() => placePill(false));
   };
@@ -132,6 +136,7 @@ async function start(me) {
     placePill(false);
   });
   addEventListener('resize', () => placePill(false));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.dataset.open === 'true') { setMenu(false); root.querySelector('[data-menu]').focus(); } });
 
   // ——— Разделы ———
   // Вид раздела — обёртка .view в .main. Скрытые встроенные окна — .view--off: того же размера, что экран,

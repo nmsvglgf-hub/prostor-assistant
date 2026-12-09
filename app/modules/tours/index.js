@@ -2,9 +2,9 @@
 // новые АУП, консультант и разработчик создают и правят здесь, видят телефоны записавшихся и отмечают явку.
 // Остальные записываются сами: одна запись на сотрудника, при нехватке мест — лист ожидания, из которого сервер сам поднимает следующего.
 // Вид — как у прежнего раздела сборки ПРОСТОРа: классы ig/tcard/drawer берутся из её стилей, подключённых в app/index.html.
-import { api, esc, say, busy } from '../../core/ui.js';
+import { api, esc, say, busy, ask } from '../../core/ui.js';
 import { icon } from '../../core/icons.js';
-import { enterWhen, EASE } from '../../core/drops.js';
+import { enterWhen, EASE, EASE_IN } from '../../core/drops.js';
 
 const SHEET = 'https://docs.google.com/spreadsheets/d/1L9WhfNccurYFQLSk2pkwr8vkIKsmjNGZ-HaJ8LFbrkY/edit#gid=1095435533';
 const MSK = { timeZone: 'Europe/Moscow' };
@@ -225,7 +225,7 @@ export default {
       const opening = !box.querySelector('.drawer') || box.dataset.closing;
       box.getAnimations({ subtree: true }).forEach((a) => a.cancel());
       delete box.dataset.closing;
-      box.innerHTML = `<div data-scrim style="position:fixed;inset:0;background:rgba(15,23,42,.32);z-index:60"></div>
+      box.innerHTML = `<div data-scrim style="position:fixed;inset:0;background:var(--cube-scrim);z-index:60"></div>
         <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="transform:none;z-index:61">
           <header class="drawer__head"><div style="min-width:0;flex:1"><span class="eyebrow">Брокер-тур</span><h2 class="drawer__title">${esc(title)}</h2></div>
             <button class="btn btn--ghost btn--icon" type="button" data-close aria-label="Закрыть">${I.x}</button></header>
@@ -244,7 +244,7 @@ export default {
       if (calm()) { box.innerHTML = ''; return; }
       box.dataset.closing = '1';
       box.querySelector('[data-scrim]').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
-      d.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(48px)', opacity: 0 }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' })
+      d.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(48px)', opacity: 0 }], { duration: 240, easing: EASE_IN, fill: 'forwards' })
         .finished.then(() => { if (box.dataset.closing) { delete box.dataset.closing; box.innerHTML = ''; } }, () => {});
     }
     const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -277,12 +277,12 @@ export default {
             const { status } = await api(`/api/tours/${encodeURIComponent(t.id)}/signup`, { method: 'POST', body: {} });
             msg(status === 'going' ? `Вы записаны: ${t.project}, ${fmt(t.date, { day: 'numeric', month: 'long' })}.` : `Мест нет — вы в листе ожидания: ${t.project}. Если кто-то откажется, поедете вы.`);
           } else if (el.matches('[data-leave]')) {
-            if (!confirm(`Отменить запись на тур «${t.project}»?`)) return;
+            if (!(await ask(`Отменить запись на тур «${t.project}»?`, { ok: 'Отменить запись', cancel: 'Оставить', danger: true }))) return;
             await api(`/api/tours/${encodeURIComponent(t.id)}/signup`, { method: 'DELETE', body: {} });
             msg('Запись отменена.');
           } else if (el.dataset.status) {
             const off = el.dataset.status === 'cancelled';
-            if (off && !confirm(`Отменить тур «${t.project}»? Записавшиеся увидят, что он отменён.`)) return;
+            if (off && !(await ask(`Отменить тур «${t.project}»? Записавшиеся увидят, что он отменён.`, { ok: 'Отменить тур', cancel: 'Оставить', danger: true }))) return;
             await api(`/api/tours/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: { status: el.dataset.status } });
             msg(off ? 'Тур отменён.' : 'Тур снова открыт для записи.');
           }

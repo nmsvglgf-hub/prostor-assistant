@@ -330,13 +330,23 @@ function shortDesc(it){
   return first.length > 260 ? first.slice(0, 250).replace(/\s+\S*$/, '') + '…' : first;
 }
 // Показать / скрыть панель с анимацией ухода (style.css: .out). Повторный показ во время ухода отменяет уход.
+const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function showEl(el){ el.classList.remove('out'); el.hidden = false; }
 function hideEl(el){
   if (el.hidden || el.classList.contains('out')) return;
+  if (calmMotion()) { el.hidden = true; return; }
   el.classList.add('out');
   const done = () => { if (el.classList.contains('out')){ el.classList.remove('out'); el.hidden = true; } };
   el.addEventListener('animationend', done, { once:true });
   setTimeout(done, 400); // без анимации (системная настройка «меньше движения») — всё равно скрыть
+}
+// Окно, которое при закрытии удаляется (квартира, просмотр фото — feeds.js): сначала уход, потом удаление
+function dropEl(el){
+  if (el.classList.contains('out')) return;
+  if (calmMotion()) { el.remove(); return; }
+  el.classList.add('out');
+  el.addEventListener('animationend', e => { if (e.target === el) el.remove(); });
+  setTimeout(() => el.remove(), 400);
 }
 const isOpen = el => !el.hidden && !el.classList.contains('out');
 function setSideOpen(on){ if (on) showEl($('side')); else hideEl($('side')); $('listBtn').hidden = on && narrow(); }
