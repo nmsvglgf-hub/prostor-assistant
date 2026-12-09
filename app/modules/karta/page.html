@@ -14,6 +14,9 @@
   new MutationObserver(() => set(h.dataset.paTheme)).observe(h, { attributes: true, attributeFilter: ['data-pa-theme'] });
   addEventListener('storage', (e) => { if (e.key === 'pa.theme') try { set(JSON.parse(e.newValue)); } catch {} });
 })();
+// Ссылка на страницу ЖК (новое окно, «Открыть отдельно»): с первого кадра — только страница, без карты под ней.
+// Класс снимает feeds.js (zkOnly), когда со страницы ушли на карту или она не открылась.
+try { if (/"pg":true/.test(decodeURIComponent((location.hash.match(/#s=(.+)$/) || [])[1] || ''))) document.documentElement.classList.add('zk-only'); } catch {}
 </script>
 </head>
 <body>
@@ -84,6 +87,7 @@
     for (const s of ['metro-new.js', 'basemap.js', 'filters.js', 'app.js', 'measure.js', 'tools.js', 'feeds.js', 'present.js']) await js(s);
   } catch (e) {
     console.error('Карта новостроек:', e);
+    document.documentElement.classList.remove('zk-only'); // сообщение об ошибке — на месте карты
     const text = /http_40[13]/.test(e.message) ? 'Нет доступа к карте. Войдите в ассистент заново.'
       : 'Карта не загрузилась. Проверьте интернет и обновите страницу.';
     document.getElementById('map').innerHTML = '<div class="empty" style="padding:140px 24px 0;text-align:center">' + text + '</div>';

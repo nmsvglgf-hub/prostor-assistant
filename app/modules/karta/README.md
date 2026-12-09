@@ -7,7 +7,7 @@
 
 | Блок | Следующая связь |
 |---|---|
-| [page.html](page.html) | Загрузка данных → `metro-new.js → basemap.js → filters.js → app.js → measure.js → tools.js → feeds.js → present.js` |
+| [page.html](page.html) | Загрузка данных → `metro-new.js → basemap.js → filters.js → app.js → measure.js → tools.js → feeds.js → present.js`. Ссылка со страницей ЖК (`#s=…"pg":true`) — класс `zk-only`: только страница, без карты; снимает feeds.js (`zkOnly`) при уходе на карту |
 | [metro-new.js](metro-new.js) | `METRO_NEW`: новые станции, линии и МЦД со сроками (выгрузка molodostroy.ru) → слои `mnew-*` в basemap.js |
 | [basemap.js](basemap.js) | MapLibre/OpenFreeMap → `kmap`, объект карты, слои и режим инструментов |
 | [filters.js](filters.js) | `FACETS` и данные фильтров → [app.js](app.js): отбор и UI |

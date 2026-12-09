@@ -235,6 +235,11 @@ button,input,select{font:inherit;color:inherit}
   .thint{top:64px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Страница ЖК по ссылке (page.html → .zk-only): ни шапки, ни карты — пока страница грузится, спокойный фон с подписью.
+   Карта скрыта display:none — нулевой размер, плитки не грузятся; feeds.js показывает её при уходе со страницы */
+.zk-only .app>.top,.zk-only .app>.band,.zk-only .mapwrap>:not(.page){display:none!important}
+.zk-only .mapwrap{background:var(--band)}
+.zk-only .mapwrap:has(>.page[hidden])::before{content:"Загружаем страницу ЖК…";position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:15px}
 
 /* Открытая карта: кнопки масштаба, метки мини-карты */
 
