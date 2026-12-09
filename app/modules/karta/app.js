@@ -270,10 +270,10 @@ function renderList(){
   el.innerHTML = arr.slice(0, shown).map(it => {
     const p = displayPrice(it);
     const cv = coverOf(it);
-    return '<div class="it' + (selected === it ? ' cur' : '') + (cv ? ' wimg' : '') + '" data-i="' + it.i + '" tabindex="0" role="button">' +
+    return '<div class="it' + (selected === it ? ' cur' : '') + (cv ? ' wimg' : '') + '" data-i="' + esc(it.i) + '" tabindex="0" role="button">' +
       (cv ? '<img class="th" src="' + cv + '" alt="" loading="lazy">' : '') + '<div class="it-b">' +
       '<div class="it-h"><div class="it-n">' + esc(it.n) + '</div><div class="it-p">' + (p === undefined ? '' : (p === 'q' ? 'по запросу' : 'от ' + fmtM(p))) + '</div></div>' +
-      '<div class="it-m">' + esc(it.r) + (it.o && it.o !== it.r ? ' · ' + esc(it.o) : '') + '<br>' + esc(it.d) + ' · ' + esc(it.s) + (it.c ? ' · ' + it.c + ' кв. в продаже' : '') + '</div>' +
+      '<div class="it-m">' + esc(it.r) + (it.o && it.o !== it.r ? ' · ' + esc(it.o) : '') + '<br>' + esc(it.d) + ' · ' + esc(it.s) + (it.c ? ' · ' + esc(it.c) + ' кв. в продаже' : '') + '</div>' +
       '<div class="rp">' + roomsSummary(it) + '</div>' +
       ((it.tag || it.ap || it.cls) ? '<div class="bdg">' + (it.cls ? '<span class="badge cl">' + esc(it.cls) + '</span>' : '') + (it.tag ? '<span class="badge">' + esc(it.tag) + '</span>' : '') + (it.ap ? '<span class="badge ap">Апартаменты</span>' : '') + '</div>' : '') +
       '</div></div>';
@@ -414,7 +414,7 @@ function openPage(it){
     (cv ? '<div class="gal" id="gal"><img class="g0" src="' + cv + '" alt="' + esc(it.n) + '"><div class="gth" id="gth"></div></div>' : '') +
     '<div class="facts">' + facts.map(([k, v]) => '<div><span>' + k + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>' +
     '<section><h2>Квартиры</h2>' + (rooms ? '<table class="pt"><tbody>' + rooms + '</tbody></table>' : '<p class="desc">Цены по комнатности в выгрузке не указаны.</p>') +
-      '<p class="range">Весь диапазон: ' + (typeof it.pmin === 'number' ? fmtM(it.pmin) + ' – ' + fmtM(it.pmax) + ' ₽' : 'цены по запросу') + '.' + (it.v ? ' Видовых квартир: ' + it.v + '.' : '') + '</p></section>' +
+      '<p class="range">Весь диапазон: ' + (typeof it.pmin === 'number' ? fmtM(it.pmin) + ' – ' + fmtM(it.pmax) + ' ₽' : 'цены по запросу') + '.' + (it.v ? ' Видовых квартир: ' + esc(it.v) + '.' : '') + '</p></section>' +
     (pass0.length ? '<section><h2>Характеристики</h2><dl class="dl">' + pass0.map(p => '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>').join('') + '</dl></section>' : '') +
     '<section><h2>Об объекте</h2>' + (adv.length ? '<ul class="adv">' + adv.map(a => '<li>' + esc(a) + '</li>').join('') + '</ul>' : '') +
       '<div class="txt">' + (t.desc ? paras(t.desc) : '<p>' + esc(describe(it)) + '</p>') + '</div>' + (t.infra ? '<div class="txt">' + paras(t.infra) + '</div>' : '') + '</section>' +

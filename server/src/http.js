@@ -29,7 +29,8 @@ function readJson(req, max = MAX_BODY) {
     const chunks = [];
     req.on('data', (ch) => {
       size += ch.length;
-      if (size > max) { reject(new CoreError('too_large', 413)); req.destroy(); return; }
+      // Остаток тела не копим и не читаем дальше; соединение закроется после ответа 413 (destroy оборвал бы и сам ответ)
+      if (size > max) { reject(new CoreError('too_large', 413)); req.removeAllListeners('data'); req.pause(); return; }
       chunks.push(ch);
     });
     req.on('end', () => {
@@ -79,6 +80,8 @@ export function createApi(core, { staticDir = null, secureCookie = false } = {})
   const authLimit = rateLimiter(20, 10 * 60 * 1000);
   // Запрос доступа: почту можно менять бесконечно, поэтому ещё и лимит на один адрес — не больше 10 в час
   const ipLimit = rateLimiter(10, 60 * 60 * 1000);
+  // Вход с одного адреса на любые почты: каждая попытка — scrypt (32 МБ, ~40 мс), без общего предела перебор почт грузит сервер
+  const loginIpLimit = rateLimiter(300, 10 * 60 * 1000);
   const tokenOf = (req) => (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || null;
   const setSession = (res, t, maxAgeSec) => res.setHeader('set-cookie', `${COOKIE}=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`);
   const me = (req) => core.session(tokenOf(req));
@@ -92,7 +95,10 @@ export function createApi(core, { staticDir = null, secureCookie = false } = {})
   });
 
   return createServer(async (req, res) => {
-    const headers = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'same-origin' };
+    // CSP без списка источников: сборка ПРОСТОРа и карта грузят скрипты и стили отовсюду; закрыты плагины, чужой <base> и встраивание
+    const headers = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'same-origin',
+      'content-security-policy': "object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+      ...(secureCookie ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
     const send = (status, data) => {
       res.writeHead(status, { ...headers, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
       res.end(JSON.stringify(data));
@@ -108,6 +114,7 @@ export function createApi(core, { staticDir = null, secureCookie = false } = {})
         if (req.method !== 'GET' && !(req.headers['content-type'] || '').startsWith('application/json')) throw new CoreError('bad_content_type', 415);
         const body = req.method === 'GET' ? {} : await readJson(req, r.maxBody); // свой предел — у маршрутов с картинками (презентации карты)
         // Ограничение частоты: адрес + поле (почта), см. rateLimiter
+        if (r.limit) loginIpLimit(req.socket.remoteAddress);
         if (r.limit) authLimit(`${req.socket.remoteAddress}|${String(body?.[r.limit] || '').trim().toLowerCase()}`);
         if (r.ipLimit) ipLimit(req.socket.remoteAddress);
         const token = tokenOf(req);
@@ -157,7 +164,10 @@ export function createApi(core, { staticDir = null, secureCookie = false } = {})
       res.writeHead(200, h);
       res.end(req.method === 'HEAD' ? undefined : gz ? file.gz : file.raw);
     } catch (e) {
-      if (e instanceof CoreError) return send(e.status, { error: e.code });
+      if (e instanceof CoreError) {
+        if (e.status === 413) res.setHeader('connection', 'close');
+        return send(e.status, { error: e.code });
+      }
       console.error(e);
       send(500, { error: 'server_error' });
     }

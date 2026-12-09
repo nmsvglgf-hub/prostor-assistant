@@ -8,6 +8,7 @@ export const MAX_LOTS = 30;
 export const KEEP_MS = 90 * 24 * 60 * 60 * 1000; // ссылка живёт 90 дней
 const MAX_IMG = 300_000; // символов на одну планировку (data-URL); вся подборка ограничена MAX_BODY маршрута
 export const MAX_BODY = 4 * 1024 * 1024;
+export const MAX_PER_DAY = 200; // подборок от одного сотрудника за сутки: каждая до 4 МБ — без предела можно забить диск
 
 const str = (v, n = 160) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, n) : '');
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
@@ -32,6 +33,7 @@ export default (ctx) => {
   const api = {
     createPresentation(user, body = {}) {
       ctx.need(user, 'karta');
+      if (ctx.one('SELECT COUNT(*) AS n FROM presentations WHERE created_by = ? AND created_at > ?', user.id, ctx.now() - 86400000).n >= MAX_PER_DAY) throw new CoreError('too_many_requests', 429);
       const lots = Array.isArray(body.lots) ? body.lots : [];
       if (!lots.length || lots.length > MAX_LOTS) throw new CoreError('bad_request');
       const agent = body.contacts === false ? null : { name: user.name || '', phone: user.phone_enc ? ctx.cipher.decrypt(user.phone_enc) : '' };

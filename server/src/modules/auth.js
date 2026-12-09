@@ -63,7 +63,8 @@ export default function auth(ctx) {
       const u = e && ctx.byEmail(e);
       const pass = String(password || '');
       if (!u) { await verifyPassword(pass, DUMMY_HASH); throw new CoreError('bad_credentials', 401); }
-      if (u.locked_until > now()) throw new CoreError('locked', 429);
+      // Заблокирован — та же задержка, что у проверки пароля: по времени ответа не отличить от обычной попытки
+      if (u.locked_until > now()) { await verifyPassword(pass, DUMMY_HASH); throw new CoreError('locked', 429); }
       if (!(await verifyPassword(pass, u.pass_hash))) failAttempt(u, 'bad_credentials');
       // Блокировку показываем только после верного пароля — иначе по ответу можно перебирать почты
       if (u.blocked) throw new CoreError('blocked', 403);

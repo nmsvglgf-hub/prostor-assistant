@@ -69,7 +69,7 @@
 ### presentations
 
 [presentations.js](../server/src/modules/presentations.js) ← [present.js и share.html карты](../app/modules/karta/README.md).
-- API: `POST /api/karta/presentations` (вход + раздел карты; предел тела 4 МБ — планировки), `GET /api/karta/p/:id` — **без входа**, по ключу ссылки.
+- API: `POST /api/karta/presentations` (вход + раздел карты; предел тела 4 МБ — планировки; не больше 200 подборок в сутки от сотрудника), `GET /api/karta/p/:id` — **без входа**, по ключу ссылки.
 - Следом: ctx.need/run/one/cipher/now → `presentations` (снимок лотов по белому списку полей, срок 90 дней).
 - Проверка: [presentations.test.js](../server/test/presentations.test.js); UI — подборка в карте, ссылка, PDF.
 

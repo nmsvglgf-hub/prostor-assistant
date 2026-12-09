@@ -232,6 +232,10 @@ test('HTTP: страницы по адресам, вход в два шага, �
     assert.equal((await fetch(base + '/stats')).status, 200);
     assert.equal((await fetch(base + '/%E0%A4%A')).status, 404);
     assert.equal((await fetch(base + '/api/auth/login', { method: 'POST', body: 'login=h@prostor.test' })).status, 415);
+    // Защитные заголовки и понятный ответ на слишком большое тело (а не оборванное соединение)
+    assert.match((await fetch(base + '/')).headers.get('content-security-policy'), /object-src 'none'; base-uri 'self'; frame-ancestors 'self'/);
+    const big = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'x'.repeat(70000) }) });
+    assert.equal(big.status, 413);
     const step1 = await post('/api/auth/login', { login: 'h@prostor.test', password: passwordFor('h@prostor.test') });
     assert.equal(step1.headers.get('set-cookie'), null);
     const { challenge } = await step1.json();
@@ -263,7 +267,10 @@ test('HTTP: файлы данных сборки — только тем, у к�
     const file = (prefix) => '/legacy/assets/' + assets.find((f) => f.startsWith(prefix + '-') && f.endsWith('.js'));
     assert.equal(await get(file('deals')), 403);
     assert.equal(await get(file('erz')), 403);
+    assert.equal(await get(file('rewards')), 403); // КВ застройщиков у агента нет
     assert.equal(await get(file('index')), 200);
+    core.setAccess(own, { role: 'agent', module: 'commission', allowed: true });
+    assert.equal(await get(file('rewards')), 200);
     core.setAccess(own, { role: 'agent', module: 'rental', allowed: true }); // аренда читает сделки
     assert.equal(await get(file('deals')), 200);
     assert.equal(await get('/legacy/index.html', { 'sec-fetch-dest': 'document' }), 403);

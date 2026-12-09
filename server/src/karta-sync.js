@@ -15,6 +15,7 @@ export const DEFAULT_SOURCE = 'https://yushkaaa1818-max.github.io/trade-in-prost
 const OUT = fileURLToPath(new URL('../../app/modules/karta/', import.meta.url));
 const MEDIA_URL = '/modules/karta/media/';
 const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
+const safeId = (id) => /^[\w-]+$/.test(String(id));
 
 export async function syncKarta(source = DEFAULT_SOURCE, out = OUT, log = console.log) {
   const web = /^https?:/.test(source);
@@ -54,7 +55,8 @@ export async function syncKarta(source = DEFAULT_SOURCE, out = OUT, log = consol
   const json = (v) => JSON.stringify(v);
 
   // Фиды застройщиков: сам фид, его фото (+ дополнительные пачки фото media-<id>-i<N>, сливаются в одну)
-  const ids = (await readJson('feeds/index.json')) || [];
+  // id из чужого источника идёт в путь файла: «../» записал бы файл вне папки карты
+  const ids = ((await readJson('feeds/index.json')) || []).filter(safeId);
   const covers = {};
   for (const id of ids) {
     const feed = await readJson(`feeds/${id}.json`);
@@ -66,7 +68,7 @@ export async function syncKarta(source = DEFAULT_SOURCE, out = OUT, log = consol
     if (media) {
       if (media.ix) {
         media.i ||= {};
-        for (const n of new Set(Object.values(media.ix))) Object.assign(media.i, (await readJson(`feeds/media-${id}-i${n}.json`)) || {});
+        for (const n of new Set(Object.values(media.ix).filter(safeId))) Object.assign(media.i, (await readJson(`feeds/media-${id}-i${n}.json`)) || {});
         delete media.ix;
       }
       await put(`feeds/media-${id}.json`, json(await unpack(media)));
@@ -82,14 +84,14 @@ export async function syncKarta(source = DEFAULT_SOURCE, out = OUT, log = consol
   for (let p = 0; ; p++) {
     const pack = await readJson(`gal/p${p}.json`);
     if (!pack) break;
-    for (const [id, list] of Object.entries(pack)) { await put(`gal/${id}.json`, json(await unpack(list))); galleries++; }
+    for (const [id, list] of Object.entries(pack).filter(([id]) => safeId(id))) { await put(`gal/${id}.json`, json(await unpack(list))); galleries++; }
     log(`галереи: пачка ${p}`);
   }
 
   // Обложки ЖК (img/<id>.jpg) — только недостающие
   const { DATA } = JSON.parse(await readFile(join(out, 'data/karta.json'), 'utf8'));
   let imgs = 0;
-  for (const it of DATA.items) {
+  for (const it of DATA.items.filter((x) => safeId(x.i))) {
     const rel = `img/${it.i}.jpg`;
     if (await exists(rel)) continue;
     const b = await read(rel);

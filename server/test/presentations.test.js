@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import { createCore } from '../src/core.js';
-import { KEEP_MS, MAX_LOTS } from '../src/modules/presentations.js';
+import { KEEP_MS, MAX_LOTS, MAX_PER_DAY } from '../src/modules/presentations.js';
 
 test('подборка: права, белый список полей, ссылка без входа и срок', async () => {
   let t = Date.UTC(2026, 11, 9, 9, 0);
@@ -28,4 +28,9 @@ test('подборка: права, белый список полей, ссыл
   assert.throws(() => core.presentation('../../etc'), { code: 'not_found' });
   t += KEEP_MS + 1;
   assert.throws(() => core.presentation(id), { code: 'not_found' });
+  // Не больше MAX_PER_DAY подборок за сутки от одного сотрудника; через сутки — снова можно
+  for (let i = 0; i < MAX_PER_DAY; i++) core.createPresentation(u, { lots: [lot] });
+  assert.throws(() => core.createPresentation(u, { lots: [lot] }), { code: 'too_many_requests' });
+  t += 86400001;
+  assert.equal(core.createPresentation(u, { lots: [lot] }).id.length, 16);
 });

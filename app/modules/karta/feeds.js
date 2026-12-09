@@ -398,8 +398,8 @@
 
     let plans = {};
     const match = (f) => (!st.b || f.b === st.b) && (!st.q || String(f.no).includes(st.q) || String(f.id).includes(st.q));
-    const flatRows = (list) => list.map((f) => '<tr class="fd-tr" data-fid="' + esc(f.id) + '"><td class="fd-pth">' + (f.pk && plans[f.pk] ? '<img src="' + plans[f.pk] + '" alt="Планировка" loading="lazy">' : '') + '</td><td>' + esc(f.b || '—') + (f.sec ? ' <small>с.' + esc(f.sec) + '</small>' : '') + '</td><td>№ ' + esc(f.no || '—') + '</td>'
-      + '<td>' + (f.fl ?? '—') + (f.fls ? '<small>/' + f.fls + '</small>' : '') + '</td><td>' + sq(f.a) + (f.ka ? ' <small>кухня ' + String(f.ka).replace('.', ',') + '</small>' : '') + '</td>'
+    const flatRows = (list) => list.map((f) => '<tr class="fd-tr" data-fid="' + esc(f.id) + '"><td class="fd-pth">' + (f.pk && plans[f.pk] ? '<img src="' + esc(plans[f.pk]) + '" alt="Планировка" loading="lazy">' : '') + '</td><td>' + esc(f.b || '—') + (f.sec ? ' <small>с.' + esc(f.sec) + '</small>' : '') + '</td><td>№ ' + esc(f.no || '—') + '</td>'
+      + '<td>' + esc(f.fl ?? '—') + (f.fls ? '<small>/' + esc(f.fls) + '</small>' : '') + '</td><td>' + sq(f.a) + (f.ka ? ' <small>кухня ' + String(f.ka).replace('.', ',') + '</small>' : '') + '</td>'
       + '<td>' + esc(f.d || '—') + '</td><td class="r"><b>' + rub(f.p) + '</b></td><td class="r">' + rub(f.ppm) + '</td></tr>').join('');
 
     function table(list) {
@@ -434,11 +434,11 @@
         const fl = list.filter((f) => f.b === b);
         const floors = [...new Set(fl.map((f) => f.fl))].sort((x, y) => (y ?? 0) - (x ?? 0));
         const fls = Math.max(0, ...fl.map((f) => f.fls || 0));
-        return '<div class="fd-b"><h3>' + esc(bLbl(b || '—')) + ' <span>· ' + (fls ? fls + ' этажей · ' : '') + kv(fl.length) + '</span></h3>'
-          + floors.map((n) => '<div class="fd-fl"><span>' + (n ?? '—') + ' эт.</span><div class="fd-cells">'
-            + fl.filter((f) => f.fl === n).sort((x, y) => byNum(x.no, y.no)).map((f) => '<button class="fd-cell t-' + f.r + (st.q ? ' hit' : '') + '" type="button" data-fid="' + esc(f.id) + '" title="'
+        return '<div class="fd-b"><h3>' + esc(bLbl(b || '—')) + ' <span>· ' + (fls ? esc(fls) + ' этажей · ' : '') + kv(fl.length) + '</span></h3>'
+          + floors.map((n) => '<div class="fd-fl"><span>' + esc(n ?? '—') + ' эт.</span><div class="fd-cells">'
+            + fl.filter((f) => f.fl === n).sort((x, y) => byNum(x.no, y.no)).map((f) => '<button class="fd-cell t-' + esc(f.r) + (st.q ? ' hit' : '') + '" type="button" data-fid="' + esc(f.id) + '" title="'
               + esc('Кв. ' + f.no + (f.sec ? ', секция ' + f.sec : '') + ' · ' + (TYPES[f.r] || f.r) + ' · ' + sq(f.a) + ' · ' + rub(f.p) + (f.ppm ? ' (' + rub(f.ppm) + '/м²)' : '') + ' · отделка ' + (f.d || '—')) + '">'
-              + '<b>№' + esc(f.no) + ' · ' + SHORT[f.r] + '</b>' + sq(f.a).replace(' м²', '') + ' м² · ' + (f.p ? mln(f.p) + ' млн' : '—') + '</button>').join('')
+              + '<b>№' + esc(f.no) + ' · ' + esc(SHORT[f.r]) + '</b>' + sq(f.a).replace(' м²', '') + ' м² · ' + (f.p ? mln(f.p) + ' млн' : '—') + '</button>').join('')
             + '</div></div>').join('') + '</div>';
       }).join('') + '</div>';
     }
@@ -446,7 +446,7 @@
     // Карточки квартир, как на сайте trade-in-prostor/brusnika (Р-129)
     if (data.plans) loadPlans(data.zk).then((p) => { plans = p || {}; draw(); });
     st.ct = ''; st.cb = ''; st.cq = ''; st.sort = 'p'; st.shownC = 24;
-    const planImg = (f) => (f.pk && plans[f.pk] ? '<img src="' + plans[f.pk] + '" alt="Планировка" loading="lazy">' : '<span class="fd-noplan">' + (data.plans && f.pk ? 'планировка загружается…' : 'Планировки нет в фиде') + '</span>');
+    const planImg = (f) => (f.pk && plans[f.pk] ? '<img src="' + esc(plans[f.pk]) + '" alt="Планировка" loading="lazy">' : '<span class="fd-noplan">' + (data.plans && f.pk ? 'планировка загружается…' : 'Планировки нет в фиде') + '</span>');
     const cardHtml = (f) => '<article class="fd-card" data-fid="' + esc(f.id) + '" tabindex="0"><div class="fd-plan">' + planImg(f) + addBtn(data.zk + ':' + f.id, true) + (f.p0 ? '<span class="fd-sale">−' + Math.round((1 - f.p / f.p0) * 100) + '%</span>' : '') + '</div>'
       + '<div class="fd-cb"><div class="fd-ttl"><h4>' + esc(TYPES[f.r] || f.r) + ', ' + sq(f.a) + '</h4><span>Подробнее</span></div>'
       + '<div class="fd-facts"><div><small>Этаж</small><b>' + (f.fl ?? '—') + (f.fls ? ' из ' + f.fls : '') + '</b></div><div><small>Сдача</small><b>' + esc(f.done ? 'Сдан' : f.q || '—') + '</b></div><div><small>За м²</small><b>' + rub(f.ppm) + '</b></div></div>'
@@ -1470,7 +1470,7 @@
     sh.innerHTML = '<aside class="dv-side"><div class="dv-brand">' + (LOGO ? '<img src="' + LOGO + '" alt="Простор недвижимость — к карте" title="К карте" data-home style="cursor:pointer">' : '') + '<span class="dv-badge">' + esc(k) + '</span></div>'
       + '<nav class="dv-nav" aria-label="ЖК застройщика"><button type="button" data-go="map">← Карта новостроек</button>'
       + '<button type="button" data-go="dev" class="' + (cur ? '' : 'on') + '">Все ЖК застройщика <i>' + list.length + '</i></button><hr><span class="cap">' + esc(k) + '</span>'
-      + list.map((x) => '<button type="button" class="sub' + (x === cur ? ' on' : '') + '" data-i="' + x.i + '"' + (x === cur ? ' aria-current="page"' : '') + '>' + esc(x.n) + (x.c ? '<i>' + x.c + '</i>' : '') + '</button>').join('')
+      + list.map((x) => '<button type="button" class="sub' + (x === cur ? ' on' : '') + '" data-i="' + esc(x.i) + '"' + (x === cur ? ' aria-current="page"' : '') + '>' + esc(x.n) + (x.c ? '<i>' + esc(x.c) + '</i>' : '') + '</button>').join('')
       + '</nav></aside><div class="dv-main"></div>';
     pg.prepend(sh);
     if (inn) sh.querySelector('.dv-main').appendChild(inn);

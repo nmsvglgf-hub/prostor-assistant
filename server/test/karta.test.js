@@ -38,6 +38,21 @@ test('karta-sync: фото из data:image — в media/, в JSON — ссылк
   assert.deepEqual(await syncKarta(src, out, () => {}), { feeds: 2, galleries: 1, photos: 0, covers: 0 });
 });
 
+test('karta-sync: id с «../» из источника не пишет файлы вне папки карты', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'karta-trav-')), src = join(base, 'src'), out = join(base, 'a', 'b', 'c', 'karta');
+  const w = (rel, v) => { mkdirSync(join(src, rel, '..'), { recursive: true }); writeFileSync(join(src, rel), JSON.stringify(v)); };
+  w('feeds/index.json', ['../../../../evil', 5]);
+  w('feeds/../../../../evil.json', { x: 1 });
+  w('feeds/5.json', { flats: [] });
+  w('gal/p0.json', { '../../../../evil-gal': [], 5: [] });
+  mkdirSync(join(out, 'data'), { recursive: true });
+  writeFileSync(join(out, 'data/karta.json'), JSON.stringify({ DATA: { items: [{ i: '../../../../evil-img' }] } }));
+  const r = await syncKarta(src, out, () => {});
+  assert.deepEqual(r, { feeds: 1, galleries: 1, photos: 0, covers: 0 });
+  assert.deepEqual(readdirSync(base).sort(), ['a', 'src']);
+  assert.deepEqual(JSON.parse(readFileSync(join(out, 'feeds/index.json'), 'utf8')), [5]);
+});
+
 test('линейка и площадь карты: расстояние, время пешком, гектары', async () => {
   const { runInNewContext } = await import('node:vm');
   const code = readFileSync(new URL('../../app/modules/karta/measure.js', import.meta.url), 'utf8');

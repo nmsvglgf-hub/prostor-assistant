@@ -148,7 +148,7 @@
           body: JSON.stringify({ title: form.title, client: form.client, contacts: form.contacts,
             // Планировка с нашего сервера (/modules/karta/media/…) клиенту без входа недоступна — отправляем её самой картинкой; внешние https — как есть
             lots: await Promise.all(L.map(async ({ key, ...l }) => ({ ...l, plan: /^https:/.test(l.plan || '') ? l.plan : await toData(l.plan) }))) }) });
-        if (!r.ok) throw new Error(r.status === 401 ? 'Войдите в ассистент заново' : r.status === 413 ? 'Слишком много картинок — уберите часть лотов' : 'Не удалось сохранить (' + r.status + ')');
+        if (!r.ok) throw new Error(r.status === 401 ? 'Войдите в ассистент заново' : r.status === 413 ? 'Слишком много картинок — уберите часть лотов' : r.status === 429 ? 'На сегодня ссылок достаточно — попробуйте завтра' : 'Не удалось сохранить (' + r.status + ')');
         const { id } = await r.json();
         link = location.origin + '/modules/karta/share.html#' + id;
         try { await navigator.clipboard.writeText(link); } catch (err) {}
