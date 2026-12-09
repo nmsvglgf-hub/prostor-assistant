@@ -58,7 +58,7 @@ function tcard(t, today) {
     <div class="tcard__date">${date}</div>
     <div class="tcard__main"><span class="tcard__title">${esc(t.project)}</span>
       ${meta ? `<span class="row__meta">${meta}</span>` : ''}
-      ${past || !t.date ? (t.seats ? `<span class="row__meta"><span>${icon('users', 13)} до ${t.seats} ${plural(t.seats, 'агента', 'агентов', 'агентов')}</span></span>` : '') : seats(t)}
+      ${past && t.sheet.length ? `<span class="row__meta"><span>${icon('users', 13)} ${listCount(t)}</span></span>` : past || !t.date ? (t.seats ? `<span class="row__meta"><span>${icon('users', 13)} до ${t.seats} ${plural(t.seats, 'агента', 'агентов', 'агентов')}</span></span>` : '') : seats(t)}
       <span class="tcard__foot"><span class="tcard__resp${t.responsible ? '' : ' is-empty'}">${icon('control', 13)} ${t.responsible ? esc(t.responsible) : 'Ответственный не назначен'}</span></span></div>
     <div class="row__side"><span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${mineBadge(t)}${badge(t)}</span>${action(t, today)}</div>
   </div></li>`;
@@ -90,6 +90,18 @@ function infographic(tours, today) {
   </section>`;
 }
 
+// Список с листа тура в Google-таблице (архив на сервере): имена и явку видят все, контакты — организаторы
+const listCount = (t) => { const n = t.sheet.length, came = t.sheet.filter((p) => p.came).length;
+  return `${n} ${plural(n, 'участник', 'участника', 'участников')}${came ? ` · пришли ${came}` : ''}`; };
+function sheetList(t, boss) {
+  if (!t.sheet.length) return '';
+  const yes = (v) => (v === null || v === undefined ? '' : v ? 'да' : 'нет');
+  const head = `<h3 class="detail__h">Список с листа тура · ${listCount(t)}</h3>`;
+  if (!boss) return `${head}<p class="field__hint">${t.sheet.map((p) => esc(p.name) + (p.came ? ' ✓' : '')).join(', ')}</p>`;
+  return `${head}<div class="table-scroll"><table class="table table--compact"><thead><tr><th>Агент</th><th>Телефон</th><th>Офис</th><th>Кто записал</th><th>ТГ</th><th>Пришёл</th></tr></thead><tbody>
+    ${t.sheet.map((p) => `<tr><td>${esc(p.name)}${p.note ? `<br><span class="field__hint">${esc(p.note)}</span>` : ''}</td><td class="tnum">${esc(phone(p.phone))}</td><td>${esc(p.office)}</td><td>${esc(p.by)}</td><td>${yes(p.tg)}</td><td>${yes(p.came)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
 function people(t, boss, today) {
   if (!t.going.length && !t.waiting.length) return '<p class="field__hint">Пока никто не записался.</p>';
   if (!boss) return `<p class="field__hint">Едут: ${[...t.going, ...t.waiting].map((p, i) => `${esc(p.name)}${p.mine ? ' (вы)' : ''}${i >= t.going.length ? ' — ожидание' : ''}`).join(', ')}</p>`;
@@ -114,6 +126,7 @@ function detail(t, boss, today) {
     <h3 class="detail__h">Запись</h3>
     ${signup ? `<p class="field__hint">${signup}</p>` : `<div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">${seats(t, false)}${action(t, today, '')}</div>`}
     ${people(t, boss, today)}
+    ${sheetList(t, boss)}
     ${boss ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn btn--ghost btn--sm" type="button" data-edit>Изменить</button>
       <button class="btn btn--ghost btn--sm" type="button" data-status="${t.status === 'cancelled' ? 'open' : 'cancelled'}">${t.status === 'cancelled' ? 'Вернуть тур' : 'Отменить тур'}</button>
       ${t.createdBy ? `<span class="field__hint" style="align-self:center">Создал: ${esc(t.createdBy)}</span>` : ''}</div>` : ''}

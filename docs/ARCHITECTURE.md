@@ -36,7 +36,7 @@
 ## База
 
 Таблицы: `users` (почта и телефон зашифрованы AES-256-GCM, слепой индекс почты), `sessions`, `codes`, `roles`,
-`role_modules`, `tours`, `tour_signups`, `presentations` (подборки карты для клиента, ссылка без входа), `events` (сырые клики, 90 дней), `events_daily` (сводка без срока), `audit`.
+`role_modules`, `tours`, `tour_signups`, `tour_people` (архив участников с листов туров), `presentations` (подборки карты для клиента, ссылка без входа), `events` (сырые клики, 90 дней), `events_daily` (сводка без срока), `audit`.
 Новая база — `schema.sql`; существующие доводятся шагами `MIGRATIONS` (номер = `user_version`).
 
 ## Внешнее

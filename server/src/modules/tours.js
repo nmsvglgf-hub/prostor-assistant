@@ -48,6 +48,42 @@ export function sheetTours(text) {
   });
 }
 
+// Листы туров: список листов таблицы (страница htmlview) → те, что начинаются с даты («03.12.26 Скай Гарден…»)
+export const TOUR_SHEET_INDEX = 'https://docs.google.com/spreadsheets/d/1L9WhfNccurYFQLSk2pkwr8vkIKsmjNGZ-HaJ8LFbrkY/htmlview';
+export const tourSheetCsv = (gid) => TOUR_SHEET_CSV.replace(/gid=\d+$/, 'gid=' + gid);
+export const sheetIndex = (html) => [...html.matchAll(/items\.push\(\{name: "((?:[^"\\]|\\.)*)", pageUrl: "[^"]*", gid: "(\d+)"/g)]
+  .map((m) => ({ name: JSON.parse(`"${m[1]}"`), gid: m[2] })).filter((s) => /^\d{2}\.\d{2}/.test(s.name));
+
+// Лист тура: 1-я строка «Брокер-тур ДД.ММ.ГГГГ в ЖК …», 2-я — шапка, дальше участники:
+// №, ФИО, телефон, офис, кто записал, «добавлен в ТГ», затем «пришел» или примечание (в старых листах)
+// Дата не в первой строке — из названия листа («19.11.26 ЗИЛАРТ», «10.09. Первый Квартал»); без года — год today, если дата не дальше полугода вперёд.
+export function tourList(text, name = '', today = '') {
+  const [head = [], , ...rows] = csv(text);
+  let d = /(\d{2})\.(\d{2})\.(20\d\d)/.exec(head[0] || ''), title;
+  if (d) title = head[0].slice(d.index + 10);
+  else {
+    const n = /^(\d{2})\.(\d{2})(?:\.(\d{2}))?\.?\s*(.*)$/.exec(name.trim());
+    if (!n || !today) return null;
+    let y = n[3] ? '20' + n[3] : today.slice(0, 4);
+    if (!n[3] && `${y}-${n[2]}-${n[1]}` > mskDay(Date.parse(today) + 183 * 864e5)) y = String(y - 1);
+    d = [, n[1], n[2], y];
+    title = /\d|ЖК/.test(head[0] || '') ? head[0].replace(/^брокер-тур\s*/i, '') : n[4];
+  }
+  const yes = (v) => (/^да/i.test(v.trim()) ? 1 : /^нет/i.test(v.trim()) ? 0 : null);
+  const came = /пришел|пришёл/i.test(head[6] || '');
+  return {
+    date: `${d[3]}-${d[2]}-${d[1]}`,
+    title: str(title.replace(/^\s*(в\s+)?/i, ''), 200),
+    // n — номер строки листа, а не графа «№»: она бывает пустой или с повторами, а n — ключ в базе
+    people: rows.flatMap(([, name = '', phone = '', office = '', by = '', tg = '', g = ''], i) => (str(name, 120) ? [{
+      n: i + 1, name: str(name, 120), phone: tel(phone), office: str(office, 80), by: str(by, 120),
+      tg: yes(tg), came: came ? yes(g) : null, note: came ? '' : str(g, 300)
+    }] : []))
+  };
+}
+
+// Телефон из листа «9375130001» / «8 937…» → «79375130001», как у сотрудников; не похоже на номер — как написано
+const tel = (v) => { const d = String(v).replace(/\D/g, ''); return d.length === 10 ? '7' + d : d.length === 11 && /^[78]/.test(d) ? '7' + d.slice(1) : str(v, 30); };
 const str = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
 const isDate = (d) => d === '' || /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().startsWith(d);
 
@@ -80,6 +116,8 @@ export default function tours(ctx) {
       const boss = canManage(u);
       const signups = all(`SELECT s.tour_id, s.user_id, s.attended, u.name, u.phone_enc FROM tour_signups s JOIN users u ON u.id = s.user_id
         ORDER BY s.at, s.rowid`);
+      // Список с листа тура: имена и явку видят все, телефоны, офис и «кто записал» — организаторы
+      const sheet = all('SELECT * FROM tour_people ORDER BY sheet, n');
       const list = all('SELECT t.*, c.name AS author FROM tours t LEFT JOIN users c ON c.id = t.created_by ORDER BY t.date, t.time, t.created_at').map((t) => {
         const people = signups.filter((s) => s.tour_id === t.id).map((s) => ({
           id: s.user_id, name: s.name || 'Без имени', mine: s.user_id === u.id,
@@ -90,7 +128,10 @@ export default function tours(ctx) {
         return {
           id: t.id, date: t.date, time: t.time, project: t.project, developer: t.developer, address: t.address, notes: t.notes,
           seats: t.seats, responsible: t.responsible, status: t.status, stage: t.stage, fromSheet: !!t.sheet_key, createdBy: t.author || '',
-          going, waiting, free: t.seats ? Math.max(0, t.seats - going.length) : null,
+          going, waiting,
+          sheet: sheet.filter((p) => p.tour_id === t.id).map((p) => ({ name: p.name, came: p.came === null ? null : !!p.came,
+            ...(boss ? { phone: ctx.cipher.decrypt(p.phone_enc) || '', office: p.office, by: p.added_by, tg: p.tg === null ? null : !!p.tg, note: p.note } : {}) })),
+          free: t.seats ? Math.max(0, t.seats - going.length) : null,
           mine: going.some((p) => p.mine) ? 'going' : waiting.some((p) => p.mine) ? 'wait' : null
         };
       });
@@ -131,6 +172,38 @@ export default function tours(ctx) {
       }
       if (added) ctx.audit(null, 'tour.import', '', `${added} из Google-таблицы`);
       return { added };
+    }),
+
+    // Списки участников с листов туров (вызывает main.js): sheets — [{ gid, text }]. Лист привязывается к туру один раз:
+    // по дате и слову из названия ЖК; нет такого тура в плане — тур заводится из листа (прошедший — со статусом «состоялся»).
+    syncTourLists: (sheets) => ctx.tx(() => {
+      let people = 0, added = 0;
+      for (const { gid, name, text } of sheets) {
+        const l = tourList(text, name, today());
+        if (!l || !isDate(l.date) || !l.people.length) continue; // пустой лист архив не стирает
+        let id = one('SELECT tour_id FROM tour_people WHERE sheet = ? LIMIT 1', gid)?.tour_id || one('SELECT id FROM tours WHERE sheet_key = ?', 'list:' + gid)?.id;
+        if (!id) {
+          // «Пэйв» в листе и «Пейв» в плане — одно и то же: сравниваем без регистра и с е вместо э/ё, по началу слова
+          const norm = (s) => s.toLowerCase().replace(/[эё]/g, 'е');
+          const words = (norm(l.title).match(/[a-zа-я0-9]{3,}/g) || []).filter((w) => !['брокер', 'групп', 'тур', 'автобусный'].includes(w)).map((w) => w.slice(0, 5));
+          id = all('SELECT id, project FROM tours WHERE date = ?', l.date).find((t) => words.some((w) => norm(t.project).includes(w)))?.id;
+        }
+        if (!id) {
+          id = 't-' + randomUUID().slice(0, 8);
+          const at = ctx.now();
+          run(`INSERT INTO tours (id, date, time, project, seats, status, stage, sheet_key, created_by, created_at, updated_at)
+            VALUES (?, ?, '', ?, 0, 'open', ?, ?, NULL, ?, ?)`, id, l.date, l.title.replace(/^ЖК\s+/i, '') || 'Брокер-тур', l.date < today() ? 'done' : '', 'list:' + gid, at, at);
+          added++;
+        }
+        run('DELETE FROM tour_people WHERE sheet = ?', gid);
+        for (const p of l.people) {
+          run(`INSERT INTO tour_people (tour_id, sheet, n, name, phone_enc, office, added_by, tg, came, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            id, gid, p.n, p.name, ctx.cipher.encrypt(p.phone), p.office, p.by, p.tg, p.came, p.note);
+          people++;
+        }
+      }
+      if (added) ctx.audit(null, 'tour.import', '', `${added} из листов туров`);
+      return { added, people };
     }),
 
     // Правка, отмена (status: 'cancelled') и возврат тура. Меньше мест, чем записано, — лишние уходят в лист ожидания.

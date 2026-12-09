@@ -62,7 +62,7 @@
 
 [tours.js](../server/src/modules/tours.js) ← [экран и цепочка тура](../app/modules/tours/README.md).
 - API: `GET/POST /api/tours`, `PATCH /api/tours/:id`, `POST/DELETE /api/tours/:id/signup`, `PUT /api/tours/:id/attendance/:user`.
-- Следом: ctx.need/tx/audit/cipher/now → `tours`, `tour_signups`, чтение `users`. Google-план подтягивает [main.js](../server/src/main.js) → `syncTours` при запуске и раз в час.
+- Следом: ctx.need/tx/audit/cipher/now → `tours`, `tour_signups`, чтение `users`. Google-план и листы туров (участники → `tour_people`) подтягивает [main.js](../server/src/main.js) → `syncTours`, `syncTourLists` при запуске и раз в час.
 - Связанные изменения: телефон из [профиля](../app/modules/profile/index.js); роль и галочки из [access](#access).
 - Проверка: [tours.test.js](../server/test/tours.test.js); схема/миграции — также [structure.test.js](../server/test/structure.test.js).
 

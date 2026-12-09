@@ -139,3 +139,38 @@ test('синхронизация с Google-таблицей: все строки
   core.createTour(aup(), { date: '', project: 'Идея', stage: 'tbd' });
   assert.throws(() => core.createTour(aup(), { date: '2026-12-20', project: 'X', stage: 'nope' }), { code: 'bad_request' });
 });
+
+test('листы туров: участники в архиве на сервере, привязка к туру плана, тур из листа, телефоны только организаторам', async () => {
+  const { core, person } = await setup();
+  const { sheetIndex, tourList } = await import('../src/modules/tours.js');
+  const aup = await person('aup@x.test', 'aup'), agent = await person('ag@x.test', 'agent');
+  // Список листов со страницы htmlview: берём только листы с датой в начале названия
+  const html = 'items.push({name: "График брокер-туров", pageUrl: "u", gid: "1"});items.push({name: "03.12.26 Скай \\"Гарден\\"", pageUrl: "u", gid: "22"});';
+  assert.deepEqual(sheetIndex(html), [{ name: '03.12.26 Скай "Гарден"', gid: '22' }]);
+  const head = (title, last) => `${title},,,,,добавлен в группу в ТГ,${last}\n№ п/п,"агент, полные ФИО",телефон агента,офис агента,кто записал,,\n`;
+  const pejv = head('Брокер-тур 06.08.2026 в ЖК Пэйв от Формы', 'пришел') + '1,Иванов Иван,9161112233,Таганский,сам,да,Да\n2,,,,,,\n3,Петров Пётр,8 916 000-11-22,Павелецкий,Иванов,нет,нет\n';
+  const old = head('Д', 'примечание') + '1,Сидорова Анна,9160001122,Новослободский,сама,да,опоздала\n';
+  // Дата из первой строки; без неё — из названия листа, год — по today
+  assert.equal(tourList(pejv).date, '2026-08-06');
+  assert.deepEqual(tourList(pejv).people.map((p) => [p.n, p.phone, p.came]), [[1, '79161112233', 1], [3, '79160001122', 0]]);
+  assert.equal(tourList(old, '19.11 ЗИЛАРТ', '2026-12-09').date, '2026-11-19');
+  assert.equal(tourList(old, '19.11 ЗИЛАРТ', '2026-12-09').people[0].note, 'опоздала');
+  assert.equal(tourList(old, '20.12 Х', '2026-01-05').date, '2025-12-20'); // дальше полугода вперёд — прошлый год
+  assert.equal(tourList(old, 'без даты', '2026-12-09'), null);
+
+  core.syncTours('Дата,Время,Статус,ЖК\n06.08.2026,10:00,состоялся,Пейв,Форма\n');
+  const sheets = [{ gid: '5', name: '06.08. Пэйв', text: pejv }, { gid: '6', name: '19.11 ЗИЛАРТ', text: old }];
+  assert.deepEqual(core.syncTourLists(sheets), { added: 1, people: 3 });
+  assert.deepEqual(core.syncTourLists(sheets), { added: 0, people: 3 }); // повторно — без дублей
+  const byDate = (u, d) => core.tours(u()).tours.filter((t) => t.date === d);
+  assert.equal(byDate(aup, '2026-08-06').length, 1); // «Пэйв» в листе = «Пейв» в плане
+  const [p] = byDate(aup, '2026-08-06');
+  assert.deepEqual(p.sheet.map((x) => [x.name, x.phone, x.came]), [['Иванов Иван', '79161112233', true], ['Петров Пётр', '79160001122', false]]);
+  assert.equal(byDate(agent, '2026-08-06')[0].sheet[0].phone, undefined);
+  assert.deepEqual(Object.keys(byDate(agent, '2026-08-06')[0].sheet[0]).sort(), ['came', 'name']);
+  const [z] = byDate(aup, '2026-11-19'); // в плане тура нет — заведён из листа, прошёл — «состоялся»
+  assert.deepEqual([z.project, z.stage, z.sheet.length], ['ЗИЛАРТ', 'done', 1]);
+  // Лист опустел — архив остаётся
+  core.syncTourLists([{ gid: '5', name: '06.08. Пэйв', text: head('Брокер-тур 06.08.2026 в ЖК Пэйв', 'пришел') }]);
+  assert.equal(byDate(aup, '2026-08-06')[0].sheet.length, 2);
+});

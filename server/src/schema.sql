@@ -119,6 +119,23 @@ CREATE TABLE IF NOT EXISTS tour_signups (
 );
 CREATE INDEX IF NOT EXISTS tour_signups_user ON tour_signups(user_id);
 
+-- Участники из листов туров Google-таблицы (у каждого тура свой лист): архив на сервере — список остаётся, даже если лист удалят.
+-- Синхронизация (modules/tours.js, syncTourLists) переписывает строки листа целиком; пустой или пропавший лист архив не трогает.
+CREATE TABLE IF NOT EXISTS tour_people (
+  tour_id TEXT NOT NULL REFERENCES tours(id) ON DELETE CASCADE,
+  sheet TEXT NOT NULL,                      -- gid листа в таблице
+  n INTEGER NOT NULL,                       -- порядок строки в листе
+  name TEXT NOT NULL,                       -- ФИО агента
+  phone_enc TEXT,                           -- телефон, зашифрован
+  office TEXT NOT NULL DEFAULT '',
+  added_by TEXT NOT NULL DEFAULT '',        -- кто записал
+  tg INTEGER,                               -- добавлен в группу в Телеграме: 1/0/NULL
+  came INTEGER,                             -- пришёл: 1/0/NULL (в старых листах колонки нет)
+  note TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (sheet, n)
+);
+CREATE INDEX IF NOT EXISTS tour_people_tour ON tour_people(tour_id);
+
 -- Презентации для клиента из лотов карты (modules/presentations.js): снимок выбранных лотов, ссылка без входа, срок 90 дней
 CREATE TABLE IF NOT EXISTS presentations (
   id TEXT PRIMARY KEY,                      -- случайный ключ ссылки (96 бит)

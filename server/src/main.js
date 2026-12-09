@@ -3,13 +3,20 @@ import { fileURLToPath } from 'node:url';
 import { openCore, production } from './env.js';
 import { createApi } from './http.js';
 import { scheduleBackups } from './backup.js';
-import { TOUR_SHEET_CSV } from './modules/tours.js';
+import { TOUR_SHEET_CSV, TOUR_SHEET_INDEX, sheetIndex, tourSheetCsv } from './modules/tours.js';
 
 const core = openCore();
 scheduleBackups(core, process.env.PA_BACKUP_DIR || fileURLToPath(new URL('../.data/backups/', import.meta.url)), +process.env.PA_BACKUP_KEEP || 14);
-// Брокер-туры: новые строки Google-плана попадают в раздел сами — при запуске и раз в час
-const syncTours = () => fetch(TOUR_SHEET_CSV, { signal: AbortSignal.timeout(60000) }).then((r) => r.ok ? r.text() : Promise.reject(new Error('http ' + r.status)))
-  .then((text) => core.syncTours(text)).catch((e) => console.error('Брокер-туры, Google-таблица:', e.message));
+// Брокер-туры: новые строки Google-плана и списки участников с листов туров попадают в раздел сами — при запуске и раз в час
+const get = (url) => fetch(url, { signal: AbortSignal.timeout(60000) }).then((r) => r.ok ? r.text() : Promise.reject(new Error('http ' + r.status)));
+const syncTours = async () => {
+  try {
+    core.syncTours(await get(TOUR_SHEET_CSV));
+    const sheets = [];
+    for (const { gid, name } of sheetIndex(await get(TOUR_SHEET_INDEX))) sheets.push({ gid, name, text: await get(tourSheetCsv(gid)) });
+    core.syncTourLists(sheets);
+  } catch (e) { console.error('Брокер-туры, Google-таблица:', e.message); }
+};
 syncTours();
 setInterval(syncTours, 60 * 60 * 1000).unref();
 const port = +process.env.PORT || 8790;
