@@ -12,5 +12,17 @@ export default {
     const { watchClicks } = await import('../../core/track.js');
     const frame = root.querySelector('iframe');
     frame.addEventListener('load', () => watchClicks(frame.contentDocument, () => 'karta'));
+    // ЖК, выбранный в поиске на главной: номер в sessionStorage (pa.karta.open) и сигнал pa:karta-open.
+    // Окно карты живёт между переходами, поэтому ждём её скриптов (kartaOpen из app.js), а не перезагружаем
+    const openPending = () => {
+      let id = null;
+      try { id = JSON.parse(sessionStorage.getItem('pa.karta.open')); sessionStorage.removeItem('pa.karta.open'); } catch {}
+      if (id == null) return;
+      const until = Date.now() + 30000;
+      const tick = () => { const w = frame.contentWindow; if (w?.kartaOpen) w.kartaOpen(id); else if (Date.now() < until) setTimeout(tick, 200); };
+      tick();
+    };
+    window.addEventListener('pa:karta-open', openPending);
+    openPending();
   }
 };

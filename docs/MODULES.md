@@ -12,6 +12,7 @@
 | Блок → точка входа | Следующий блок | Данные и права | Проверка |
 |---|---|---|---|
 | [Вход](../app/modules/login/index.js) | [auth](#auth) — пароль/код; [users](#users) — заявка на доступ | Неавторизованный пользователь; почта через ядро | [core.test.js](../server/test/core.test.js), [mail.test.js](../server/test/mail.test.js) |
+| [Главная](../app/modules/dashboard/index.js) | [tours](#tours) — `/api/tours` (ближайшие, запись/отмена, явка у организаторов); [duty](#duty) — `/api/duty`; [deals](#deals) — `/api/deals/recent`; поиск ЖК — `karta/data/karta.json` → `pa.karta.open` / `pa:karta-open` → [карта](../app/modules/karta/README.md) (`kartaOpen`); разделы — [каталог](../app/core/catalog.js) | Блоки и поиск — только по `me.modules`; статистика сборки — ссылкой, без цифр | [structure.test.js](../server/test/structure.test.js), [duty.test.js](../server/test/duty.test.js), [deals.test.js](../server/test/deals.test.js); UI под ролями, телефон, тёмная тема |
 | [Профиль](../app/modules/profile/index.js) | [auth](#auth) — пароль/телефон | Только свой профиль | [core.test.js](../server/test/core.test.js) |
 | [Центр управления](../app/modules/control/index.js) | [access](#access); вкладка источников — [сборка](#legacy) | Владелец; роли, сотрудники, галочки | [core.test.js](../server/test/core.test.js) |
 | [Консоль](../app/modules/dev-console/index.js) | [users](#users) — сотрудники; [activity](#activity) — статистика | Доступ к dev-console; ограничения выдачи ролей | [core.test.js](../server/test/core.test.js) |
@@ -64,7 +65,23 @@
 - API: `GET/POST /api/tours`, `PATCH /api/tours/:id`, `POST/DELETE /api/tours/:id/signup`, `PUT /api/tours/:id/attendance/:user`.
 - Следом: ctx.need/tx/audit/cipher/now → `tours`, `tour_signups`, чтение `users`. Google-план и листы туров (участники → `tour_people`) подтягивает [main.js](../server/src/main.js) → `syncTours`, `syncTourLists` при запуске и раз в час.
 - Связанные изменения: телефон из [профиля](../app/modules/profile/index.js); роль и галочки из [access](#access).
+- Обратная связь: ответ `/api/tours` читает и [главная](../app/modules/dashboard/index.js) (`going`, `sheet`, `mine`, `free`, `canManage`) — при смене полей проверить её.
 - Проверка: [tours.test.js](../server/test/tours.test.js); схема/миграции — также [structure.test.js](../server/test/structure.test.js).
+
+### duty
+
+[duty.js](../server/src/modules/duty.js) ← [главная](../app/modules/dashboard/index.js).
+- API: `GET /api/duty` — дежурный сейчас и следующая смена (по Москве), с доступом к разделу `duty`.
+- Следом: Google-таблица «График дежурств» → [main.js](../server/src/main.js) `syncDuty` при запуске и раз в 15 минут → память процесса (в базу не пишется); разбор CSV — `csv` в [kit.js](../server/src/kit.js).
+- Связанные изменения: раздел «График дежурств» остаётся в сборке и читает ту же таблицу сам.
+- Проверка: [duty.test.js](../server/test/duty.test.js).
+
+### deals
+
+[deals.js](../server/src/modules/deals.js) ← [главная](../app/modules/dashboard/index.js).
+- API: `GET /api/deals/recent` — последние сделки и число за 30 дней, с доступом к разделу `deals`. Наружу только `zk`, `square`, `price`: агенты, консультант, комиссия и клиент не отдаются (решение владельца 2026-12-09).
+- Следом: файл данных сборки `app/legacy/assets/deals-*.js` (тот же, что у раздела «Подтверждённые сделки»); читается при первом запросе и заново — только после обновления сборки. Срывы и закрепления не входят (по `alias` статуса).
+- Проверка: [deals.test.js](../server/test/deals.test.js) — в том числе, что лишние поля не уходят.
 
 ### presentations
 
@@ -75,7 +92,7 @@
 
 ## Legacy
 
-Главная, старые студии, КВ, контакты, статистика, сделки, аренда, дежурства, рейтинг,
+Старые студии, КВ, контакты, статистика, сделки, аренда, дежурства, рейтинг,
 бриф, рассрочки, без ПВ, консультации и источники — строки `legacy` в [catalog.js](../app/core/catalog.js).
 Путь: каталог → [оболочка](../app/core/main.js) → [legacy.js](../app/core/legacy.js) → готовая сборка `app/legacy/`.
 Допуск: ядро + [http.js](../server/src/http.js); связи отдельных файлов данных с разделами — `LEGACY_DATA` в каталоге.
@@ -87,7 +104,7 @@
 | Изменение | Кого проверить следующим |
 |---|---|
 | [catalog.js](../app/core/catalog.js) | Оболочка → legacyRole → допуски ядра → миграции стартовых галочек → structure/core tests |
-| [ctx/core.js](../server/src/core.js) | Все шесть серверных модулей выше → HTTP → core/tours/structure tests |
+| [ctx/core.js](../server/src/core.js) | Все восемь серверных модулей выше → HTTP → core/tours/structure tests |
 | [ui.js](../app/core/ui.js) | Экраны, импортирующие изменённый помощник; поиск имени через rg → тексты ошибок → UI |
 | [http.js](../server/src/http.js) | Все API и статические данные карты/сборки → core tests; транспорт не переносить в бизнес-модули |
 | [schema.sql](../server/src/schema.sql) | Миграция для существующей базы → модули, читающие таблицу → их тесты |

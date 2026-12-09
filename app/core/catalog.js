@@ -26,7 +26,7 @@ export const roleTitle = (r) => ROLES[r]?.title || r;
 // group — блок меню, sub — подзаголовок внутри «Инструментов» (как в сборке).
 // group: 'control' — вкладка центра управления: в меню её нет, открывает только владелец (см. OWNER_ONLY).
 export const MODULES = [
-  { id: 'dashboard', title: 'Главная', group: 'main', legacy: 'dashboard' },
+  { id: 'dashboard', title: 'Главная', group: 'main' }, // свой раздел: app/modules/dashboard (сводка дня по галочкам доступа)
   { id: 'studio', title: 'Студия сторис 3.0', group: 'main' }, // свой раздел: app/modules/studio (обе студии в одной)
   { id: 'promo', title: 'Студия сторис 2.0', group: 'main', legacy: 'promo' },
   { id: 'stories', title: 'Студия сторис', group: 'main', legacy: 'stories' },
@@ -61,7 +61,7 @@ export const PAGES = ['profile', CONTROL_ID];
 // Стартовые галочки (до первых изменений в центре управления) повторяют, кому сборка ПРОСТОРа показывала раздел.
 const AGENT = ['dashboard', 'studio', 'promo', 'tours', 'dev-contacts', 'stats', 'deals', 'rental', 'duty', 'erz'];
 export const DEFAULT_ACCESS = {
-  agent: AGENT,
+  agent: [...AGENT, 'karta'], // карта новостроек агентам — решение владельца 2026-12-09
   consultant: [...AGENT, 'consult-dash'],
   rop: [...MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id), 'calculator'], // калькулятор был у РОПа разделом сборки
   aup: ['dashboard', 'tours']

@@ -18,6 +18,8 @@
 | Данные каталога/фидов | [karta-sync.js](../../../server/src/karta-sync.js) → feeds/gal/media; каталог ЖК проверять отдельно |
 | Фото с сайтов | [karta-photos.js](../../../server/src/karta-photos.js) → media и список фото → feeds.js |
 
+Из оболочки: `kartaBack` / `kartaHome` (свайп, логотип) и `kartaOpen(id)` — страница ЖК по номеру `it.i`; её зовёт [index.js](index.js) по `sessionStorage['pa.karta.open']` и сигналу `pa:karta-open` от поиска на [главной](../dashboard/index.js).
+
 Обратные связи: изменение `F`, `selected`, `map`, `openPage/closePage` проверить в feeds.js и tools.js;
 изменение полей фида — в синхронизации, фильтрах, карте и карточке ЖК. Это существующая связанность, не независимые ES-модули.
 Большие `app.js`, `feeds.js` и page.html читать по найденным функциям, не целиком.

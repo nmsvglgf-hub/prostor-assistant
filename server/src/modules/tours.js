@@ -2,7 +2,7 @@
 // сам записывается и отменяет запись. Одна запись на сотрудника (ключ в базе), лимит мест, лист ожидания, отметка явки.
 // Кто едет, а кто ждёт — считается по порядку записи (см. tour_signups в schema.sql), поэтому отмена сама поднимает следующего.
 import { randomUUID } from 'node:crypto';
-import { CoreError, mskDay } from '../kit.js';
+import { CoreError, mskDay, csv } from '../kit.js';
 
 // Роли, которые создают туры и видят телефоны записавшихся (решение владельца 2026-12-08)
 export const TOUR_MANAGERS = ['aup', 'consultant', 'developer'];
@@ -10,22 +10,6 @@ const MAX_SEATS = 500;
 const STAGES = ['', 'tbd', 'agreed', 'done'];
 // План в Google-таблице: сервер сам забирает его при запуске и раз в час (main.js) и добавляет только новые строки
 export const TOUR_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/1L9WhfNccurYFQLSk2pkwr8vkIKsmjNGZ-HaJ8LFbrkY/export?format=csv&gid=1095435533';
-
-// CSV: поля в кавычках могут содержать запятые и переносы строк
-export function csv(s) {
-  const rows = [[]];
-  let f = '', q = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (q) { if (c !== '"') f += c; else if (s[i + 1] === '"') { f += '"'; i++; } else q = false; }
-    else if (c === '"') q = true;
-    else if (c === ',') { rows.at(-1).push(f); f = ''; }
-    else if (c === '\n') { rows.at(-1).push(f); f = ''; rows.push([]); }
-    else if (c !== '\r') f += c;
-  }
-  rows.at(-1).push(f);
-  return rows;
-}
 
 // Строки плана (Дата, Время, Статус, ЖК, Застройщик, Лимит, Контакт организатора, Сопровождающий) → туры.
 // Без даты — «в проработке». Опечатка в годе («0202») — год предыдущей строки: план идёт по порядку. Шапка и пустые строки пропускаются.

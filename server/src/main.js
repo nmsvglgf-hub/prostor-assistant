@@ -4,6 +4,7 @@ import { openCore, production } from './env.js';
 import { createApi } from './http.js';
 import { scheduleBackups } from './backup.js';
 import { TOUR_SHEET_CSV, TOUR_SHEET_INDEX, sheetIndex, tourSheetCsv } from './modules/tours.js';
+import { DUTY_SHEET_CSV } from './modules/duty.js';
 
 const core = openCore();
 scheduleBackups(core, process.env.PA_BACKUP_DIR || fileURLToPath(new URL('../.data/backups/', import.meta.url)), +process.env.PA_BACKUP_KEEP || 14);
@@ -19,6 +20,10 @@ const syncTours = async () => {
 };
 syncTours();
 setInterval(syncTours, 60 * 60 * 1000).unref();
+// Дежурства для главной: таблицу правят руками перед субботой — сверяемся чаще, раз в 15 минут
+const syncDuty = () => get(DUTY_SHEET_CSV).then((t) => core.syncDuty(t)).catch((e) => console.error('Дежурства, Google-таблица:', e.message));
+syncDuty();
+setInterval(syncDuty, 15 * 60 * 1000).unref();
 const port = +process.env.PORT || 8790;
 // fileURLToPath, а не .pathname: в пути могут быть русские буквы
 const app = fileURLToPath(new URL('../../app/', import.meta.url));

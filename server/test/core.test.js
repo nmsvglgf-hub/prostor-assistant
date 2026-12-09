@@ -133,7 +133,8 @@ test('переход со старых «уровней» на галочки с
   db.exec("CREATE TABLE module_levels (module TEXT PRIMARY KEY, role TEXT NOT NULL); INSERT INTO module_levels VALUES ('stats', 'rop'), ('brief', 'consultant'), ('karta', 'developer')");
   createCore({ db, dataKey: randomBytes(32).toString('base64'), mail: async () => {} });
   const rows = db.prepare("SELECT role, module FROM role_modules WHERE module IN ('stats', 'brief', 'karta') ORDER BY module, role").all().map((r) => `${r.module}:${r.role}`);
-  assert.deepEqual(rows, ['brief:consultant', 'brief:rop', 'stats:rop']);
+  // karta:agent — шаг 9: карту агентам открыли позже (решение владельца 2026-12-09)
+  assert.deepEqual(rows, ['brief:consultant', 'brief:rop', 'karta:agent', 'stats:rop']);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'module_levels'").get().n, 0);
   // Повторный запуск ничего не перезаписывает, даже если владелец снял все галочки
   db.exec('DELETE FROM role_modules');

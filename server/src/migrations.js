@@ -58,7 +58,10 @@ export const MIGRATIONS = [
   (db) => {
     if (!hasColumn(db, 'tours', 'stage')) db.exec("ALTER TABLE tours ADD COLUMN stage TEXT NOT NULL DEFAULT ''");
     if (!hasColumn(db, 'tours', 'sheet_key')) db.exec('ALTER TABLE tours ADD COLUMN sheet_key TEXT');
-  }
+  },
+
+  // 9. Карта новостроек открыта агентам (решение владельца 2026-12-09): поиск ЖК с главной ведёт в карту
+  (db) => { db.exec("INSERT OR IGNORE INTO role_modules SELECT id, 'karta' FROM roles WHERE id = 'agent'"); }
 ];
 
 export function migrate(db) {

@@ -16,3 +16,19 @@ export const lockDuration = (lockouts) => Math.min(LOCK_MS * 2 ** Math.max(0, lo
 // День по Москве (UTC+3, без перехода на летнее время) — для всех отчётов
 export const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
 export const mskDay = (ts) => new Date(ts + MSK_OFFSET_MS).toISOString().slice(0, 10);
+
+// CSV: поля в кавычках могут содержать запятые и переносы строк
+export function csv(s) {
+  const rows = [[]];
+  let f = '', q = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) { if (c !== '"') f += c; else if (s[i + 1] === '"') { f += '"'; i++; } else q = false; }
+    else if (c === '"') q = true;
+    else if (c === ',') { rows.at(-1).push(f); f = ''; }
+    else if (c === '\n') { rows.at(-1).push(f); f = ''; rows.push([]); }
+    else if (c !== '\r') f += c;
+  }
+  rows.at(-1).push(f);
+  return rows;
+}

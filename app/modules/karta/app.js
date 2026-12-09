@@ -666,6 +666,8 @@ window.kartaBack = () => {
   return changed;
 };
 window.kartaHome = () => { for (let i = 0; i < 10 && window.kartaBack(); i++); };
+// Открыть страницу ЖК по номеру (поиск на главной → karta/index.js); false — такого ЖК нет
+window.kartaOpen = (id) => { const it = BYID.get(id); if (!it) return false; window.kartaHome(); select(it); openPage(it); return true; };
 document.querySelector('.top .logo')?.addEventListener('click', () => window.kartaHome());
 
 apply();
