@@ -31,7 +31,7 @@ export const MODULES = [
   { id: 'promo', title: 'Студия сторис 2.0', group: 'main', legacy: 'promo' },
   { id: 'stories', title: 'Студия сторис', group: 'main', legacy: 'stories' },
   { id: 'tours', title: 'Брокер-туры', group: 'main' },
-  { id: 'calculator', title: 'Ипотечный калькулятор', group: 'main', legacy: 'calculator' },
+  { id: 'calculator', title: 'Ипотечный калькулятор', group: 'main' }, // свой раздел: app/modules/calculator (расчёт — core/mortgage.js)
   { id: 'commission', title: 'КВ застройщиков', group: 'main', legacy: 'commission' },
   { id: 'dev-contacts', title: 'Контакты застройщиков', group: 'main', legacy: 'dev-contacts' },
   { id: 'stats', title: 'Статистика продаж', group: 'main', legacy: 'stats' },
@@ -63,7 +63,7 @@ const AGENT = ['dashboard', 'studio', 'promo', 'tours', 'dev-contacts', 'stats',
 export const DEFAULT_ACCESS = {
   agent: AGENT,
   consultant: [...AGENT, 'consult-dash'],
-  rop: MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id),
+  rop: [...MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id), 'calculator'], // калькулятор был у РОПа разделом сборки
   aup: ['dashboard', 'tours']
 };
 

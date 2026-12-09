@@ -107,6 +107,7 @@ flowchart LR
 | [ui.js](../app/core/ui.js) | Экраны → API/ошибки/форматирование; обратных потребителей найти по имени изменяемого экспорта |
 | [legacy.js](../app/core/legacy.js) | Оболочка → окна сборки → каталог/роль и [track.js](../app/core/track.js) |
 | [drops.js](../app/core/drops.js), [icons.js](../app/core/icons.js), [app.css](../app/core/app.css), [cube-theme.css](../app/core/cube-theme.css) | Оболочка/экраны/iframe → оформление, события и анимации |
+| [mortgage.js](../app/core/mortgage.js) | Экран калькулятора → чистый ипотечный расчёт; формулы закреплены [mortgage.test.js](../server/test/mortgage.test.js) |
 | [main.js сервера](../server/src/main.js), [env.js](../server/src/env.js) | Конфигурация → core + HTTP + [backup.js](../server/src/backup.js); секретные файлы не читать |
 | [crypto.js](../server/src/crypto.js), [kit.js](../server/src/kit.js), [mail.js](../server/src/mail.js) | Ядро/серверные модули → шифрование, ошибки/время, отправка писем |
 | [admin.js](../server/src/admin.js), [seed.js](../server/src/seed.js), [pages.sh](../tools/pages.sh) | Служебные команды → та же конфигурация/ядро или отдельное демо; запускать только в рамках соответствующей задачи |

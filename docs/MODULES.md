@@ -16,6 +16,7 @@
 | [Центр управления](../app/modules/control/index.js) | [access](#access); вкладка источников — [сборка](#legacy) | Владелец; роли, сотрудники, галочки | [core.test.js](../server/test/core.test.js) |
 | [Консоль](../app/modules/dev-console/index.js) | [users](#users) — сотрудники; [activity](#activity) — статистика | Доступ к dev-console; ограничения выдачи ролей | [core.test.js](../server/test/core.test.js) |
 | [Брокер-туры](../app/modules/tours/index.js) | [Цепочка тура](../app/modules/tours/README.md) → [tours](#tours) | Организаторы создают; сотрудники записываются | [tours.test.js](../server/test/tours.test.js) |
+| [Ипотечный калькулятор](../app/modules/calculator/index.js) | [Формулы и связи](../app/modules/calculator/README.md) → расчёт [mortgage.js](../app/core/mortgage.js) в ядре | Без сервера; условия в localStorage браузера | [mortgage.test.js](../server/test/mortgage.test.js) — сверка с calcus.ru |
 | [Студия 3.0](../app/modules/studio/index.js) | [Карта студии](../app/modules/studio/README.md) → анкета/модель/движок | Проект в IndexedDB браузера, серверного сохранения нет | UI: сохранение, PNG, ZIP; [structure.test.js](../server/test/structure.test.js) проверяет подключение |
 | [Карта новостроек](../app/modules/karta/index.js) | [Карта зависимостей](../app/modules/karta/README.md) → скрипты/фиды | Допуск к статическим данным через [http.js](../server/src/http.js) | [karta.test.js](../server/test/karta.test.js), UI карты |
 
@@ -74,7 +75,7 @@
 
 ## Legacy
 
-Главная, старые студии, калькулятор, КВ, контакты, статистика, сделки, аренда, дежурства, рейтинг,
+Главная, старые студии, КВ, контакты, статистика, сделки, аренда, дежурства, рейтинг,
 бриф, рассрочки, без ПВ, консультации и источники — строки `legacy` в [catalog.js](../app/core/catalog.js).
 Путь: каталог → [оболочка](../app/core/main.js) → [legacy.js](../app/core/legacy.js) → готовая сборка `app/legacy/`.
 Допуск: ядро + [http.js](../server/src/http.js); связи отдельных файлов данных с разделами — `LEGACY_DATA` в каталоге.
