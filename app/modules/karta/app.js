@@ -371,13 +371,15 @@ function select(it, fly){
   // После отрисовки карточки (и её версии из feeds.js) — убрать ЖК из-под неё
   // Из списка и с маркера — один плавный перелёт сразу после отрисовки карточки, в центр свободной от неё части карты.
   // С маркера — через 1,5 с (сначала видно карточку, карта не дёргается под курсором); из списка — сразу.
-  // Масштаб только приближается до среднего: отдаление воспринималось как рывок. Перерисовка того же ЖК карту не двигает.
+  // Масштаб только приближается: до среднего, а если уже ближе — на шаг, до уровня домов (отдаление воспринималось как рывок).
+  // fly не задан — перерисовка (переключатель «Выгода», восстановление из ссылки): карту не двигаем.
+  // Повторный клик по уже выбранному ЖК тоже приближает — раньше он молча ничего не делал.
   clearTimeout(flyTimer);
-  const go = () => { if (selected === it) map.setView([it.la, it.lo], Math.max(map.getZoom(), MID_ZOOM), { offset:freeOffset() }); };
-  if (fly) requestAnimationFrame(go); else if (prev !== it) flyTimer = setTimeout(go, FLY_DELAY);
+  const go = () => { if (selected === it) { const z = map.getZoom(); map.setView([it.la, it.lo], z < MID_ZOOM ? MID_ZOOM : Math.max(z, Math.min(z + 1, NEAR_ZOOM)), { offset:freeOffset() }); } };
+  if (fly) requestAnimationFrame(go); else if (fly === false) flyTimer = setTimeout(go, FLY_DELAY);
 }
-// Средний масштаб: видно ЖК, соседние дома и ближайшее метро
-const MID_ZOOM = 14;
+// Средний масштаб: видно ЖК, соседние дома и ближайшее метро; ближний — отдельные дома
+const MID_ZOOM = 14, NEAR_ZOOM = 16;
 const FLY_DELAY = 1500;
 let flyTimer = 0;
 // Сотрудник сам двигает карту, пока ждёт перелёта, — перелёт отменяется
@@ -536,7 +538,7 @@ for (const [key, ids] of [['pmin', ['pmin', 'pmin2']], ['pmax', ['pmax', 'pmax2'
 }
 let qt; $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { F.q = $('q').value.trim().toLowerCase().replace(/ё/g, 'е'); apply(); }, 200); });
 $('showFee').checked = showFee;
-$('showFee').onchange = () => { showFee = $('showFee').checked; store.set('showFee', showFee ? '1' : '0'); if (selected) select(selected, false); };
+$('showFee').onchange = () => { showFee = $('showFee').checked; store.set('showFee', showFee ? '1' : '0'); if (selected) select(selected); };
 // Переключатели «Есть» (ПВ от застройщика, видовые квартиры)
 $('dbody').addEventListener('change', e => { const k = e.target.dataset.t; if (!k) return; F[k].clear(); if (e.target.checked) F[k].add('yes'); apply(); });
 

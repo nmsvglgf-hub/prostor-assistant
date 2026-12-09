@@ -1124,7 +1124,7 @@
       showFee = !showFee; try { store.set('showFee', showFee ? '1' : '0'); } catch (e) {}
       if (cb) cb.checked = showFee; sync();
       // Р-149: перерисовать карточку на карте и открытую страницу ЖК (она могла открыться из списка без выбора на карте)
-      if (selected) select(selected, false);
+      if (selected) select(selected);
       const pg = document.getElementById('page'), cur = window.KARTA_PAGE_IT || selected;
       if (pg && !pg.hidden && cur) {
         const top = pg.scrollTop, fl = window.KARTA_FLAT, hadFlat = !!document.querySelector('.fp'), fpTop = document.querySelector('.fp')?.scrollTop || 0;
@@ -1219,7 +1219,7 @@
         if (st.c) map.setView([st.c[0], st.c[1]], st.c[2], { animate: false });
         if (st.ann) document.getElementById('modeAnn')?.click();
         const it = st.sel != null ? ITEMS.find((x) => x.i === st.sel) : null;
-        if (it) { select(it, false); if (st.pg) { if (st.fl) window.KARTA_PENDING_FLAT = st.fl; openPage(it); } }
+        if (it) { select(it); if (st.pg) { if (st.fl) window.KARTA_PENDING_FLAT = st.fl; openPage(it); } }
       }
     } catch (e) { console.warn('Состояние карты не восстановлено', e); }
     restoring = false; save();
