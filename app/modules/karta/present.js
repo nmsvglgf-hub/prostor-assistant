@@ -131,6 +131,8 @@
     const label = b.textContent; b.disabled = true;
     try {
       if (act === 'link') {
+        // Демо на GitHub Pages: сервера нет, ссылку сохранить негде
+        if (location.hostname.endsWith('.github.io')) throw new Error('В демо-версии ссылку для клиента сохранить негде — она создаётся в рабочем ассистенте. Здесь можно скачать PDF.');
         b.textContent = 'Сохраняем…';
         const r = await fetch('/api/karta/presentations', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ title: form.title, client: form.client, contacts: form.contacts,
