@@ -8,7 +8,7 @@ import { syncErz, snapshots, readStatus, num, pubDate, nextRunIn, DAY_MS } from 
 
 const KEYS = { 143443001: 'msk', 143449001: 'mo', 0: 'rf' };
 const dev = (i, key = 143443001, extra = {}) => ({ id: 1000 + i, name: 'Застройщик ' + i, place: i, rfPlace: i + 2, upDown: '+1', coefficientRating: '50', square: 100000 - i,
-  regionPercent: '1.5', rating: '4.50', orgType: 'БРЕНД', urlId: 'z-' + i, region: { id: key }, delay: { deadlinePercent: '0', deadlineSquare: 0, months: '0' }, counts: { gk: 3 }, ...extra });
+  regionPercent: '1.5', rating: '4.50', orgType: 'БРЕНД', urlId: 'z-' + i, region: { id: key }, delay: { deadlinePercent: '0', deadlineSquare: 0, months: '0' }, counts: { gk: 3, md: 7, developers: 2 }, address: 'г.Москва', ...extra });
 const DATES = [{ id: 261101, text: '01.11.2026' }, { id: 261201, text: '01.12.2026' }, { id: 261001, text: '01.10.2026' }, { id: 231201, text: '01.12.2023' }, { id: 1, text: 'мусор' }];
 
 // Подставной ЕРЗ: total строк на территорию, страницы min..max включительно; over — подмена ответа по номеру запроса
@@ -234,6 +234,9 @@ test('API раздела: срезы — только с допуском erz, �
   const r = await core.erzRating(agent, 'mo'); // у агента раздел открыт по стартовым галочкам
   assert.deepEqual(r.slices.map((s) => s.date), ['2026-10-01', '2026-11-01', '2026-12-01']);
   assert.equal(r.slices[2].rows.length, 105);
+  // Адрес и счётчики (домов, юрлиц) берутся из сохранённого ответа ЕРЗ (raw)
+  const row = Object.fromEntries(r.fields.map((f, i) => [f, r.slices[2].rows[0][i]]));
+  assert.deepEqual([row.name, row.addr, row.houses, row.group], ['Застройщик 1', 'г.Москва', 7, 2]);
   assert.equal(r.status.failed, false);
   assert.equal('lastError' in r.status, false);
   assert.deepEqual((await core.erzRating(agent, 'rf')).slices.map((s) => s.rows.length), [100, 100, 100]);

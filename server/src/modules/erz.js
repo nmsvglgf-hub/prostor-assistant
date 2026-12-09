@@ -5,7 +5,10 @@ import { CoreError } from '../kit.js';
 import { ERZ_DIR, TERRITORIES, snapshots, readStatus, syncErz } from '../erz-sync.js';
 
 // Строки отдаются массивами в этом порядке полей — так срезы за три года весят в разы меньше
-export const ERZ_FIELDS = ['id', 'name', 'place', 'rf', 'change', 'm2', 'share', 'rating', 'delayM2', 'delayPct', 'delayMon', 'zk', 'type', 'url'];
+export const ERZ_FIELDS = ['id', 'name', 'place', 'rf', 'change', 'm2', 'share', 'rating', 'delayM2', 'delayPct', 'delayMon', 'zk', 'type', 'url', 'addr', 'houses', 'group'];
+// Адрес и счётчики (домов, юрлиц в группе) — из сохранённого ответа ЕРЗ: строка raw[i] — та же, что rows[i]
+const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
+const extra = (x) => ({ addr: typeof x?.address === 'string' ? x.address.slice(0, 200) : null, houses: count(x?.counts?.md), group: count(x?.counts?.developers) });
 
 export default (ctx) => {
   const dir = ctx.erz?.dir || ERZ_DIR;
@@ -24,7 +27,7 @@ export default (ctx) => {
         territories: Object.entries(TERRITORIES).map(([id, t]) => ({ id, title: t.title })),
         // Сотруднику — только понятное: когда обновилось и удалась ли последняя попытка, без текста ошибки
         status: { lastSuccessAt: st.lastSuccessAt || null, lastAttemptAt: st.lastAttemptAt || null, failed: st.status === 'error' },
-        slices: slices.map((s) => ({ date: s.publicationDate, fetchedAt: s.fetchedAt, total: s.totalCount, rows: s.rows.map((r) => ERZ_FIELDS.map((f) => r[f] ?? null)) }))
+        slices: slices.map((s) => ({ date: s.publicationDate, fetchedAt: s.fetchedAt, total: s.totalCount, rows: s.rows.map((r, i) => { const row = { ...extra(s.raw?.[i]?.id === r.id ? s.raw[i] : null), ...r }; return ERZ_FIELDS.map((f) => row[f] ?? null); }) }))
       };
     },
     async erzStatus(user) {
