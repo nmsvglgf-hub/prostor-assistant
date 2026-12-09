@@ -1181,6 +1181,16 @@
     inp.addEventListener('click', (e) => e.stopPropagation());
   })();
 
+  // ——— Страница ЖК по ссылке без карты под ней (page.html → html.zk-only) ———
+  // Карта показывается, когда со страницы ушли («← К карте», «Показать на карте», Esc) или страница не открылась.
+  // Обёртка ставится до восстановления состояния: кнопка «← К карте» запоминает closePage в момент открытия страницы.
+  (function zkOnly() {
+    const h = document.documentElement; if (!h.classList.contains('zk-only') || typeof closePage !== 'function') return;
+    const off = () => { if (!h.classList.contains('zk-only')) return; h.classList.remove('zk-only'); dispatchEvent(new Event('resize')); };
+    const cp = closePage; closePage = function () { off(); return cp.apply(this, arguments); };
+    setTimeout(() => { if (document.getElementById('page').hidden) off(); }); // после восстановления (keepState ниже)
+  })();
+
   // ——— Состояние карты не сбрасывается (Р-127) ———
   // Фильтры, поиск, положение карты, выбранный ЖК и открытая страница ЖК пишутся в адрес (#s=…) и в память браузера.
   // «Открыть отдельно» передаёт адрес с состоянием, а при повторном открытии раздела карта продолжает с того же места.
