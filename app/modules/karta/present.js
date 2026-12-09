@@ -80,6 +80,8 @@
   const st = document.createElement('style');
   st.textContent = [
     '.pr-fab{position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:3100;border:0;border-radius:999px;background:var(--orange);color:#fff;font:inherit;font-weight:700;font-size:14px;padding:10px 16px;box-shadow:var(--shadow);cursor:pointer;display:inline-flex;gap:8px;align-items:center}',
+    // Кнопка в шапке карты — видна всегда; плавающая остаётся только на телефоне поверх страницы ЖК (она закрывает шапку)
+    '.pr-top{position:static;box-shadow:none;height:32px;padding:0 12px;font-size:13px;flex:none}.pr-pan.at-top{bottom:auto;left:auto;right:max(12px,env(safe-area-inset-right,0px))}',
     '.pr-fab i{font-style:normal;background:#fff;color:var(--ink);border-radius:999px;padding:0 8px;font-size:12.5px}',
     '.pr-pan{position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:3100;width:min(400px,calc(100vw - 24px));max-height:min(72vh,640px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:22px;box-shadow:var(--shadow);padding:16px;display:grid;gap:10px}',
     '.pr-pan h3{margin:0;font-size:17px}.pr-pan p{margin:0;font-size:12.5px;color:var(--muted)}',
@@ -98,10 +100,13 @@
   const fab = document.createElement('button'); fab.type = 'button'; fab.className = 'pr-fab'; fab.hidden = true;
   const pan = document.createElement('div'); pan.className = 'pr-pan'; pan.hidden = true; pan.setAttribute('role', 'dialog'); pan.setAttribute('aria-label', 'Презентация для клиента');
   document.body.append(pan, fab);
+  const top = document.createElement('button'); top.type = 'button'; top.className = 'pr-fab pr-top';
+  const sp = document.querySelector('header.top .sp'); if (sp) sp.after(top); else top.hidden = true;
+  const phonePage = () => matchMedia('(max-width:640px)').matches && document.getElementById('page')?.hidden === false;
   let link = '';
   function sync() {
-    fab.hidden = !L.length && pan.hidden;
-    fab.innerHTML = 'Презентация <i>' + L.length + '</i>';
+    fab.hidden = sp ? !phonePage() : !L.length && pan.hidden;
+    fab.innerHTML = top.innerHTML = 'Презентация <i>' + L.length + '</i>';
     document.querySelectorAll('[data-pkey]').forEach((b) => { const on = P.has(b.dataset.pkey); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? (b.dataset.short ? '✓' : '✓ В презентации') : (b.dataset.short ? '+ В презентацию' : '+ Добавить в презентацию'); });
     if (!pan.hidden) draw();
   }
@@ -120,7 +125,12 @@
       + (link ? '<div class="pr-link"><input type="text" readonly value="' + esc(link) + '" aria-label="Ссылка для клиента"><a class="btn" href="' + esc(link) + '" target="_blank" rel="noopener">Открыть</a></div><p>Ссылка скопирована. Открывается без входа, действует 90 дней; комиссия и пометки для агентов в неё не попадают.</p>' : '')
       + '<div class="pr-acts"><button class="btn ghost" type="button" data-act="clear"' + (L.length ? '' : ' disabled') + '>Очистить</button><button class="btn ghost" type="button" data-act="close">Свернуть</button></div>';
   }
-  fab.onclick = () => { pan.hidden = !pan.hidden; sync(); };
+  // Из шапки панель открывается под ней справа, с плавающей кнопки — над ней слева
+  const open = (b) => { pan.hidden = !pan.hidden; const atTop = b === top; pan.classList.toggle('at-top', atTop);
+    pan.style.top = atTop ? top.closest('header').getBoundingClientRect().bottom + 8 + 'px' : ''; sync(); };
+  fab.onclick = () => open(fab); top.onclick = () => open(top);
+  // Страница ЖК открылась/закрылась — на телефоне показать/убрать плавающую кнопку
+  const pg = document.getElementById('page'); if (pg) new MutationObserver(() => sync()).observe(pg, { attributes: true, attributeFilter: ['hidden'] });
   pan.addEventListener('input', (e) => { const f = e.target.dataset.f; if (f) form[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; });
   pan.addEventListener('click', async (e) => {
     const del = e.target.closest('[data-del]'); if (del) { L.splice(+del.dataset.del, 1); link = ''; save(); return; }
