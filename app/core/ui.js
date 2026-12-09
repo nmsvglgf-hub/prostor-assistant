@@ -13,6 +13,8 @@ async function demoApi(path, method) {
   if (path.startsWith('/api/dev/stats')) return { now: Date.now(), active: 0, users: [], modules: [], daily: [] };
   if (path.startsWith('/api/dev/users/')) return { user: me, modules: [], top: [], recent: [] };
   if (path === '/api/control') return { roles, access: DEFAULT_ACCESS, log: [] };
+  // Рейтинг ЕРЗ (публичные данные) — снимок, который tools/pages.sh кладёт в демо
+  if (path.startsWith('/api/erz/')) return fetch(`/data/erz-${path.slice(9)}.json`).then((r) => r.ok ? r.json() : Promise.reject(Object.assign(new Error('Нет данных'), { status: r.status })));
   if (path === '/api/tours') return { today: new Date().toISOString().slice(0, 10), canManage: true, tours: [] };
   if (method === 'GET') return {};
   if (path === '/api/track' || path === '/api/auth/logout') return {};

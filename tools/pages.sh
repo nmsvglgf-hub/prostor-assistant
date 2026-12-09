@@ -6,6 +6,11 @@ cd "$(dirname "$0")/.."
 [ -d .pages/.git ] || git clone https://github.com/nmsvglgf-hub/nmsvglgf-hub.github.io.git .pages
 # Публичное демо содержит данные всех разделов, включая карту, рейтинг, сделки и КВ.
 rsync -a --delete --exclude .git --exclude .DS_Store app/ .pages/
+# Рейтинг ЕРЗ: в демо нет сервера — снимок ответа /api/erz/<территория> из сохранённых срезов (данные ЕРЗ.РФ публичные)
+mkdir -p .pages/data && node --input-type=module -e "
+import { writeFileSync } from 'node:fs'; import { TERRITORIES } from './server/src/erz-sync.js'; import erz from './server/src/modules/erz.js';
+const { api } = erz({ need() {} });
+for (const t of Object.keys(TERRITORIES)) writeFileSync('.pages/data/erz-' + t + '.json', JSON.stringify(await api.erzRating(null, t)));"
 cp app/index.html .pages/404.html   # любой адрес раздела (/karta, /profile…) открывает тот же каркас
 touch .pages/.nojekyll
 cd .pages
