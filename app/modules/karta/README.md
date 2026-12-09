@@ -14,7 +14,7 @@
 | [app.js](app.js) | Состояние `F`, выбор ЖК, карта/список/страница → [feeds.js](feeds.js) |
 | [tools.js](tools.js) | Кнопка «Метро» (`kartaMetro`), объект `map` → расчёты [measure.js](measure.js); пока инструмент активен, меняется обработка кликов |
 | [feeds.js](feeds.js) | Фиды/фото/квартиры → карточка ЖК (`renderCard`, вид «Простор»: галерея, факты, квартиры, условия; при `window.kartaCard` app.js прежнюю карточку не рисует); страница застройщика `openDev`/`devShell` — меню его ЖК слева, страница ЖК (`openPage`) или обзор справа; использует состояние app.js, добавляет сохранение/восстановление вида |
-| [present.js](present.js) | Подборка лотов для клиента (кнопки «В презентацию» ставит feeds.js: `lotOf`, `addBtn`) → ссылка через [presentations.js](../../../server/src/modules/presentations.js), открывается без входа в [share.html](share.html); PDF без библиотек (как калькулятор) |
+| [present.js](present.js) | Подборка лотов для клиента (кнопки «В презентацию» ставит feeds.js: `lotOf`, `addBtn`) → ссылка через [presentations.js](../../../server/src/modules/presentations.js), открывается без входа в [share.html](share.html); PDF без библиотек (как калькулятор). Кнопка «Презентация» — в шапке карты, а на открытой странице ЖК — в шапке разделов `.zk-nav` из feeds.js |
 | Данные каталога/фидов | [karta-sync.js](../../../server/src/karta-sync.js) → feeds/gal/media; каталог ЖК проверять отдельно |
 | Фото с сайтов | [karta-photos.js](../../../server/src/karta-photos.js) → media и список фото → feeds.js |
 

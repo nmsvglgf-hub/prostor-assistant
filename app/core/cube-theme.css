@@ -73,8 +73,6 @@ body .pa-ask__danger{background:#d4380d;border-color:#d4380d;color:#fff}
 /* Сообщения на экранах (ui.js → notice/say) проявляются, а не выпрыгивают */
 @keyframes cube-note{from{opacity:0;translate:0 -4px}}
 body .notice:not([hidden]){animation:cube-note var(--cube-normal) var(--cube-ease)}
-/* Карта: появление блоков страницы ЖК — тайминги CRM */
-body .rv.rv-in{transition:opacity var(--cube-slow) var(--cube-ease) var(--rv-d,0ms),transform var(--cube-slow) var(--cube-ease) var(--rv-d,0ms)}
 
 /* Волна отклика (core/drops.js) — одна, как .rpl в CRM */
 .pa-drops{position:fixed;inset:0;pointer-events:none;z-index:2147483000}

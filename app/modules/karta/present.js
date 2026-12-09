@@ -107,8 +107,17 @@
   const sp = document.querySelector('header.top .sp'); if (sp) sp.after(top); else top.hidden = true;
   const phonePage = () => matchMedia('(max-width:640px)').matches && document.getElementById('page')?.hidden === false;
   let link = '';
+  // Открыта страница ЖК — кнопка «Презентация» стоит в шапке её разделов (feeds.js, .zk-nav); закрыта — в шапке карты
+  const zkNav = () => document.querySelector('#page:not([hidden]) .zk-nav');
+  function place() {
+    if (!sp) return;
+    const nav = zkNav();
+    if (nav) { if (top.parentElement !== nav) nav.append(top); }
+    else if (top.previousElementSibling !== sp) sp.after(top);
+  }
   function sync() {
-    fab.hidden = sp ? !phonePage() : !L.length && pan.hidden;
+    place();
+    fab.hidden = sp ? !phonePage() || !!zkNav() : !L.length && pan.hidden;
     fab.innerHTML = top.innerHTML = 'Презентация <i>' + L.length + '</i>';
     document.querySelectorAll('[data-pkey]').forEach((b) => { const on = P.has(b.dataset.pkey); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? (b.dataset.short ? '✓' : '✓ В презентации') : (b.dataset.short ? '+ В презентацию' : '+ Добавить в презентацию'); });
     if (!pan.hidden) draw();
@@ -133,10 +142,12 @@
   let opener = null;
   const shut = () => { hideEl(pan); sync(); if (opener && opener.isConnected && !opener.hidden) opener.focus({ preventScroll: true }); };
   const open = (b) => { if (isOpen(pan)) return shut(); opener = b; showEl(pan); const atTop = b === top; pan.classList.toggle('at-top', atTop);
-    pan.style.top = atTop ? top.closest('header').getBoundingClientRect().bottom + 8 + 'px' : ''; sync(); pan.focus({ preventScroll: true }); };
+    pan.style.top = atTop ? top.getBoundingClientRect().bottom + 8 + 'px' : ''; sync(); pan.focus({ preventScroll: true }); };
   fab.onclick = () => open(fab); top.onclick = () => open(top);
   // Страница ЖК открылась/закрылась — на телефоне показать/убрать плавающую кнопку
   const pg = document.getElementById('page'); if (pg) new MutationObserver(() => sync()).observe(pg, { attributes: true, attributeFilter: ['hidden'] });
+  // Страница ЖК пересобирается целиком (другой ЖК, фид) — вернуть кнопку в новую шапку разделов; проверка дешёвая, без перерисовки панели
+  let pq = 0; if (pg) new MutationObserver(() => { if (!pq) pq = requestAnimationFrame(() => { pq = 0; place(); }); }).observe(pg, { childList: true, subtree: true });
   pan.addEventListener('input', (e) => { const f = e.target.dataset.f; if (f) form[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; });
   pan.addEventListener('click', async (e) => {
     const del = e.target.closest('[data-del]'); if (del) { L.splice(+del.dataset.del, 1); link = ''; save(); return; }

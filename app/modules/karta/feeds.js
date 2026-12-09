@@ -93,6 +93,8 @@
     '.fd-fin{display:grid;gap:1px}.fd-fin small{color:var(--muted);font-size:12px}.fd-fin b{font-size:20px}.fd-save{color:var(--green);font-size:13px;font-weight:600}',
     '.fd-meta{font-size:12.5px;color:var(--muted)}.fd-site{font-size:13px;color:var(--accent);text-decoration:none;padding:0 4px 4px}.fd-site:hover{text-decoration:underline}',
     '.fd-cmore{justify-self:start}',
+    '.fd-hd{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:0 0 10px}.fd-hd h2{margin:0;font-size:17px}',
+    '.fd-dev{display:inline-flex;align-items:center;height:36px;padding:0 16px;text-decoration:none;white-space:nowrap}',
     '.fm-back{position:fixed;inset:0;z-index:3000;background:rgba(15,20,27,.45);display:grid;place-items:center;padding:16px}',
     '.fm-back.fp{background:var(--band);display:block;place-items:normal;overflow:auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}',
     '.fp-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:14px;max-width:1440px;margin:0 auto;padding:14px 0;background:var(--band)}',
@@ -373,6 +375,10 @@
   // Лоты под фильтры карты (flatOk в app.js: поля квартиры, комнатность, цена, отделка, срок сдачи)
   let layOpen = false; // «Варианты планировок» раскрыты — помнится между ЖК
   const lotsOf = (flats) => (typeof flatOk === 'function' ? flats.filter((f) => flatOk(f)) : flats);
+  function devSite(data) {
+    const u = (data.meta && data.meta.site) || ((data.flats || []).find((f) => f.url) || {}).url || '';
+    try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? (data.meta && data.meta.site ? x.href : x.origin) : ''; } catch (e) { return ''; }
+  }
   function section(data) {
     const sec = document.createElement('section'); sec.className = 'fd';
     let all = lotsOf(data.flats);
@@ -380,7 +386,9 @@
     const st = { q: '', b: '', view: 'table', open: {} };
     const qKey = (q) => { const m = /^(I{1,3}|IV)\s*кв\.\s*(\d{4})/.exec(q || ''); return m ? +m[2] * 10 + ['I', 'II', 'III', 'IV'].indexOf(m[1]) : q === 'Сдан' ? 0 : 1e6; };
     const qs = [...new Set(data.flats.map((f) => (f.done ? 'Сдан' : f.q)).filter(Boolean))].sort((a, b) => qKey(a) - qKey(b));
-    sec.innerHTML = '<h2>Квартиры в продаже</h2>'
+    // Сайт застройщика — из фида (meta.site, иначе сайт ссылки на квартиру). Блок есть только у ЖК с фидом: подключат фид — появится и кнопка
+    const site = devSite(data);
+    sec.innerHTML = '<div class="fd-hd"><h2>Квартиры в продаже</h2>' + (site ? '<a class="btn fd-dev" href="' + esc(site) + '" target="_blank" rel="noopener">Перейти на сайт застройщика ↗</a>' : '') + '</div>'
       + '<p class="fd-upd">Обновлено по фиду застройщика от <b>' + esc(feedWhen(data)) + '</b> · обновляется автоматически каждый день</p>'
       + '<p class="fd-upd fd-note" hidden></p>'
       + '<div class="fd-top"><label class="fd-q">' + ICON.q + '<input type="search" placeholder="Поиск по номеру квартиры" aria-label="Поиск по номеру квартиры"></label><span class="fd-cnt"></span></div>'
@@ -636,7 +644,7 @@
     document.head.appendChild(st);
   })();
   function pageSide(it) {
-    const pg = document.getElementById('page'); const inn = pg && pg.querySelector('.pg-in'); if (!inn || inn.classList.contains('zk-2')) return inn && inn.querySelector('.zk-side');
+    const pg = document.getElementById('page'); const inn = pg && pg.querySelector('.pg-in'); if (!inn || inn.classList.contains('zk-2')) return inn && pg.querySelector('.zk-side');
     // Верх страницы — всё до заголовка «Квартиры»; сводка стоит рядом с ним, в тех же строках сетки.
     const kids = [...inn.children]; const stop = kids.findIndex((x) => x.id === 'zk-flats');
     const top = (stop > 0 ? kids.slice(0, stop) : kids.slice(0, 1)).filter((x) => !x.classList.contains('facts'));
@@ -1378,18 +1386,6 @@
     document.addEventListener('scroll', hide, true);
   })();
 
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-
-  // ——— Появление разделов и карточек при прокрутке: короткий подъём с проявлением ———
-  (function reveal() {
-    const pg = document.getElementById('page'); if (!pg || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { const el = e.target; el.classList.add('rv-in'); io.unobserve(el); setTimeout(() => el.classList.remove('rv', 'rv-in'), 800); } }), { root: pg, rootMargin: '0px 0px -6% 0px' });
-    const scan = () => { if (calm.matches || pg.hidden) return; pg.querySelectorAll('.pg-in>section:not(.rvd),.zk-side:not(.rvd),.fd-grp:not(.rvd),.fd-card:not(.rvd),.fd-lay:not(.rvd)').forEach((el, k) => { el.classList.add('rvd', 'rv'); el.style.setProperty('--rv-d', Math.min(k % 6, 5) * 40 + 'ms'); io.observe(el); }); };
-    // Не чаще раза в кадр: фид дорисовывает сотни квартир, и поиск блоков на каждое изменение тормозил страницу
-    let q = 0;
-    new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; scan(); }); }).observe(pg, { childList: true, subtree: true });
-  })();
-
   (function () { const st = document.createElement('style'); st.textContent = [
     // строка фильтров в блоке квартир
     // масштаб планировки (вектор без своего размера — размер задаём явно)
@@ -1407,14 +1403,12 @@
     '.fd-list .fd-pth{width:52px;padding:4px 10px 4px 0}.fd-pth img{display:block;width:44px;height:34px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid var(--line)}',
     '.fd-pv{position:fixed;left:0;top:0;z-index:3200;width:min(380px,60vw);aspect-ratio:4/3;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 18px 40px -12px rgba(15,20,27,.35);pointer-events:none;opacity:0;transform:scale(.94);transform-origin:left center;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1);visibility:hidden}',
     '.fd-pv.on{opacity:1;transform:none;visibility:visible}.fd-pv img{width:100%;height:100%;object-fit:contain}',
-    // плавность: прокрутка по ссылкам, наведение, появление
+    // плавность: прокрутка по ссылкам, наведение (блоки при прокрутке не «заплывают» — убрано 09.12.2026 по просьбе)
     '#page,.fp{scroll-behavior:smooth}',
     '.zp-sum a,.fd-row,.fd-tr td,.zk-nav a,.btn,.chip,.fd-cell{transition:background-color .18s ease,color .18s ease,border-color .18s ease}',
     '.fd-card{transition:border-color .2s ease,transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease}.fd-card:hover{box-shadow:0 10px 24px -14px rgba(15,20,27,.3)}',
     '.page .gal .g0{transition:opacity .25s ease}.page .gal .gth button{transition:border-color .18s ease,opacity .18s ease}.page .gal .gth button:hover{opacity:.85}',
-    '.rv{opacity:0;transform:translateY(14px)}',
-    '.rv.rv-in{opacity:1;transform:none;transition:opacity .5s ease var(--rv-d,0ms),transform .55s cubic-bezier(.2,.8,.2,1) var(--rv-d,0ms)}',
-    '@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}#page,.fp{scroll-behavior:auto}.fd-pv{transition:none}}',
+    '@media (prefers-reduced-motion:reduce){#page,.fp{scroll-behavior:auto}.fd-pv{transition:none}}',
   ].join(''); document.head.appendChild(st); })();
   // ——— Страница застройщика в стандарте «Простор» (эталон — trade-in-prostor/novostroyki, тестовый вид) ———
   // Слева меню: карта, «Все ЖК застройщика», список его ЖК. Справа — открытый ЖК (прежняя страница со всеми данными и фидами)
@@ -1459,11 +1453,44 @@
     '.dv-metro{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13.5px}.dv-metro span{display:inline-flex;align-items:center;gap:6px}.dv-metro i{width:9px;height:9px;border-radius:50%}',
     '.dv-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}.dv-kv small{display:block;color:var(--muted);font-size:13px}.dv-kv b{font-size:16px;font-variant-numeric:tabular-nums}',
     '.dv-ag{align-self:flex-start;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;background:var(--warn-soft);color:var(--warn);border:1px solid var(--orange)}',
+    // Подложка всех страниц ЖК и застройщика: мягкое свечение фирменных цветов по углам поверх фона, не уезжает при прокрутке
+    '.page.dv{background:radial-gradient(1100px 560px at 0 0,color-mix(in srgb,var(--accent) 11%,transparent),transparent 70%),radial-gradient(900px 520px at 100% 0,color-mix(in srgb,var(--orange) 9%,transparent),transparent 70%),radial-gradient(1000px 700px at 60% 110%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 70%),var(--band);background-attachment:fixed}',
+    // Панели — одна карточка: белая, скругление 24, мягкая тень вместо рамки
+    '.page.dv .pg-in>section,.page.dv .zk-side-in,.page.dv .dv-brand,.page.dv .dv-nav,.page.dv .dv-card,.page.dv .dv-pc{border-radius:24px;box-shadow:0 1px 2px rgba(1,46,69,.05),0 12px 32px -18px rgba(1,46,69,.28)}',
+    // Разделы ЖК — узкая закреплённая шапка: модули в ряд с разделителями, выбранный — плашкой; справа «Презентация»
+    '.page.dv .pg-in>.zk-nav{position:sticky;top:16px;z-index:7;margin:0;padding:5px;gap:2px;align-items:center;background:color-mix(in srgb,var(--panel) 86%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:18px;box-shadow:0 1px 2px rgba(1,46,69,.05),0 10px 28px -16px rgba(1,46,69,.3)}',
+    '.page.dv .zk-nav a{position:relative;flex-direction:row;gap:8px;height:38px;padding:0 14px;border:0;border-radius:13px;font-size:14px;font-weight:600;color:var(--ink)}',
+    '.page.dv .zk-nav a svg{width:18px;height:18px;stroke-width:1.8;flex:none}',
+    '.page.dv .zk-nav a+a::before{content:"";position:absolute;left:-1px;top:11px;bottom:11px;width:1px;background:var(--line);transition:opacity .18s ease}',
+    '.page.dv .zk-nav a:hover{background:var(--soft)}',
+    '.page.dv .zk-nav a.on{background:var(--accent-soft);color:var(--accent)}',
+    '.page.dv .zk-nav a:is(.on,:hover)::before,.page.dv .zk-nav a:is(.on,:hover)+a::before{opacity:0}',
+    '.page.dv .zk-nav a.no{color:var(--muted)}',
+    '.page.dv .zk-nav .pr-top{position:sticky;right:0;margin-left:auto;height:38px;padding:0 16px;border-radius:13px;box-shadow:0 0 0 5px color-mix(in srgb,var(--panel) 86%,transparent)}',
+    '.page.dv .zk-h{scroll-margin-top:88px}',
+    // Центр узкий (меню и сводка рядом) — у вкладок остаются подписи без значков, ещё уже — меньше отступы; шапка листается вбок
+    '.page.dv .zk-nav{container-type:inline-size}',
+    '@container (max-width:860px){.page.dv .zk-nav a{padding:0 11px}.page.dv .zk-nav a svg{display:none}}',
+    '@container (max-width:640px){.page.dv .zk-nav a{padding:0 9px;font-size:13.5px}.page.dv .zk-nav .pr-top{padding:0 10px;gap:6px;font-size:13px}}',
+    // Три колонки на широком экране: меню и сводка закреплены, центр — во всё оставшееся место
+    '@media (min-width:1180px){.page.dv .dv-shell{max-width:1920px}.page.dv .dv-shell:has(>.zk-side){grid-template-columns:250px minmax(0,1fr) 340px}',
+    '.page.dv .dv-shell>.zk-side{display:block;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-width:0;border-radius:24px}',
+    '.page.dv .pg-in.zk-2{grid-template-columns:minmax(0,1fr)}.page.dv .pg-in.zk-2>*{grid-column:1}}',
     '@media (max-width:1100px){.dv-hero{grid-template-columns:1fr}}',
     '@media (max-width:860px){.dv-shell{grid-template-columns:1fr}.dv-side{position:static;max-height:none}.dv-brand{flex-direction:row;align-items:center;justify-content:space-between}.dv-brand img{max-width:130px}',
     '.dv-nav{flex-direction:row;overflow-x:auto;border-radius:22px}.dv-nav button{flex:none}.dv-nav hr,.dv-nav .cap{display:none}}',
   ].join(''); document.head.appendChild(st); })();
   const LOGO = (document.querySelector('header .logo img.full') || {}).src || '';
+  // Широкий экран: сводка ЖК — третья закреплённая колонка каркаса (меню | страница | сводка), центр занимает всё место между ними.
+  // Уже — сводка возвращается в поток страницы под фото, как раньше.
+  const WIDE = matchMedia('(min-width:1180px)');
+  function dockSide(sh) {
+    const side = sh && sh.parentElement && sh.parentElement.querySelector('.zk-side'), inn = sh && sh.querySelector('.pg-in');
+    if (!side || !inn) return;
+    if (WIDE.matches) { if (side.parentElement !== sh) sh.appendChild(side); }
+    else if (side.parentElement !== inn) inn.prepend(side);
+  }
+  WIDE.addEventListener('change', () => dockSide(document.querySelector('#page .dv-shell')));
   // Каркас: меню слева, справа — содержимое (страница ЖК .pg-in или обзор застройщика)
   function devShell(k, cur) {
     const pg = document.getElementById('page'); if (!pg) return null;
@@ -1477,6 +1504,7 @@
       + '</nav></aside><div class="dv-main"></div>';
     pg.prepend(sh);
     if (inn) sh.querySelector('.dv-main').appendChild(inn);
+    dockSide(sh);
     const home = sh.querySelector('[data-home]'); if (home) home.onclick = () => window.kartaHome?.();
     sh.querySelector('.dv-nav').onclick = (e) => {
       const b = e.target.closest('button'); if (!b) return;
