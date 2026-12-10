@@ -90,12 +90,59 @@ body .notice:not([hidden]){animation:cube-note var(--cube-normal) var(--cube-eas
 @media (max-width:640px){
   .cmp,.ta-list,.st{grid-template-columns:minmax(0,1fr)}
   .pm-card__foot{flex-wrap:wrap}
+  /* Источники данных: текст строки сжимался до 7 px и наезжал на «Онлайн» — на телефоне кнопки уходят под текст */
+  .source>:nth-child(2){flex:1 1 calc(100% - 60px);min-width:0}
+  .source__actions{flex:1 1 100%;justify-content:flex-start}
 }
 .doc{overflow-wrap:anywhere}
 
 @media (prefers-reduced-motion:reduce){
   :root *,:root *::before,:root *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* Стиль по образцу dashboard-v55 (2026-12-11): светлая подложка со свечением в цветах компании (синий и оранжевый),
+   белые карточки 24 px с двойной тенью — короткой у края и длинной размытой снизу, выбранный пункт меню — синяя «пилюля»,
+   крупные цифры, каскад появления и пружинный подъём при наведении. Подключается во все документы: оболочку и окна сборки (там та же разметка .shell/.content/.card). */
+:root{
+  --pa-page:#eef2f7;--pa-glow-blue:rgba(0,88,163,.11);--pa-glow-orange:rgba(254,113,1,.09);
+  --pa-sh-card:0 1px 2px rgba(15,37,55,.04),0 14px 30px -24px rgba(15,37,55,.45);
+  --pa-sh-float:0 2px 6px rgba(15,37,55,.06),0 26px 50px -26px rgba(15,37,55,.42);
+  --pa-out:cubic-bezier(.16,1,.3,1);--pa-r-card:24px;--pa-orange-ink:#b85000;
+}
+:root[data-pa-theme=dark]{
+  --pa-page:#08121b;--pa-orange-ink:#ff8a2b;--pa-glow-blue:rgba(76,155,230,.13);--pa-glow-orange:rgba(254,113,1,.08);
+  --pa-sh-card:0 1px 2px rgba(0,0,0,.35),0 14px 30px -22px rgba(0,0,0,.8);
+  --pa-sh-float:0 2px 6px rgba(0,0,0,.35),0 26px 50px -24px rgba(0,0,0,.85);
+}
+@keyframes pa-card{from{opacity:0;translate:0 22px;scale:.975}}
+@keyframes pa-grow{from{scale:0 1}}
+@keyframes pa-ping{0%{scale:.6;opacity:.55}70%,100%{scale:2.2;opacity:0}}
+
+/* Подложка: свечение прибито к окну, а не к странице — при прокрутке не уезжает */
+.shell{isolation:isolate;background:var(--pa-page)}
+.shell::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(55% 45% at 22% 0%,var(--pa-glow-blue),transparent 72%),radial-gradient(45% 40% at 100% 4%,var(--pa-glow-orange),transparent 70%),radial-gradient(70% 60% at 50% 120%,var(--pa-glow-blue),transparent 70%);
+  animation:cube-fade .9s ease}
+.shell .topbar{background:color-mix(in srgb,var(--pa-page) 78%,transparent)}
+
+/* Меню: выбранный пункт — синяя «пилюля» с белым текстом (фирменный синий, контраст 7:1 в обеих темах) */
+.shell .nav__drop{background:var(--brand-blue,#0058a3);box-shadow:0 8px 18px -10px rgba(0,88,163,.9)}
+.shell .nav__item[aria-current=page]{color:#fff}
+/* Полоска сборки слева от выбранного пункта не нужна: её роль играет «пилюля», а во время перелёта полоска появлялась раньше неё */
+.shell .nav__item[aria-current=page]::before{display:none}
+.shell .nav__item{transition:color var(--cube-normal) var(--cube-ease),scale var(--cube-normal) var(--cube-spring)}
+.shell .nav__item:active{scale:.96}
+
+/* Карточки своих экранов */
+.shell .content .card{border-radius:var(--pa-r-card);box-shadow:var(--pa-sh-card);transition:box-shadow .35s var(--cube-ease)}
+.shell .content .card:hover{box-shadow:var(--pa-sh-float)}
+/* Плитки с цифрами (сводки разделов сборки и своих экранов) — как карточки, с подъёмом при наведении */
+.shell .content .ig__tile{border-radius:var(--pa-r-card);box-shadow:var(--pa-sh-card);transition:translate .3s var(--cube-spring),box-shadow .35s var(--cube-ease)}
+.shell .content .ig__tile:hover{translate:0 -3px;box-shadow:var(--pa-sh-float)}
+.shell .content .ig__value{font-weight:700;letter-spacing:-.03em}
+.shell .topbar .btn--icon{transition:translate .3s var(--cube-spring),rotate .4s var(--cube-spring),background-color .2s}
+.shell .topbar .btn--icon:hover{translate:0 -1px;rotate:-12deg}
+
 
 /* Контраст WCAG AA (4,5:1) по аудиту 2026-12-11: подписи --fg-subtle сборки давали 2,7–3,1 на белом и голубом фоне,
    белый текст на голубой кнопке тёмной темы — 2,9. Подписи темнее/светлее, на кнопке — тёмный текст (6,2) */

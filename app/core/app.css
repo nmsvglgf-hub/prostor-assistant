@@ -160,3 +160,35 @@
 .tcard__open{background:none;border:0;padding:0;margin:0;font-family:inherit;line-height:inherit;color:inherit;text-align:start;cursor:pointer}
 /* Цель для пальца и курсора — не меньше 24 px по высоте (WCAG 2.2, 2.5.8) */
 .link-btn,.home-duty a{min-height:24px;display:inline-flex;align-items:center}
+
+/* Стиль dashboard-v55: общая часть (подложка, карточки, меню) — в cube-theme.css, она подключается и в окна сборки */
+/* Главная */
+.shell .content .h1{font-weight:700;letter-spacing:-.03em}
+.home-search .input{border-radius:var(--cube-radius-pill);border-color:var(--line);background:var(--surface);box-shadow:var(--pa-sh-card);padding-left:44px;transition:box-shadow .3s var(--cube-ease),border-color .2s}
+.home-search .input:hover{box-shadow:var(--pa-sh-float)}
+.home-search .search>svg{left:16px}
+.home-results{border-radius:20px;box-shadow:var(--pa-sh-float);animation:cube-menu var(--cube-normal) var(--cube-spring);transform-origin:top center}
+.home-action,.home-mod{transition:translate .3s var(--cube-spring),box-shadow .3s var(--cube-ease),background-color .2s,border-color .2s}
+.home-action{border-radius:20px;box-shadow:var(--pa-sh-card);gap:12px;padding:12px 14px}
+.home-action:hover{translate:0 -3px;box-shadow:var(--pa-sh-float);border-color:var(--line);background:var(--surface)}
+.home-action:first-child{box-shadow:0 2px 4px rgba(214,74,29,.18),0 20px 40px -24px rgba(214,74,29,.85)}
+.home-action:first-child:hover{border-color:var(--cta-hover)}
+.home-action:active,.home-mod:active{translate:0;scale:.97}
+.home-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);transition:rotate .4s var(--cube-spring),scale .3s var(--cube-spring)}
+.home-action:first-child .home-ic{background:rgba(255,255,255,.4);color:var(--cta-fg)}
+.home-action:hover .home-ic,.home-mod:hover .home-ic{rotate:-8deg;scale:1.06}
+.home-mod{align-items:center;border-radius:20px}
+.home-mod:hover{translate:0 -3px;background:var(--surface);border-color:var(--line);box-shadow:var(--pa-sh-float)}
+.home-mod:nth-child(3n+2) .home-ic{background:color-mix(in srgb,var(--brand-orange,#fe7101) 14%,transparent);color:var(--pa-orange-ink)}
+/* Блоки, пришедшие с сервера после входа экрана, — тем же подъёмом */
+.home-duty:not([hidden]),.home-grid:not([hidden])>.card,.home-deals:not([hidden]){animation:pa-card .72s var(--pa-out) backwards}
+.home-grid>.card+.card{animation-delay:.08s}
+.home-duty__label.is-live::after{box-shadow:0 0 0 0 currentColor}
+.home-duty__label.is-live{position:relative}
+.home-duty__label.is-live::before{content:"";position:absolute;right:0;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:currentColor;animation:pa-ping 1.8s var(--cube-ease) infinite}
+.home-tour__date{border-radius:14px}
+.home-stats>span{border-radius:16px;padding:14px 16px}
+.home-stats b{font-size:32px;font-weight:700;letter-spacing:-.03em}
+.home-bars__bar{height:10px;border-radius:999px}
+.home-bars__bar i{border-radius:999px;transform-origin:left;animation:pa-grow .9s var(--pa-out) backwards;animation-delay:calc(.2s + var(--i,0) * 70ms)}
+.home-bars__bar.is-full i{background:var(--viz-b)}
