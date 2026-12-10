@@ -128,6 +128,8 @@ function addMetro(gl) {
 const easeInOut = (t) => t * t * t * (t * (6 * t - 15) + 10);
 const easeOut = (t) => 1 - (1 - t) ** 4;
 
+const WHEEL_RATE = 1 / 900, PAD_RATE = 1 / 450;
+
 function kmap(el, { center, zoom, min = 7, max = 18, wheel = true }) {
   const gl = new maplibregl.Map({
     container: el, style: STYLE[kartaTheme()], center: [center[1], center[0]], zoom, minZoom: min, maxZoom: max,
@@ -139,9 +141,10 @@ function kmap(el, { center, zoom, min = 7, max = 18, wheel = true }) {
   gl.touchZoomRotate.disableRotation();
   // Инерция после перетаскивания: мягкое торможение, но короткий накат (путь ∝ 1/торможение; 3600 — вдвое короче, чем было при 1800)
   gl.dragPan.enable({ linearity: 0.3, easing: (t) => 1 - (1 - t) ** 3, deceleration: 3600, maxSpeed: 1400 });
-  // Мягче масштаб: колесо и тачпад приближают медленнее (по умолчанию 1/450 и 1/100 — на тачпаде Mac карта «прыгает»)
-  gl.scrollZoom.setWheelZoomRate(1 / 650);
-  gl.scrollZoom.setZoomRate(1 / 260);
+  // Колесо и тачпад: встроенное плавное приближение MapLibre (без остановок и ступенек, к курсору), но тише стандартного —
+  // щелчок колеса ≈ 0,1 уровня, жест тачпада вчетверо слабее стандартного: плитки успевают догрузиться (по умолчанию 1/450 и 1/100)
+  gl.scrollZoom.setWheelZoomRate(WHEEL_RATE);
+  gl.scrollZoom.setZoomRate(PAD_RATE);
   const styleHooks = [];
   gl.on('style.load', () => { russify(gl); zones(gl); addMetro(gl); m.styled = true; styleHooks.forEach((f) => f(gl)); });
   let markerAt = 0;
