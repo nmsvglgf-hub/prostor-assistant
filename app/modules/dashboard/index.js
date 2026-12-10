@@ -129,7 +129,7 @@ export default {
   mount(root, { me }) {
     const $ = (s) => root.querySelector(s);
     const has = (id) => me.modules.includes(id);
-    const mods = MODULES.filter((m) => m.id !== 'dashboard' && m.group !== 'control' && has(m.id));
+    const mods = MODULES.filter((m) => m.id !== 'dashboard' && m.group !== 'control' && !m.hidden && has(m.id));
     const msg = $('[data-msg]');
 
     $('[data-date]').textContent = new Date().toLocaleDateString('ru-RU', { ...MSK, weekday: 'long', day: 'numeric', month: 'long' });

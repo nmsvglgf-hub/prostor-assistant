@@ -40,7 +40,7 @@ if (me === undefined) { /* сообщение об ошибке уже на эк
 async function start(me) {
   claimDevice(me.id);
   const has = (id) => me.modules.includes(id);
-  const of = (group) => MODULES.filter((m) => m.group === group && has(m.id));
+  const of = (group) => MODULES.filter((m) => m.group === group && !m.hidden && has(m.id));
   const work = of('main');
   const tools = of('tools');
   const admin = [...of('system'), ...(has(CONTROL_ID) ? [{ id: CONTROL_ID, title: 'Центр управления' }] : [])];

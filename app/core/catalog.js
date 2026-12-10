@@ -25,11 +25,13 @@ export const roleTitle = (r) => ROLES[r]?.title || r;
 //   Переписали раздел по-своему — уберите legacy и создайте папку app/modules/<id>/.
 // group — блок меню, sub — подзаголовок внутри «Инструментов» (как в сборке).
 // group: 'control' — вкладка центра управления: в меню её нет, открывает только владелец (см. OWNER_ONLY).
+// hidden — раздел убран из меню и с главной, но открывается по прямому адресу и раздаётся галочками как обычно.
 export const MODULES = [
   { id: 'dashboard', title: 'Главная', group: 'main' }, // свой раздел: app/modules/dashboard (сводка дня по галочкам доступа)
-  { id: 'studio', title: 'Студия сторис 3.0', group: 'main' }, // свой раздел: app/modules/studio (обе студии в одной)
-  { id: 'promo', title: 'Студия сторис 2.0', group: 'main', legacy: 'promo' },
-  { id: 'stories', title: 'Студия сторис', group: 'main', legacy: 'stories' },
+  { id: 'studio', title: 'Студия сторис', group: 'main' }, // свой раздел: app/modules/studio (обе студии в одной)
+  // Прототипы студии: заменены Студией сторис (studio), из меню убраны (решение владельца 2026-12-11)
+  { id: 'promo', title: 'Студия сторис прот. 2', group: 'main', legacy: 'promo', hidden: true },
+  { id: 'stories', title: 'Студия сторис прот. 1', group: 'main', legacy: 'stories', hidden: true },
   { id: 'tours', title: 'Брокер-туры', group: 'main' },
   { id: 'calculator', title: 'Ипотечный калькулятор', group: 'main' }, // свой раздел: app/modules/calculator (расчёт — core/mortgage.js)
   { id: 'commission', title: 'КВ застройщиков', group: 'main', legacy: 'commission' },
