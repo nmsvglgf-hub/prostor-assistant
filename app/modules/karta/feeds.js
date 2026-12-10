@@ -711,16 +711,18 @@
     '.zp-pass{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:8px 14px;margin:0;font-size:14px;line-height:1.35}.zp-pass dt{color:var(--muted)}.zp-pass dd{margin:0}',
     '@media (min-width:640px) and (max-width:1179px){.zp{grid-template-columns:1fr 1fr;column-gap:24px}.zp-price,.zp-sum,.zp .zc-fee{grid-column:1/-1}.zp-sum{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}',
   ].join(''); document.head.appendChild(st); })();
-  // Р-159: на широком экране галерея по высоте — как сводка справа (до её низа, за вычетом подписи под фото).
+  // Р-159: на широком экране высота галереи — по пропорциям фото 16:9 от ширины большого кадра.
+  // Раньше подгонялась под сводку справа (до 560 px): кадр становился почти квадратным, cover растягивал фото ~760 px
+  // в 1,3 раза и срезал бока — фото выглядело мыльным и «приближенным».
   function fitGallery(side) {
     if (typeof ResizeObserver === 'undefined') return;
     const fit = () => {
       const pg = document.getElementById('page'); const gal = pg && pg.querySelector('.gal');
       if (!side.isConnected) { ro.disconnect(); removeEventListener('resize', fit); return; }
       if (!gal || !matchMedia('(min-width:1180px)').matches) { if (gal) gal.style.removeProperty('--gh'); return; }
-      const cap = gal.nextElementSibling && gal.nextElementSibling.classList.contains('pg-src') ? gal.nextElementSibling.offsetHeight + 16 : 0;
-      // фото целиком в окне: не выше окна за вычетом шапки и не выше 560 px
-      const h = Math.max(300, Math.min(560, innerHeight - 280, side.offsetHeight - cap));
+      const g0 = gal.querySelector('.g0'); if (!g0) return;
+      // 16:9 от ширины кадра; не выше окна за вычетом шапки (на низком окне — лёгкая обрезка лучше фото выше экрана)
+      const h = Math.round(Math.max(240, Math.min(g0.clientWidth * 9 / 16, innerHeight - 280)));
       gal.style.setProperty('--gh', h + 'px'); gal.style.setProperty('--gr', Math.max(3, Math.min(5, Math.floor((h + 10) / 140)))); // ряды миниатюр: сколько помещается
     };
     const ro = new ResizeObserver(fit); ro.observe(side); addEventListener('resize', fit);
