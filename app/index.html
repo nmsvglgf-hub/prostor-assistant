@@ -12,7 +12,12 @@
   <link rel="stylesheet" href="/legacy/assets/index-II-ftO6O.css">
   <link rel="stylesheet" href="/core/app.css">
   <link rel="stylesheet" href="/core/cube-theme.css">
-  <script>try { document.documentElement.dataset.paTheme = JSON.parse(localStorage.getItem('pa.theme')) || 'light'; } catch {}</script>
+  <!-- Тема: выбранная сотрудником, а при первом входе — как в системе. Сохраняем сразу: её же читают окна сборки, карта и студия -->
+  <script>try {
+    let t = JSON.parse(localStorage.getItem('pa.theme'));
+    if (!t) localStorage.setItem('pa.theme', JSON.stringify(t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+    document.documentElement.dataset.paTheme = t;
+  } catch {}</script>
   <script type="module" src="/core/main.js"></script>
 </head>
 <body>

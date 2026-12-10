@@ -10,6 +10,7 @@
 | [page.html](page.html) | Загрузка данных → `metro-new.js → basemap.js → filters.js → app.js → measure.js → tools.js → feeds.js → present.js`. Ссылка со страницей ЖК (`#s=…"pg":true`) — класс `zk-only`: только страница, без карты; снимает feeds.js (`zkOnly`) при уходе на карту |
 | [metro-new.js](metro-new.js) | `METRO_NEW`: новые станции, линии и МЦД со сроками (выгрузка molodostroy.ru) → слои `mnew-*` в basemap.js |
 | [basemap.js](basemap.js) | MapLibre/OpenFreeMap → `kmap`, объект карты, слои и режим инструментов |
+| [maplibre-gl.js](maplibre-gl.js), [.css](maplibre-gl.css) | MapLibre GL 4.7.1 из npm (сверено по sha512 реестра), лицензия — [maplibre-gl.LICENSE.txt](maplibre-gl.LICENSE.txt). Свой файл, а не unpkg: чужой скрипт на странице с сессией мог бы действовать от имени сотрудника. Обновление — заменить три файла той же версии из пакета |
 | [filters.js](filters.js) | `FACETS` и данные фильтров → [app.js](app.js): отбор и UI |
 | [app.js](app.js) | Состояние `F`, выбор ЖК, карта/список/страница → [feeds.js](feeds.js) |
 | [tools.js](tools.js) | Кнопка «Метро» (`kartaMetro`), объект `map` → расчёты [measure.js](measure.js); пока инструмент активен, меняется обработка кликов |

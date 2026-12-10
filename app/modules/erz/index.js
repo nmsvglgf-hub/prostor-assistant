@@ -27,7 +27,9 @@ const STYLE = `<style>
 .rtg-kpi{padding:14px 16px;background:var(--surface);border:1px solid var(--line)}
 .rtg-kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
 .rtg-kpi span{color:var(--fg-muted);font-size:13px}
-.rtg-table th{cursor:pointer;user-select:none;white-space:nowrap}
+.rtg-table th{white-space:nowrap}
+.rtg-table th button{all:unset;cursor:pointer;user-select:none}
+.rtg-table th button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rtg-table th[aria-sort]::after{content:" ↓";color:var(--accent)}
 .rtg-table th[aria-sort=ascending]::after{content:" ↑"}
 .rtg-table td{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -59,7 +61,7 @@ export default {
     <div class="notice" data-msg hidden role="status" style="margin-bottom:16px"></div>
     <div class="rtg-kpis" data-kpis></div>
     <div class="card"><div class="widget__body" style="padding-top:4px"><div class="table-scroll"><table class="table table--compact rtg-table">
-      <thead><tr>${COLS.map(([k, l, c]) => `<th class="${c}" data-sort="${k}" scope="col">${l}</th>`).join('')}</tr></thead><tbody data-rows></tbody></table></div></div>
+      <thead><tr>${COLS.map(([k, l, c]) => `<th class="${c}" data-sort="${k}" scope="col"><button type="button">${l}</button></th>`).join('')}</tr></thead><tbody data-rows></tbody></table></div></div>
       <div class="widget__foot"><span data-foot></span><span data-owner hidden><button class="btn btn--ghost" type="button" data-sync>Обновить сейчас</button></span></div></div>`,
 
   mount(root, { me } = {}) {
@@ -79,6 +81,7 @@ export default {
     }
 
     function draw() {
+      if (!data?.slices?.length) return; // срезов нет (или не загрузились) — сортировка и фильтры ничего не рисуют
       const cur = rowsOf(sliceAt(state.slice)), bDate = base(), bRows = bDate ? rowsOf(sliceAt(bDate)) : null;
       const all = compare(cur, bRows), gone = dropped(cur, bRows);
       const q = state.q.trim().toLowerCase();
@@ -136,10 +139,19 @@ export default {
         + (s.failed ? ' · <span class="rtg-down">последнее обновление не удалось, показан прошлый успешный срез</span>' : '');
     }
 
+    // Быстрое переключение территорий: рисуем только ответ на последний запрос; при сбое — без чужой таблицы
+    let req = 0;
     async function load() {
-      try {
-        data = await api('/api/erz/' + state.terr);
-      } catch (e) { return say(msg, e); }
+      const my = ++req;
+      msg.hidden = true;
+      let got;
+      try { got = await api('/api/erz/' + state.terr); } catch (e) {
+        if (my !== req) return;
+        $('[data-kpis]').innerHTML = ''; $('[data-rows]').innerHTML = '';
+        return say(msg, e);
+      }
+      if (my !== req) return;
+      data = got;
       $('[data-terr]').innerHTML = (data.territories || []).map((t) => `<button class="seg__btn" type="button" data-t="${t.id}" aria-pressed="${t.id === state.terr}"><span>${esc(t.title)}</span></button>`).join('');
       if (!data.slices?.length) {
         $('[data-kpis]').innerHTML = ''; $('[data-rows]').innerHTML = '';
@@ -153,7 +165,7 @@ export default {
 
     root.addEventListener('click', (e) => {
       const t = e.target.closest('[data-t]'), m = e.target.closest('[data-move]'), th = e.target.closest('[data-sort]');
-      if (t && t.dataset.t !== state.terr) { state.terr = t.dataset.t; load(); }
+      if (t && t.dataset.t !== state.terr) { state.terr = t.dataset.t; root.querySelectorAll('[data-t]').forEach((b) => b.setAttribute('aria-pressed', b === t)); load(); }
       if (m) { state.move = m.dataset.move; root.querySelectorAll('[data-move]').forEach((b) => b.setAttribute('aria-pressed', b === m)); draw(); }
       if (th) { state.asc = state.sort === th.dataset.sort ? !state.asc : ['place', 'name'].includes(th.dataset.sort); state.sort = th.dataset.sort; draw(); }
     });

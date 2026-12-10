@@ -286,7 +286,7 @@
     const el = document.createElement('div'); el.className = 'fm-back fp';
     el.innerHTML = '<div class="fp-top"><button class="btn fm-x" type="button">← К ЖК ' + esc(data.name || '') + '</button><span class="fp-crumb">' + esc(data.name || '') + ' · ' + esc(TYPES[f.r] || f.r) + ', ' + sq(f.a) + (f.no ? ' · № ' + esc(f.no) : '') + '</span></div>'
       + '<div class="fm" role="dialog" aria-modal="true" aria-label="Квартира">'
-      + '<div class="fm-plan">' + (pl ? '<img src="' + pl + '" alt="Планировка">' : '<span class="fd-noplan">' + (f.pk ? 'Планировка загружается…' : 'Планировки нет в фиде') + '</span>')
+      + '<div class="fm-plan">' + (pl ? '<img src="' + esc(pl) + '" alt="Планировка">' : '<span class="fd-noplan">' + (f.pk ? 'Планировка загружается…' : 'Планировки нет в фиде') + '</span>')
       + (views.length > 1 ? '<div class="fm-tabs">' + views.map((v, i) => '<button type="button" data-v="' + esc(v[1]) + '" aria-pressed="' + (i === 0) + '">' + v[0] + '</button>').join('') + '</div>' : '') + '</div>'
       + '<div class="fm-b"><div class="eyebrow">' + esc(data.name || '') + '</div><h2>' + esc(TYPES[f.r] || f.r) + ', ' + sq(f.a) + '</h2>'
       // Р-133: две цены с подписями — базовая и со скидкой
@@ -388,7 +388,7 @@
     const qs = [...new Set(data.flats.map((f) => (f.done ? 'Сдан' : f.q)).filter(Boolean))].sort((a, b) => qKey(a) - qKey(b));
     // Сайт застройщика — из фида (meta.site, иначе сайт ссылки на квартиру). Блок есть только у ЖК с фидом: подключат фид — появится и кнопка
     const site = devSite(data);
-    sec.innerHTML = '<div class="fd-hd"><h2>Квартиры в продаже</h2>' + (site ? '<a class="btn fd-dev" href="' + esc(site) + '" target="_blank" rel="noopener">Перейти на сайт застройщика ↗</a>' : '') + '</div>'
+    sec.innerHTML = '<div class="fd-hd"><h2>Квартиры в продаже</h2>' + (safeUrl(site) ? '<a class="btn fd-dev" href="' + safeUrl(site) + '" target="_blank" rel="noopener">Перейти на сайт застройщика ↗</a>' : '') + '</div>'
       + '<p class="fd-upd">Обновлено по фиду застройщика от <b>' + esc(feedWhen(data)) + '</b> · обновляется автоматически каждый день</p>'
       + '<p class="fd-upd fd-note" hidden></p>'
       + '<div class="fd-top"><label class="fd-q">' + ICON.q + '<input type="search" placeholder="Поиск по номеру квартиры" aria-label="Поиск по номеру квартиры"></label><span class="fd-cnt"></span></div>'
@@ -458,8 +458,8 @@
     const planImg = (f) => (f.pk && plans[f.pk] ? '<img src="' + esc(plans[f.pk]) + '" alt="Планировка" loading="lazy">' : '<span class="fd-noplan">' + (data.plans && f.pk ? 'планировка загружается…' : 'Планировки нет в фиде') + '</span>');
     const cardHtml = (f) => '<article class="fd-card" data-fid="' + esc(f.id) + '" tabindex="0"><div class="fd-plan">' + planImg(f) + addBtn(data.zk + ':' + f.id, true) + (f.p0 ? '<span class="fd-sale">−' + Math.round((1 - f.p / f.p0) * 100) + '%</span>' : '') + '</div>'
       + '<div class="fd-cb"><div class="fd-ttl"><h4>' + esc(TYPES[f.r] || f.r) + ', ' + sq(f.a) + '</h4><span>Подробнее</span></div>'
-      + '<div class="fd-facts"><div><small>Этаж</small><b>' + (f.fl ?? '—') + (f.fls ? ' из ' + f.fls : '') + '</b></div><div><small>Сдача</small><b>' + esc(f.done ? 'Сдан' : f.q || '—') + '</b></div><div><small>За м²</small><b>' + rub(f.ppm) + '</b></div></div>'
-      + '<div class="fd-prices">' + (f.p0 ? '<div class="fd-pl"><span>Базовая цена</span><s>' + rub(f.p0) + '</s></div><div class="fd-fin"><small>Цена со скидкой' + (f.pe ? ' до ' + f.pe.slice(8, 10) + '.' + f.pe.slice(5, 7) : '') + '</small><b>' + rub(f.p) + '</b><span class="fd-save">выгода ' + rub(f.p0 - f.p) + '</span></div>'
+      + '<div class="fd-facts"><div><small>Этаж</small><b>' + esc(f.fl ?? '—') + (f.fls ? ' из ' + esc(f.fls) : '') + '</b></div><div><small>Сдача</small><b>' + esc(f.done ? 'Сдан' : f.q || '—') + '</b></div><div><small>За м²</small><b>' + rub(f.ppm) + '</b></div></div>'
+      + '<div class="fd-prices">' + (f.p0 ? '<div class="fd-pl"><span>Базовая цена</span><s>' + rub(f.p0) + '</s></div><div class="fd-fin"><small>Цена со скидкой' + (f.pe ? ' до ' + esc(String(f.pe).slice(8, 10) + '.' + String(f.pe).slice(5, 7)) : '') + '</small><b>' + rub(f.p) + '</b><span class="fd-save">выгода ' + rub(f.p0 - f.p) + '</span></div>'
         : '<div class="fd-fin"><small>Цена</small><b>' + rub(f.p) + '</b></div>') + '</div>'
       + '<div class="fd-meta">' + esc([bLbl(f.b || '—'), f.no ? '№ ' + f.no : '', f.d].filter(Boolean).join(' · ')) + '</div></div>'
       + (f.url ? '<a class="fd-site" href="' + esc(f.url) + '" target="_blank" rel="noopener">Открыть на сайте застройщика ↗</a>' : '') + '</article>';
@@ -884,14 +884,14 @@
         if (!ph.length || pg.hidden) return;
         let gal = pg.querySelector('#gal');
         if (!gal) { gal = document.createElement('div'); gal.className = 'gal'; gal.id = 'gal'; (pg.querySelector('.zk-nav') || pg.querySelector('.pg-addr')).after(gal); }
-        gal.innerHTML = '<img class="g0" src="' + ph[0] + '" alt="' + esc(it.n) + '"><div class="gth">' + ph.map((src, k) => '<button type="button" data-k="' + k + '"' + (k ? '' : ' class="on"') + '><img src="' + src + '" alt="" loading="lazy" decoding="async"></button>').join('') + '</div><p class="pg-src">Фото — ' + (ph.site ? 'с сайта' : 'из фида') + ' застройщика.</p>';
+        gal.innerHTML = '<img class="g0" src="' + esc(ph[0]) + '" alt="' + esc(it.n) + '"><div class="gth">' + ph.map((src, k) => '<button type="button" data-k="' + k + '"' + (k ? '' : ' class="on"') + ' aria-label="Фото ' + (k + 1) + '"><img src="' + esc(src) + '" alt="" loading="lazy" decoding="async"></button>').join('') + '</div><p class="pg-src">Фото — ' + (ph.site ? 'с сайта' : 'из фида') + ' застройщика.</p>';
         gal.querySelector('.gth').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; gal.querySelector('.g0').src = ph[+b.dataset.k]; gal.querySelectorAll('.gth button').forEach((x) => x.classList.toggle('on', x === b)); };
       });
       if (mt.houses && mt.houses.length) {
         const aboutH = pg.querySelector('#zk-about');
         const box = document.createElement('section');
         const kvRows = [['Адрес', (mt.addr || []).join('; ')], ['Район', mt.dist], ['Тип дома', mt.btype], ['Лифт', mt.lift], ['Отделка', (mt.decorTypes || []).join(', ')], ['Онлайн-показ', mt.os ? 'есть' : ''],
-          ['Видео', (mt.yt || []).map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener">смотреть ↗</a>').join(' ')], ['Со скидкой', mt.discounts ? kv(mt.discounts) : '']].filter((r) => r[1]);
+          ['Видео', (mt.yt || []).filter(safeUrl).map((u) => '<a href="' + safeUrl(u) + '" target="_blank" rel="noopener">смотреть ↗</a>').join(' ')], ['Со скидкой', mt.discounts ? kv(mt.discounts) : '']].filter((r) => r[1]);
         box.innerHTML = '<h2>По фиду застройщика</h2><dl class="zk-kv">' + kvRows.map(([k, v]) => '<dt>' + k + '</dt><dd>' + (k === 'Видео' ? v : esc(v)) + '</dd>').join('') + '</dl>'
           + '<div class="tw"><table class="bt"><thead><tr><th>Корпус</th><th>Сдача</th><th>Этажей</th><th>В продаже</th><th>Цена от</th></tr></thead><tbody>'
           + mt.houses.map((h) => '<tr><th>' + esc(h.b) + '</th><td>' + esc(h.done ? 'Сдан' : h.q || '—') + '</td><td>' + (h.fls || '—') + '</td><td>' + kv(h.n) + '</td><td>' + rub(h.from) + '</td></tr>').join('') + '</tbody></table></div>'
@@ -904,7 +904,7 @@
       }
       try { applyOurDesc(it, data); } catch (e) {}
       const fs = pg.querySelector('[data-zk="files"]');
-      if (fs && mt.declUrl) fs.innerHTML = '<div class="zk-files"><a href="' + esc(mt.declUrl) + '" target="_blank" rel="noopener">Проектная декларация — наш.дом.рф ↗</a></div>' + (mt.seller ? '<p class="pg-src">Продавец: ' + esc(mt.seller) + '.</p>' : '');
+      if (fs && safeUrl(mt.declUrl)) fs.innerHTML = '<div class="zk-files"><a href="' + safeUrl(mt.declUrl) + '" target="_blank" rel="noopener">Проектная декларация — наш.дом.рф ↗</a></div>' + (mt.seller ? '<p class="pg-src">Продавец: ' + esc(mt.seller) + '.</p>' : '');
     });
   };
 

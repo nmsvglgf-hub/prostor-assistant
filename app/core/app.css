@@ -157,3 +157,6 @@
 .home-deals__zk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .home-deals__list span.tnum{color:var(--fg-muted);white-space:nowrap}
 .home-deals__list b{white-space:nowrap}
+.tcard__open{background:none;border:0;padding:0;margin:0;font-family:inherit;line-height:inherit;color:inherit;text-align:start;cursor:pointer}
+/* Цель для пальца и курсора — не меньше 24 px по высоте (WCAG 2.2, 2.5.8) */
+.link-btn,.home-duty a{min-height:24px;display:inline-flex;align-items:center}

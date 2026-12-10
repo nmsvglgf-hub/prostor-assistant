@@ -30,5 +30,5 @@ if (process.env.PA_ERZ_SYNC !== '0') scheduleErz();
 const port = +process.env.PORT || 8790;
 // fileURLToPath, а не .pathname: в пути могут быть русские буквы
 const app = fileURLToPath(new URL('../../app/', import.meta.url));
-createApi(core, { staticDir: app, secureCookie: production })
+createApi(core, { staticDir: app, secureCookie: production, trustProxy: process.env.PA_TRUST_PROXY === '1' })
   .listen(port, () => console.log(`Ассистент по новостройкам: http://localhost:${port}`));

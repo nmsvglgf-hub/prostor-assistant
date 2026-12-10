@@ -4,6 +4,10 @@ const CLASSES = ['Стандарт','Эконом','Комфорт','Комфо�
 const $ = id => document.getElementById(id);
 // Копия esc из core/ui.js: скрипты карты обычные (не ES-модули) и импортировать его не могут
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Ссылка из фида — только http(s): «javascript:…» из чужих данных выполнился бы по клику (общая для app.js и feeds.js)
+const safeUrl = s => /^https?:\/\//i.test(String(s ?? '').trim()) ? esc(String(s).trim()) : '';
+// Цвет линии метро из данных — только #hex или имя, иначе через style можно подмешать свои правила
+const safeColor = s => /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(String(s ?? '')) ? s : 'var(--muted)';
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
 const narrow = () => matchMedia('(max-width:640px)').matches;
 
@@ -283,7 +287,7 @@ function renderList(){
 function renderAnn(){
   $('list').innerHTML = '<div class="note">Анонсы — ЖК, продажи в которых ещё не начались. В выгрузке у них нет координат, поэтому на карте их нет.</div>' +
     DATA.ann.map(a => '<div class="ann"><div class="it-n">' + esc(a.n) + '</div><div class="it-m">' + esc(a.d) + ' · ' + esc(a.r) + '<br>' + esc(a.a) + '</div><div><span class="badge">Старт продаж: ' + esc(a.s) + '</span></div>' +
-      (a.u ? '<a class="src" href="' + esc(a.u) + '" target="_blank" rel="noopener">Страница анонса ↗</a>' : '') + '</div>').join('');
+      (safeUrl(a.u) ? '<a class="src" href="' + safeUrl(a.u) + '" target="_blank" rel="noopener">Страница анонса ↗</a>' : '') + '</div>').join('');
 }
 function renderCounts(){
   const flats = filtered.reduce((s, it) => s + (it.c || 0), 0);
@@ -408,10 +412,10 @@ function openPage(it){
   const pass = t.pass || [];
   const pass0 = pass.filter(p => p[2] === 0 && p[1]), pass1 = pass.filter(p => p[2] !== 0 && p[1]);
   const adv = (t.adv || '').split('\n').map(s => s.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
-  const subs = (t.sub && t.sub.length) ? t.sub.map(s => '<li><i style="background:' + esc(s[3] || 'var(--muted)') + '"></i>' + esc(s[0]) + '<span>' + (s[1] ? s[1] + ' мин ' + (s[2] === 1 ? 'пешком' : 'транспортом') : '') + '</span></li>').join('')
+  const subs = (t.sub && t.sub.length) ? t.sub.map(s => '<li><i style="background:' + safeColor(s[3]) + '"></i>' + esc(s[0]) + '<span>' + (s[1] ? esc(s[1]) + ' мин ' + (s[2] === 1 ? 'пешком' : 'транспортом') : '') + '</span></li>').join('')
     : (it.m || '').split('; ').filter(Boolean).map(m => '<li>' + esc(m) + '</li>').join('');
   const bld = (t.bld || []).slice().sort((a, b) => (a[1] || 0) - (b[1] || 0) || String(a[0]).localeCompare(String(b[0]), 'ru', { numeric:true }));
-  const bldRows = bld.map(b => '<tr><th>' + esc(b[0]) + '</th><td>' + (b[1] || '—') + '</td><td>' + dd(b[2]) + '</td><td>' + dd(b[3]) + '</td><td>' + (b[4] || 0) + '</td><td>' + dd(b[5]) + '</td></tr>').join('');
+  const bldRows = bld.map(b => '<tr><th>' + esc(b[0]) + '</th><td>' + esc(b[1] || '—') + '</td><td>' + esc(dd(b[2])) + '</td><td>' + esc(dd(b[3])) + '</td><td>' + esc(b[4] || 0) + '</td><td>' + esc(dd(b[5])) + '</td></tr>').join('');
   const about = [['Регион', it.z], ['Округ / населённый пункт', it.o], ['Район / ГО', it.r], ['Адрес', it.a], ['Тип недвижимости', it.ap ? 'Апартаменты' : 'Квартиры']].filter(r => r[1]);
   const cv = coverOf(it);
   const pg = $('page');
@@ -433,7 +437,7 @@ function openPage(it){
     (subs ? '<section><h2>Транспорт</h2><ul class="metro">' + subs + '</ul></section>' : '') +
     '<section><h2>Расположение</h2><dl class="dl">' + about.map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl></section>' +
     (showFee && (it.fee || it.tag || (t.labels && t.labels.length)) ? '<section><h2>Для агента</h2><dl class="dl">' + (it.fee ? '<dt>Вознаграждение</dt><dd><b>' + esc(it.fee) + '</b></dd>' : '') + (it.tag ? '<dt>Условия</dt><dd>' + esc(it.tag) + '</dd>' : '') + (t.labels || []).map(l => '<dt>' + esc(l[0]) + '</dt><dd>' + esc(l[1]) + '</dd>').join('') + '</dl></section>' : '') +
-    '<p class="pg-src">Данные TrendAgent на 11.11.2026. <a href="' + esc(it.u) + '" target="_blank" rel="noopener">Источник ↗</a></p>' +
+    '<p class="pg-src">Данные TrendAgent на 11.11.2026.' + (safeUrl(it.u) ? ' <a href="' + safeUrl(it.u) + '" target="_blank" rel="noopener">Источник ↗</a>' : '') + '</p>' +
     '</div>';
   pg.hidden = false; pg.scrollTop = 0;
   $('pgBack').onclick = closePage;
@@ -645,7 +649,7 @@ $('modeSale').onclick = () => { annMode = false; renderList(); renderCounts(); i
 $('modeAnn').onclick = () => openList(true);
 const listEl = $('list');
 listEl.addEventListener('click', e => { const el = e.target.closest('.it'); if (el) select(BYID.get(+el.dataset.i), true); });
-listEl.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('it')) e.target.click(); });
+listEl.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('it')) { e.preventDefault(); e.target.click(); } });
 listEl.addEventListener('mouseover', e => { const el = e.target.closest('.it'); if (el) hlMarker(+el.dataset.i, true); });
 listEl.addEventListener('mouseout', e => { const el = e.target.closest('.it'); if (el) hlMarker(+el.dataset.i, false); });
 

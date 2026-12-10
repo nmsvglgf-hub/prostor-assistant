@@ -32,7 +32,7 @@
 
 [auth.js](../server/src/modules/auth.js) ← вход, профиль и оболочка (`/api/me`).
 - API: `/api/auth/login`, `/code`, `/logout`, `/password`; `/api/me`, `/api/me/phone[/confirm]`.
-- Следом: ctx для пользователей/шифрования/почты/допусков → `users`, `sessions`, `codes`; аудит через ctx.
+- Следом: ctx для пользователей/шифрования/почты/допусков → `users`, `login_locks`, `sessions`, `codes`; аудит через ctx. Адрес запроса (`r.ip`, за прокси — `PA_TRUST_PROXY`) приходит из [http.js](../server/src/http.js).
 - Связанные изменения: [клиент API](../app/core/ui.js), [почта](../server/src/mail.js), [crypto.js](../server/src/crypto.js).
 - Проверка: [core.test.js](../server/test/core.test.js), [mail.test.js](../server/test/mail.test.js).
 

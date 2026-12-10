@@ -61,7 +61,14 @@ export const MIGRATIONS = [
   },
 
   // 9. Карта новостроек открыта агентам (решение владельца 2026-12-09): поиск ЖК с главной ведёт в карту
-  (db) => { db.exec("INSERT OR IGNORE INTO role_modules SELECT id, 'karta' FROM roles WHERE id = 'agent'"); }
+  (db) => { db.exec("INSERT OR IGNORE INTO role_modules SELECT id, 'karta' FROM roles WHERE id = 'agent'"); },
+
+  // 10. Блокировка за перебор переехала в login_locks (по паре «сотрудник + адрес», её создаёт schema.sql);
+  //     выданный системой пароль просим сменить при входе — у старых аккаунтов не спрашиваем
+  (db) => {
+    for (const c of ['failed', 'lockouts', 'locked_until']) if (hasColumn(db, 'users', c)) db.exec(`ALTER TABLE users DROP COLUMN ${c}`);
+    if (!hasColumn(db, 'users', 'must_change')) db.exec('ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0');
+  }
 ];
 
 export function migrate(db) {

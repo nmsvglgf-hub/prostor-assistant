@@ -42,6 +42,8 @@ button,input,select{font:inherit;color:inherit}
 .q svg{width:17px;height:17px;stroke:var(--ink);flex:none}
 .q input{border:0;outline:0;background:none;font-size:14px;width:100%;min-width:0;height:36px}
 .q input::placeholder{color:var(--muted)}
+/* У поля своей рамки нет — фокус показывает вся строка поиска */
+.sbar:has(.q input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .fb{position:relative;border:0;background:none;height:34px;padding:0 11px;border-radius:9px;font-size:13.5px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;color:var(--ink)}
 .fb:hover{background:var(--soft)}
 .fb[aria-expanded="true"]{background:var(--soft)}

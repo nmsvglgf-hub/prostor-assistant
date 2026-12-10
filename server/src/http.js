@@ -76,12 +76,14 @@ function staticFiles(dir) {
   };
 }
 
-export function createApi(core, { staticDir = null, secureCookie = false } = {}) {
+export function createApi(core, { staticDir = null, secureCookie = false, trustProxy = false } = {}) {
   const authLimit = rateLimiter(20, 10 * 60 * 1000);
   // Запрос доступа: почту можно менять бесконечно, поэтому ещё и лимит на один адрес — не больше 10 в час
   const ipLimit = rateLimiter(10, 60 * 60 * 1000);
   // Вход с одного адреса на любые почты: каждая попытка — scrypt (32 МБ, ~40 мс), без общего предела перебор почт грузит сервер
   const loginIpLimit = rateLimiter(300, 10 * 60 * 1000);
+  // За обратным прокси (PA_TRUST_PROXY=1) адрес сотрудника — последний в X-Forwarded-For: его дописал наш прокси, раньше — что угодно от клиента
+  const ipOf = (req) => (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim()) || req.socket.remoteAddress || '';
   const tokenOf = (req) => (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || null;
   const setSession = (res, t, maxAgeSec) => res.setHeader('set-cookie', `${COOKIE}=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`);
   const me = (req) => core.session(tokenOf(req));
@@ -114,12 +116,13 @@ export function createApi(core, { staticDir = null, secureCookie = false } = {})
         if (req.method !== 'GET' && !(req.headers['content-type'] || '').startsWith('application/json')) throw new CoreError('bad_content_type', 415);
         const body = req.method === 'GET' ? {} : await readJson(req, r.maxBody); // свой предел — у маршрутов с картинками (презентации карты)
         // Ограничение частоты: адрес + поле (почта), см. rateLimiter
-        if (r.limit) loginIpLimit(req.socket.remoteAddress);
-        if (r.limit) authLimit(`${req.socket.remoteAddress}|${String(body?.[r.limit] || '').trim().toLowerCase()}`);
-        if (r.ipLimit) ipLimit(req.socket.remoteAddress);
+        const ip = ipOf(req);
+        if (r.limit) loginIpLimit(ip);
+        if (r.limit) authLimit(`${ip}|${String(body?.[r.limit] || '').trim().toLowerCase()}`);
+        if (r.ipLimit) ipLimit(ip);
         const token = tokenOf(req);
         const out = await r.run({
-          body, token, query: url.searchParams,
+          body, token, ip, query: url.searchParams,
           params: Object.fromEntries(r.names.map((n, i) => [n, decodeURIComponent(m[i + 1])])),
           user: () => core.session(token)
         });
@@ -133,8 +136,10 @@ export function createApi(core, { staticDir = null, secureCookie = false } = {})
       const page = pathname === '/' || PAGE_IDS.has(pathname.slice(1));
       const rel = page ? 'index.html' : normalize(pathname).replace(/^([/\\])+/, '');
       if (rel.startsWith('..')) return send(404, { error: 'not_found' });
-      // Сравнение без учёта регистра: на macOS и Windows /LEGACY/… открывает тот же файл, что /legacy/…
-      const low = rel.toLowerCase();
+      // Сравнение без учёта регистра и вида букв: на macOS /LEGACY/… и /moduleſ/… (ſ = s) открывают тот же файл, что /legacy/… и /modules/…
+      const low = rel.normalize('NFKC').toLowerCase();
+      // Имя, которое диск понимает иначе, чем проверка ниже (ſ, K, лигатуры), — не отдаём: допуск проверяется по low
+      if (low !== rel.toLowerCase()) return send(404, { error: 'not_found' });
       if (low.startsWith('legacy/') && !PUBLIC_LEGACY.test(low)) {
         const user = me(req);
         // Сборку открываем только во встроенном окне оболочки, а не отдельной страницей со своим меню и всеми разделами.

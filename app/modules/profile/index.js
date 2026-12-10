@@ -1,5 +1,5 @@
 // Профиль: кто я, телефон (меняется только по коду с почты), персональный пароль вместо выданного, выход.
-import { api, esc, logout, when, generatePassword, showPassword, say } from '../../core/ui.js';
+import { api, esc, logout, when, generatePassword, showPassword, say, busy } from '../../core/ui.js';
 
 export default {
   id: 'profile',
@@ -24,6 +24,7 @@ export default {
       <section class="card card--pad">
         <h2 class="card__title">Персональный пароль</h2>
         <form class="stack" data-pass>
+          <div class="notice notice--warn" data-must hidden role="status">Пароль выдан системой и пришёл письмом. Задайте свой — так его будете знать только вы.</div>
           <p class="field__hint">Замените пароль, который выдала система, на свой. Его будете знать только вы: в базе хранится лишь его хеш.</p>
           <input type="email" name="username" autocomplete="username" hidden data-username>
           <label class="field"><span class="field__label">Текущий пароль</span><input class="input" name="oldPassword" type="password" autocomplete="current-password" required></label>
@@ -56,8 +57,8 @@ export default {
     // Телефон: номер → код на почту → подтверждение
     const pmsg = $('[data-phone-msg]');
     let challenge = null;
-    $('[data-phone]').onsubmit = async (e) => {
-      e.preventDefault();
+    $('[data-phone]').onsubmit = (e) => { e.preventDefault(); busy(e.submitter || e.target.querySelector('[type=submit]'), () => savePhone(e)); };
+    const savePhone = async (e) => {
       try {
         const r = await api('/api/me/phone', { method: 'POST', body: { phone: e.target.phone.value } });
         // Подтверждение кодом выключено на сервере (PA_EMAIL_CODES) — номер уже сохранён
@@ -66,8 +67,8 @@ export default {
         e.target.hidden = true; $('[data-phone-code]').hidden = false; pmsg.hidden = true;
       } catch (err) { say(pmsg, err); }
     };
-    $('[data-phone-code]').onsubmit = async (e) => {
-      e.preventDefault();
+    $('[data-phone-code]').onsubmit = (e) => { e.preventDefault(); busy(e.submitter || e.target.querySelector('[type=submit]'), () => confirmPhone(e)); };
+    const confirmPhone = async (e) => {
       try {
         ({ phone: me.phone } = await api('/api/me/phone/confirm', { method: 'POST', body: { challenge, code: e.target.code.value } }));
         e.target.hidden = true; e.target.reset(); $('[data-phone]').hidden = false; $('[data-phone]').reset();
@@ -85,8 +86,9 @@ export default {
       const p = generatePassword();
       for (const i of [$('[data-new]'), $('[data-repeat]')]) { i.value = p; showPassword(i, true); }
     };
-    form.onsubmit = async (e) => {
-      e.preventDefault();
+    if (me.mustChange) $('[data-must]').hidden = false;
+    form.onsubmit = (e) => { e.preventDefault(); busy(form.querySelector('[type=submit]'), savePass); };
+    const savePass = async () => {
       const b = Object.fromEntries(new FormData(form));
       const fail = (msg) => say($('[data-msg]'), msg, true);
       if (b.newPassword !== b.repeat) return fail('Пароли не совпадают.');
