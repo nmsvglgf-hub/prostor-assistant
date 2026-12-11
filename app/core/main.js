@@ -5,7 +5,7 @@
 // Оболочка повторяет разметку сборки ПРОСТОРа (классы .shell, .nav, .topbar, .content) и берёт её стили.
 import { MODULES, CONTROL_ID, OWNER_ONLY, PAGES, legacyRole } from './catalog.js';
 import { track, watchClicks } from './track.js';
-import { api, esc, toggleTheme, passwordEyes } from './ui.js';
+import { api, esc, toggleTheme, passwordEyes, claimDevice } from './ui.js';
 import { icon } from './icons.js';
 import { legacyFrame } from './legacy.js';
 import { installDrops, flowPill, enter, appear, leave, EASE } from './drops.js';
@@ -18,9 +18,17 @@ const legacyOf = (id) => MODULES.find((m) => m.id === id)?.legacy;
 const load = async (id) => (await import(`../modules/${id}/index.js`)).default;
 
 installDrops(document);
-const me = await api('/api/me').catch((e) => { if (e.status === 401) return null; throw e; });
+const me = await api('/api/me').catch((e) => {
+  if (e.status === 401) return null;
+  // Сервер перезапускается или нет сети — не белый экран, а понятное сообщение и повтор
+  root.innerHTML = `<main class="content"><div class="page-head"><div class="page-head__text"><span class="eyebrow">Нет связи</span>
+    <h1 class="h1">Сервер не отвечает</h1><p class="lead">Проверьте интернет и попробуйте ещё раз через минуту.</p></div></div>
+    <button class="btn btn--primary" type="button" data-retry>Повторить</button></main>`;
+  root.querySelector('[data-retry]').onclick = () => location.reload();
+  return undefined;
+});
 
-if (!me) {
+if (me === undefined) { /* сообщение об ошибке уже на экране */ } else if (!me) {
   const login = await load('login');
   root.innerHTML = login.render();
   login.mount(root);
@@ -30,14 +38,17 @@ if (!me) {
 }
 
 async function start(me) {
+  claimDevice(me.id);
   const has = (id) => me.modules.includes(id);
-  const of = (group) => MODULES.filter((m) => m.group === group && has(m.id));
+  const of = (group) => MODULES.filter((m) => m.group === group && !m.hidden && has(m.id));
   const work = of('main');
   const tools = of('tools');
   const admin = [...of('system'), ...(has(CONTROL_ID) ? [{ id: CONTROL_ID, title: 'Центр управления' }] : [])];
   const first = [...work, ...tools, ...admin][0]?.id || 'profile';
   const pathId = () => location.pathname.slice(1).replace(/\/$/, '');
   const asked = pathId();
+  // Пароль выдан системой — сначала профиль со сменой пароля (по ссылкам внутри можно уйти, при новой загрузке спросим снова)
+  if (me.mustChange && asked !== 'profile') return location.replace('/profile');
   if (!asked || asked === 'login') return location.replace('/' + first);
   // Сервер всё равно проверяет допуск к данным; здесь — чтобы не показывать закрытый экран
   const allowed = (id) => KNOWN.has(id) && (id === 'profile' || has(id));
@@ -210,6 +221,8 @@ async function start(me) {
     document.title = (ok ? (mod?.title || MODULES.find((m) => m.id === id)?.title) : 'Нет доступа') + ' — Ассистент по новостройкам';
     if (!isFull) window.scrollTo(0, 0);
     if (!ok) return;
+    // Окно на весь экран живёт между переходами: модуль может вернуть его к началу при повторном показе (карта — к посадочной карте)
+    if (isFull && changed && !lg) try { mod.shown?.(el); } catch {}
     if (!isFull) {
       light = { id, el, cleanup: null };
       const c = mod.mount?.(el, { me }); light.cleanup = typeof c === 'function' ? c : null;

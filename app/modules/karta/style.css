@@ -42,6 +42,8 @@ button,input,select{font:inherit;color:inherit}
 .q svg{width:17px;height:17px;stroke:var(--ink);flex:none}
 .q input{border:0;outline:0;background:none;font-size:14px;width:100%;min-width:0;height:36px}
 .q input::placeholder{color:var(--muted)}
+/* У поля своей рамки нет — фокус показывает вся строка поиска */
+.sbar:has(.q input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .fb{position:relative;border:0;background:none;height:34px;padding:0 11px;border-radius:9px;font-size:13.5px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;color:var(--ink)}
 .fb:hover{background:var(--soft)}
 .fb[aria-expanded="true"]{background:var(--soft)}
@@ -370,3 +372,77 @@ button,input,select{font:inherit;color:inherit}
 .fnote{margin:-4px 0 0;font-size:12px;color:var(--muted);line-height:1.45}
 /* Поля без данных видит только разработчик (класс dev ставит app.js по роли); в группе «Квартира» — все */
 :root:not(.dev) .fld.na:not(.keep){display:none}
+
+/* «Выгодно» (editor.js): кнопка режима, плашки в списке и карточке */
+.modes button.hot i{background:linear-gradient(135deg,#ffc15c,var(--orange))}
+.modes button.hot[aria-pressed="true"]{background:linear-gradient(135deg,#ffc15c,var(--orange));color:#2a1600}
+.modes button.hot[aria-pressed="true"] i{background:#2a1600}
+.badge.hot,.nc-tg.hot{background:linear-gradient(135deg,#ffc15c,var(--orange));color:#2a1600;font-weight:600}
+
+/* Фирменная подложка карточек ЖК: тонкие «горизонтали» цветом акцента и тёплый отсвет в углу — фон, не рисунок поверх текста */
+.card.nc{
+  --kpat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='%231e6fe8' stroke-opacity='.07'%3E%3Cpath d='M-40 34q40-22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-40 46q40-22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-80 104q40 22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-80 116q40 22 80 0t80 0 80 0 80 0'/%3E%3Ccircle cx='120' cy='75' r='1.6' fill='%23f57c00' fill-opacity='.18' stroke='none'/%3E%3Ccircle cx='40' cy='155' r='1.6' fill='%23f57c00' fill-opacity='.18' stroke='none'/%3E%3C/svg%3E");
+  background-image:radial-gradient(90% 55% at 100% 0%,color-mix(in srgb,var(--orange) 7%,transparent),transparent 70%),var(--kpat);
+  background-size:auto,160px 160px;background-attachment:local,local}
+:root[data-theme="dark"] .card.nc{
+  --kpat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='%234c8ef0' stroke-opacity='.1'%3E%3Cpath d='M-40 34q40-22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-40 46q40-22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-80 104q40 22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-80 116q40 22 80 0t80 0 80 0 80 0'/%3E%3Ccircle cx='120' cy='75' r='1.6' fill='%23ff9a3d' fill-opacity='.22' stroke='none'/%3E%3Ccircle cx='40' cy='155' r='1.6' fill='%23ff9a3d' fill-opacity='.22' stroke='none'/%3E%3C/svg%3E")}
+
+/* Редактор карточек — только «Разработчику» (editor.js) */
+.ked-btns{display:flex;gap:8px;padding:4px 18px 0;flex-wrap:wrap}
+.ked-btns .btn{flex:1;height:34px}
+.ked-btns .btn[aria-pressed="true"]{background:linear-gradient(135deg,#ffc15c,var(--orange));border-color:transparent;color:#2a1600}
+.ked{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:0;border-radius:20px;padding:0;background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+.ked::backdrop{background:rgba(15,20,27,.45)}
+.ked form{display:grid;gap:12px;padding:18px 20px 20px}
+.ked-h{display:flex;align-items:flex-start;gap:12px;justify-content:space-between}
+.ked-h small{color:var(--muted);font-size:12px}
+.ked-h h3{margin:2px 0 0;font-size:18px;text-wrap:balance}
+.ked label{display:grid;gap:6px;font-size:13px;font-weight:500;color:var(--muted)}
+.ked input:not([type=checkbox]),.ked textarea{font:inherit;width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;resize:vertical}
+.ked input:not([type=checkbox]){height:38px}
+.ked .ked-hot{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--warn-soft);cursor:pointer;color:var(--ink)}
+.ked-hot input{width:18px;height:18px;accent-color:var(--orange);flex:none}
+.ked-hot span{display:grid;gap:2px}.ked-hot small{color:var(--muted);font-weight:400}
+.ked-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ked-note{margin:0;font-size:12.5px;color:var(--muted)}
+.ked-err{margin:0;color:var(--warn);font-size:13px}
+.ked-f{display:flex;gap:8px;align-items:center}.ked-f span{flex:1}
+.ked-f .btn{height:38px}
+@media (max-width:640px){.ked-2{grid-template-columns:1fr}.ked-f{flex-wrap:wrap}.ked-f #kedReset{width:100%}}
+/* Список правок (editor.js) */
+.fab.ked-open{top:54px;left:max(16px,env(safe-area-inset-left,0px));font-weight:500}
+.ked-open b{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:12px;display:inline-grid;place-items:center}
+.ked-in{display:grid;gap:12px;padding:18px 20px 20px}
+.kl{list-style:none;margin:0;padding:0;display:grid;gap:8px;overflow:auto;max-height:calc(100dvh - 140px)}
+.kl li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--soft)}
+.kl-b{flex:1;min-width:0;display:grid;gap:4px}
+.kl-b small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kl-n{border:0;background:none;padding:0;text-align:left;font-weight:600;font-size:14.5px;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+.kl-n:hover{color:var(--accent)}
+.kl-f{display:flex;flex-wrap:wrap;gap:4px}
+.kl-a{display:flex;gap:6px;flex:none}
+@media (max-width:640px){.kl li{flex-wrap:wrap}.kl-a{width:100%}.kl-a .btn{flex:1}}
+
+/* Чёлка над картой: выключенный переключатель — приглушён. «Презентация» в шапке — с теми же углами, что кнопки чёлки */
+.modes button[aria-pressed="false"]{color:var(--muted)}
+.modes button[aria-pressed="false"] i{opacity:.45}
+.pr-fab.pr-top{border-radius:9px;height:30px;padding:0 12px;font-size:13px;font-weight:600}
+.pr-fab.pr-top i{padding:0 6px;font-size:12px;border-radius:6px}
+/* Всплывающее окно анонса на карте */
+.ann-pop .maplibregl-popup-content{background:var(--panel);color:var(--ink);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);display:grid;gap:4px;font:13px/1.4 var(--f-ui)}
+.ann-pop .maplibregl-popup-content small{color:var(--warn);font-weight:600}
+.ann-pop .maplibregl-popup-content b{font-size:14.5px}
+.ann-pop .maplibregl-popup-content span{color:var(--muted)}
+.ann-pop .maplibregl-popup-content em{font-style:normal;font-size:12px;color:var(--muted)}
+.ann-pop .maplibregl-popup-content .btn{margin-top:6px;justify-content:center;text-decoration:none}
+.ann-pop .maplibregl-popup-close-button{font-size:18px;width:26px;height:26px;color:var(--muted)}
+.ann-pop.maplibregl-popup-anchor-top .maplibregl-popup-tip{border-bottom-color:var(--panel)}
+.ann-pop.maplibregl-popup-anchor-bottom .maplibregl-popup-tip{border-top-color:var(--panel)}
+
+/* Подложка страницы ЖК под блоками: «Простор» — пространство и дом. Тонкие горизонтали, силуэты домов и тёплые огоньки окон
+   цветом бренда, едва заметно; стоит на месте при прокрутке, блоки поверх остаются чистыми. #page — сильнее стиля .page.dv из feeds.js */
+#page.page{--zkpat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' fill='none' stroke='%231e6fe8' stroke-opacity='.09' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E %3Cpath d='M-80 70q80-34 160 0t160 0 160 0 160 0'/%3E%3Cpath d='M-80 84q80-34 160 0t160 0 160 0 160 0'/%3E %3Cpath d='M-160 238q80 30 160 0t160 0 160 0 160 0'/%3E %3Cpath d='M28 206v-58h22v58M50 206v-86h28v86M78 206v-44h20v44M18 206h92'/%3E %3Cpath d='M58 134h12M58 148h12M58 162h12M58 176h12M35 162h8M35 176h8'/%3E %3Cpath d='M214 150l26-20 26 20v30h-52z'/%3E%3Cpath d='M234 180v-14h12v14'/%3E %3Cpath d='M196 300v-34h16v34M212 300v-50h20v50M190 300h50'/%3E %3Cg fill='%23f57c00' fill-opacity='.35' stroke='none'%3E%3Ccircle cx='89' cy='176' r='2'/%3E%3Ccircle cx='240' cy='146' r='2.2'/%3E%3Ccircle cx='160' cy='22' r='1.8'/%3E%3Ccircle cx='290' cy='250' r='1.8'/%3E%3C/g%3E %3C/svg%3E");
+  background:radial-gradient(1100px 560px at 0 0,color-mix(in srgb,var(--accent) 9%,transparent),transparent 70%),
+    radial-gradient(900px 520px at 100% 0,color-mix(in srgb,var(--orange) 7%,transparent),transparent 70%),var(--zkpat) 0 0/320px 320px,var(--band);
+  background-attachment:fixed}
+:root[data-theme="dark"] #page.page{--zkpat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' fill='none' stroke='%234c8ef0' stroke-opacity='.12' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E %3Cpath d='M-80 70q80-34 160 0t160 0 160 0 160 0'/%3E%3Cpath d='M-80 84q80-34 160 0t160 0 160 0 160 0'/%3E %3Cpath d='M-160 238q80 30 160 0t160 0 160 0 160 0'/%3E %3Cpath d='M28 206v-58h22v58M50 206v-86h28v86M78 206v-44h20v44M18 206h92'/%3E %3Cpath d='M58 134h12M58 148h12M58 162h12M58 176h12M35 162h8M35 176h8'/%3E %3Cpath d='M214 150l26-20 26 20v30h-52z'/%3E%3Cpath d='M234 180v-14h12v14'/%3E %3Cpath d='M196 300v-34h16v34M212 300v-50h20v50M190 300h50'/%3E %3Cg fill='%23ff9a3d' fill-opacity='.4' stroke='none'%3E%3Ccircle cx='89' cy='176' r='2'/%3E%3Ccircle cx='240' cy='146' r='2.2'/%3E%3Ccircle cx='160' cy='22' r='1.8'/%3E%3Ccircle cx='290' cy='250' r='1.8'/%3E%3C/g%3E %3C/svg%3E")}

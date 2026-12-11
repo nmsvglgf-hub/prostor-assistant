@@ -139,6 +139,7 @@ export default {
     }
 
     function draw() {
+      if (!data?.slices?.length) return; // срезов нет (или не загрузились) — сортировка и фильтры ничего не рисуют
       const cur = rowsOf(sliceAt(state.slice)), bDate = base(), bRows = bDate ? rowsOf(sliceAt(bDate)) : null;
       const all = compare(cur, bRows), gone = dropped(cur, bRows);
       view = { all, bDate };
@@ -203,13 +204,22 @@ export default {
         + (s.failed ? ' · <span class="rtg-down">последнее обновление не удалось, показан прошлый успешный срез</span>' : '');
     }
 
+    // Быстрое переключение территорий: рисуем только ответ на последний запрос; при сбое — без чужой таблицы
+    let req = 0;
     async function load() {
-      try {
-        data = await api('/api/erz/' + state.terr);
-      } catch (e) { return say(msg, e); }
+      const my = ++req;
+      msg.hidden = true;
+      let got;
+      try { got = await api('/api/erz/' + state.terr); } catch (e) {
+        if (my !== req) return;
+        $('[data-rows]').innerHTML = '';
+        return say(msg, e);
+      }
+      if (my !== req) return;
+      data = got;
       $('[data-terr]').innerHTML = seg((data.territories || []).map((t) => [t.id, t.id === 'rf' && t.id === state.terr && data.limit ? `${t.title} · топ-${data.limit}` : t.title]), state.terr, 'data-t');
       history = new Map();
-      for (const s of data.slices) for (const r of rowsOf(s)) {
+      for (const s of data.slices || []) for (const r of rowsOf(s)) {
         if (!history.has(r.id)) history.set(r.id, []);
         history.get(r.id).push({ date: s.date, place: r.place, m2: r.m2 });
       }

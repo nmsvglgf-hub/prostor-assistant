@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 <script>
 // Тема — всегда как в ассистенте: ключ pa.theme (по умолчанию светлая). Переключатель оболочки ставит data-pa-theme — переводим в data-theme.
@@ -52,7 +52,7 @@ try { if (/"pg":true/.test(decodeURIComponent((location.hash.match(/#s=(.+)$/) |
   <main class="mapwrap">
     <div id="map" role="region" aria-label="Карта ЖК"></div>
     <button class="fab" id="listBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span id="listBtnT">Списком</span></button>
-    <div class="modes" role="group" aria-label="Что показывать"><button type="button" id="modeSale" aria-pressed="true"><i></i>В продаже</button><button type="button" class="ann" id="modeAnn" aria-pressed="false"><i></i>Анонсы</button></div>
+    <div class="modes" role="group" aria-label="Что показывать"><button type="button" id="modeSale" aria-pressed="true"><i></i>В продаже</button><button type="button" class="ann" id="modeAnn" aria-pressed="false"><i></i>Анонсы</button><button type="button" class="hot" id="modeHot" aria-pressed="false" title="ЖК с пометкой «Выгодно»"><i></i>Выгодно</button></div>
     <aside class="side" id="side" hidden>
       <div class="shead">
         <div class="r1"><h3 id="sideTitle"></h3><button class="x" id="sideX" type="button" aria-label="Скрыть список">×</button></div>
@@ -82,9 +82,9 @@ try { if (/"pg":true/.test(decodeURIComponent((location.hash.match(/#s=(.+)$/) |
   const get = (u) => fetch(u, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error('http_' + r.status); return r.json(); });
   const js = (src) => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: () => no(new Error('script ' + src)) })));
   try {
-    const [data] = await Promise.all([get('data/karta.json'), js('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js')]);
+    const [data] = await Promise.all([get('data/karta.json'), js('maplibre-gl.js')]);
     Object.assign(window, data);
-    for (const s of ['metro-new.js', 'basemap.js', 'filters.js', 'app.js', 'measure.js', 'tools.js', 'feeds.js', 'present.js']) await js(s);
+    for (const s of ['metro-new.js', 'basemap.js', 'filters.js', 'app.js', 'measure.js', 'tools.js', 'feeds.js', 'present.js', 'editor.js']) await js(s);
   } catch (e) {
     console.error('Карта новостроек:', e);
     document.documentElement.classList.remove('zk-only'); // сообщение об ошибке — на месте карты

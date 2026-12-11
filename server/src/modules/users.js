@@ -26,7 +26,8 @@ export default function users(ctx) {
     const id = randomUUID();
     const hash = await hashPassword(pass);
     try {
-      run('INSERT INTO users (id, email_idx, email_enc, name, role, pass_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      // Пароль знает не только сотрудник (письмо, разработчик) — при входе попросим сменить
+      run('INSERT INTO users (id, email_idx, email_enc, name, role, pass_hash, must_change, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)',
         id, c.index(e), c.encrypt(e), String(name).trim().slice(0, 80), role, hash, now());
     } catch (err) {
       if (/UNIQUE/.test(err.message)) throw new CoreError('exists', 409);
@@ -109,7 +110,8 @@ export default function users(ctx) {
       const password = generatePassword();
       const hash = await hashPassword(password);
       await sendPassword(ctx.emailOf(t), password, false);
-      run('UPDATE users SET pass_hash = ?, failed = 0, lockouts = 0, locked_until = 0 WHERE id = ?', hash, t.id);
+      run('UPDATE users SET pass_hash = ?, must_change = 1 WHERE id = ?', hash, t.id);
+      run('DELETE FROM login_locks WHERE user_id = ?', t.id);
       run('DELETE FROM sessions WHERE user_id = ?', t.id);
       ctx.audit(u, 'user.reset', t.id);
       return { ok: true };

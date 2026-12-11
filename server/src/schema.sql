@@ -13,12 +13,21 @@ CREATE TABLE IF NOT EXISTS users (
   is_owner INTEGER NOT NULL DEFAULT 0,      -- доступ к «Центру управления»
   blocked INTEGER NOT NULL DEFAULT 0,
   pass_hash TEXT NOT NULL,
-  failed INTEGER NOT NULL DEFAULT 0,        -- неверных попыток подряд (пароль или код)
-  lockouts INTEGER NOT NULL DEFAULT 0,      -- сколько раз блокировался: штраф растёт
-  locked_until INTEGER NOT NULL DEFAULT 0,
+  must_change INTEGER NOT NULL DEFAULT 0,   -- пароль выдан системой или разработчиком: при входе попросить сменить
   created_at INTEGER NOT NULL,
   last_login INTEGER,
   last_seen INTEGER
+);
+
+-- Блокировка за перебор — по паре «сотрудник + адрес»: чужой перебор с другого адреса не запирает сотрудника.
+CREATE TABLE IF NOT EXISTS login_locks (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ip TEXT NOT NULL,
+  failed INTEGER NOT NULL DEFAULT 0,        -- неверных попыток подряд (пароль или код)
+  lockouts INTEGER NOT NULL DEFAULT 0,      -- сколько раз блокировался: штраф растёт
+  locked_until INTEGER NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL,                      -- последняя неверная попытка: старые записи убирает уборка
+  PRIMARY KEY (user_id, ip)
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -145,3 +154,11 @@ CREATE TABLE IF NOT EXISTS presentations (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS presentations_exp ON presentations(expires_at);
+
+-- Правки карточек ЖК карты (modules/karta-edits.js): «Выгодно» и наши тексты поверх выгрузки; пишет только «Разработчик»
+CREATE TABLE IF NOT EXISTS karta_edits (
+  zk INTEGER PRIMARY KEY,                   -- номер ЖК it.i из karta.json
+  data TEXT NOT NULL,                       -- JSON: hot, about, desc, adv, tag, fee
+  updated_by TEXT,
+  updated_at INTEGER NOT NULL
+);

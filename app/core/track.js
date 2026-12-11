@@ -16,11 +16,19 @@ export function flush(keepalive = false) {
   api('/api/track', { method: 'POST', body: { events }, keepalive }).catch(() => {});
 }
 
+// Текст подписи без вложенных полей: у <label> с <textarea> или <select> textContent включает введённое и все варианты
+const FIELDS = 'input,textarea,select,[contenteditable]';
+const ownText = (el) => {
+  if (!el.querySelector(FIELDS)) return el.textContent;
+  const c = el.cloneNode(true);
+  c.querySelectorAll(FIELDS).forEach((x) => x.remove());
+  return c.textContent;
+};
 const CLICKABLE = 'a,button,[role=button],[role=tab],[role=link],summary,label';
 export function clickLabel(target) {
   const el = target?.closest?.(CLICKABLE);
   if (!el) return null;
-  return maskLabel(el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || el.tagName.toLowerCase(), el.getAttribute('href'));
+  return maskLabel(el.getAttribute('aria-label') || el.getAttribute('title') || ownText(el) || el.tagName.toLowerCase(), el.getAttribute('href'));
 }
 
 // Слушать клики в документе (оболочка или встроенный раздел ПРОСТОРа) от имени текущего раздела

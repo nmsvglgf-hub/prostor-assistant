@@ -21,10 +21,20 @@ function russify(gl) {
 }
 // Подложка как у Яндекс Карт: плоская, по зонам — жилые кварталы, дома, зелень между ними, вода, промзоны.
 // 3D-домов и рельефа нет: они тяжёлые для слабых компьютеров и телефонов и мешают читать кварталы.
+// Палитра по образцу Яндекс Карт: светлая земля, дома чуть темнее фона (не спорят с метками ЖК), сочная зелень и вода,
+// белые улицы с серым контуром, крупные — светло-жёлтые, шоссе (МКАД, ТТК, вылетные) — жёлтые с оранжевым контуром.
+// Дороги: [заливка, контур] по классам; rail — железная дорога; text/halo — подписи стиля.
 const PAL = {
-  light: { bg: '#f4f1ec', res: '#ebe5dc', ind: '#e9e6ee', bld: '#dcd5ca', bldLine: '#cbc3b6', green: '#cde8b5', wood: '#b9dd9c', water: '#a6d1f4', build: '#f08a00' },
-  dark: { bg: '#1a212c', res: '#212936', ind: '#232533', bld: '#2d3747', bldLine: '#3a4659', green: '#1d3427', wood: '#1a3123', water: '#1b3956', build: '#c77d1a' }
+  light: { bg: '#f3f1ec', res: '#efece6', ind: '#ebe9ec', bld: '#e5e1da', bldLine: '#dad5cc', green: '#c9e9b3', wood: '#b4dd98', water: '#94cbf5', build: '#f08a00',
+    mw: ['#ffcd57', '#e19b2f'], pri: ['#ffe8a0', '#dcb767'], sec: ['#ffffff', '#cbc4b8'], min: ['#ffffff', '#d9d4cb'], path: '#ffffff', rail: '#b5b0a8',
+    text: '#2f3238', halo: '#ffffff' },
+  dark: { bg: '#1b2028', res: '#1f252e', ind: '#22252e', bld: '#262d37', bldLine: '#2c3440', green: '#1f3a2a', wood: '#1d3d2b', water: '#1d4166', build: '#c77d1a',
+    mw: ['#c9963a', '#7a5a22'], pri: ['#7d6d45', '#4a4030'], sec: ['#525c6c', '#323946'], min: ['#454e5c', '#2e3540'], path: '#3f4754', rail: '#566070',
+    text: '#d9dee5', halo: '#14181f' }
 };
+// Класс дороги по имени слоя (liberty: road_*/bridge_*/tunnel_*, fiord: highway_*); подложки (subtle, штриховка рельсов) — тем же цветом
+const roadClass = (id) => /rail|railway/.test(id) ? 'rail' : /motorway/.test(id) ? 'mw' : /trunk_primary|highway_major/.test(id) ? 'pri'
+  : /secondary_tertiary|_link/.test(id) ? 'sec' : /minor|street|service_track/.test(id) ? 'min' : /path|pedestrian/.test(id) ? 'path' : null;
 function zones(gl) {
   const dark = kartaTheme() === 'dark', P = PAL[dark ? 'dark' : 'light'], layers = gl.getStyle().layers;
   const paint = (id, prop, v) => { if (gl.getLayer(id)) gl.setPaintProperty(id, prop, v); };
@@ -37,7 +47,14 @@ function zones(gl) {
   paint('landuse_residential', 'fill-opacity', 1);
   paint('water', 'fill-color', P.water);
   for (const l of layers) if (l.type === 'line' && l['source-layer'] === 'waterway') paint(l.id, 'line-color', P.water);
-  if (dark) { paint('highway_motorway_inner', 'line-color', '#9c6a20'); paint('highway_major_inner', 'line-color', '#5e4a27'); }
+  for (const l of layers) {
+    if (l.type === 'line' && !/water|boundary|aeroway|park/.test(l.id)) {
+      const k = roadClass(l.id), c = k && P[k];
+      if (c) paint(l.id, 'line-color', typeof c === 'string' ? c : c[/casing/.test(l.id) ? 1 : 0]);
+    }
+    // Подписи стиля — тёмно-серые с белым ореолом, как у Яндекса (метро и ЖК — свои слои, их не трогаем)
+    if (l.type === 'symbol' && l.layout && l.layout['text-field']) { if (!/water/.test(l.id)) paint(l.id, 'text-color', P.text); paint(l.id, 'text-halo-color', P.halo); }
+  }
   // Над жилыми кварталами: промзоны, затем зелень (парки, скверы, газоны, лес) — видно, где между домами дворы и деревья
   const after = layers.findIndex((l) => l.id === 'landuse_residential'), next = layers[after + 1]?.id;
   gl.addLayer({ id: 'z-ind', type: 'fill', source: 'openmaptiles', 'source-layer': 'landuse',
@@ -128,6 +145,8 @@ function addMetro(gl) {
 const easeInOut = (t) => t * t * t * (t * (6 * t - 15) + 10);
 const easeOut = (t) => 1 - (1 - t) ** 4;
 
+const WHEEL_RATE = 1 / 900, PAD_RATE = 1 / 450;
+
 function kmap(el, { center, zoom, min = 7, max = 18, wheel = true }) {
   const gl = new maplibregl.Map({
     container: el, style: STYLE[kartaTheme()], center: [center[1], center[0]], zoom, minZoom: min, maxZoom: max,
@@ -139,9 +158,10 @@ function kmap(el, { center, zoom, min = 7, max = 18, wheel = true }) {
   gl.touchZoomRotate.disableRotation();
   // Инерция после перетаскивания: мягкое торможение, но короткий накат (путь ∝ 1/торможение; 3600 — вдвое короче, чем было при 1800)
   gl.dragPan.enable({ linearity: 0.3, easing: (t) => 1 - (1 - t) ** 3, deceleration: 3600, maxSpeed: 1400 });
-  // Мягче масштаб: колесо и тачпад приближают медленнее (по умолчанию 1/450 и 1/100 — на тачпаде Mac карта «прыгает»)
-  gl.scrollZoom.setWheelZoomRate(1 / 650);
-  gl.scrollZoom.setZoomRate(1 / 260);
+  // Колесо и тачпад: встроенное плавное приближение MapLibre (без остановок и ступенек, к курсору), но тише стандартного —
+  // щелчок колеса ≈ 0,1 уровня, жест тачпада вчетверо слабее стандартного: плитки успевают догрузиться (по умолчанию 1/450 и 1/100)
+  gl.scrollZoom.setWheelZoomRate(WHEEL_RATE);
+  gl.scrollZoom.setZoomRate(PAD_RATE);
   const styleHooks = [];
   gl.on('style.load', () => { russify(gl); zones(gl); addMetro(gl); m.styled = true; styleHooks.forEach((f) => f(gl)); });
   let markerAt = 0;

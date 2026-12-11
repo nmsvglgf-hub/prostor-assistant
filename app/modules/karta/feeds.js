@@ -286,7 +286,7 @@
     const el = document.createElement('div'); el.className = 'fm-back fp';
     el.innerHTML = '<div class="fp-top"><button class="btn fm-x" type="button">← К ЖК ' + esc(data.name || '') + '</button><span class="fp-crumb">' + esc(data.name || '') + ' · ' + esc(TYPES[f.r] || f.r) + ', ' + sq(f.a) + (f.no ? ' · № ' + esc(f.no) : '') + '</span></div>'
       + '<div class="fm" role="dialog" aria-modal="true" aria-label="Квартира">'
-      + '<div class="fm-plan">' + (pl ? '<img src="' + pl + '" alt="Планировка">' : '<span class="fd-noplan">' + (f.pk ? 'Планировка загружается…' : 'Планировки нет в фиде') + '</span>')
+      + '<div class="fm-plan">' + (pl ? '<img src="' + esc(pl) + '" alt="Планировка">' : '<span class="fd-noplan">' + (f.pk ? 'Планировка загружается…' : 'Планировки нет в фиде') + '</span>')
       + (views.length > 1 ? '<div class="fm-tabs">' + views.map((v, i) => '<button type="button" data-v="' + esc(v[1]) + '" aria-pressed="' + (i === 0) + '">' + v[0] + '</button>').join('') + '</div>' : '') + '</div>'
       + '<div class="fm-b"><div class="eyebrow">' + esc(data.name || '') + '</div><h2>' + esc(TYPES[f.r] || f.r) + ', ' + sq(f.a) + '</h2>'
       // Р-133: две цены с подписями — базовая и со скидкой
@@ -388,7 +388,7 @@
     const qs = [...new Set(data.flats.map((f) => (f.done ? 'Сдан' : f.q)).filter(Boolean))].sort((a, b) => qKey(a) - qKey(b));
     // Сайт застройщика — из фида (meta.site, иначе сайт ссылки на квартиру). Блок есть только у ЖК с фидом: подключат фид — появится и кнопка
     const site = devSite(data);
-    sec.innerHTML = '<div class="fd-hd"><h2>Квартиры в продаже</h2>' + (site ? '<a class="btn fd-dev" href="' + esc(site) + '" target="_blank" rel="noopener">Перейти на сайт застройщика ↗</a>' : '') + '</div>'
+    sec.innerHTML = '<div class="fd-hd"><h2>Квартиры в продаже</h2>' + (safeUrl(site) ? '<a class="btn fd-dev" href="' + safeUrl(site) + '" target="_blank" rel="noopener">Перейти на сайт застройщика ↗</a>' : '') + '</div>'
       + '<p class="fd-upd">Обновлено по фиду застройщика от <b>' + esc(feedWhen(data)) + '</b> · обновляется автоматически каждый день</p>'
       + '<p class="fd-upd fd-note" hidden></p>'
       + '<div class="fd-top"><label class="fd-q">' + ICON.q + '<input type="search" placeholder="Поиск по номеру квартиры" aria-label="Поиск по номеру квартиры"></label><span class="fd-cnt"></span></div>'
@@ -458,8 +458,8 @@
     const planImg = (f) => (f.pk && plans[f.pk] ? '<img src="' + esc(plans[f.pk]) + '" alt="Планировка" loading="lazy">' : '<span class="fd-noplan">' + (data.plans && f.pk ? 'планировка загружается…' : 'Планировки нет в фиде') + '</span>');
     const cardHtml = (f) => '<article class="fd-card" data-fid="' + esc(f.id) + '" tabindex="0"><div class="fd-plan">' + planImg(f) + addBtn(data.zk + ':' + f.id, true) + (f.p0 ? '<span class="fd-sale">−' + Math.round((1 - f.p / f.p0) * 100) + '%</span>' : '') + '</div>'
       + '<div class="fd-cb"><div class="fd-ttl"><h4>' + esc(TYPES[f.r] || f.r) + ', ' + sq(f.a) + '</h4><span>Подробнее</span></div>'
-      + '<div class="fd-facts"><div><small>Этаж</small><b>' + (f.fl ?? '—') + (f.fls ? ' из ' + f.fls : '') + '</b></div><div><small>Сдача</small><b>' + esc(f.done ? 'Сдан' : f.q || '—') + '</b></div><div><small>За м²</small><b>' + rub(f.ppm) + '</b></div></div>'
-      + '<div class="fd-prices">' + (f.p0 ? '<div class="fd-pl"><span>Базовая цена</span><s>' + rub(f.p0) + '</s></div><div class="fd-fin"><small>Цена со скидкой' + (f.pe ? ' до ' + f.pe.slice(8, 10) + '.' + f.pe.slice(5, 7) : '') + '</small><b>' + rub(f.p) + '</b><span class="fd-save">выгода ' + rub(f.p0 - f.p) + '</span></div>'
+      + '<div class="fd-facts"><div><small>Этаж</small><b>' + esc(f.fl ?? '—') + (f.fls ? ' из ' + esc(f.fls) : '') + '</b></div><div><small>Сдача</small><b>' + esc(f.done ? 'Сдан' : f.q || '—') + '</b></div><div><small>За м²</small><b>' + rub(f.ppm) + '</b></div></div>'
+      + '<div class="fd-prices">' + (f.p0 ? '<div class="fd-pl"><span>Базовая цена</span><s>' + rub(f.p0) + '</s></div><div class="fd-fin"><small>Цена со скидкой' + (f.pe ? ' до ' + esc(String(f.pe).slice(8, 10) + '.' + String(f.pe).slice(5, 7)) : '') + '</small><b>' + rub(f.p) + '</b><span class="fd-save">выгода ' + rub(f.p0 - f.p) + '</span></div>'
         : '<div class="fd-fin"><small>Цена</small><b>' + rub(f.p) + '</b></div>') + '</div>'
       + '<div class="fd-meta">' + esc([bLbl(f.b || '—'), f.no ? '№ ' + f.no : '', f.d].filter(Boolean).join(' · ')) + '</div></div>'
       + (f.url ? '<a class="fd-site" href="' + esc(f.url) + '" target="_blank" rel="noopener">Открыть на сайте застройщика ↗</a>' : '') + '</article>';
@@ -711,16 +711,18 @@
     '.zp-pass{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:8px 14px;margin:0;font-size:14px;line-height:1.35}.zp-pass dt{color:var(--muted)}.zp-pass dd{margin:0}',
     '@media (min-width:640px) and (max-width:1179px){.zp{grid-template-columns:1fr 1fr;column-gap:24px}.zp-price,.zp-sum,.zp .zc-fee{grid-column:1/-1}.zp-sum{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}',
   ].join(''); document.head.appendChild(st); })();
-  // Р-159: на широком экране галерея по высоте — как сводка справа (до её низа, за вычетом подписи под фото).
+  // Р-159: на широком экране высота галереи — по пропорциям фото 16:9 от ширины большого кадра.
+  // Раньше подгонялась под сводку справа (до 560 px): кадр становился почти квадратным, cover растягивал фото ~760 px
+  // в 1,3 раза и срезал бока — фото выглядело мыльным и «приближенным».
   function fitGallery(side) {
     if (typeof ResizeObserver === 'undefined') return;
     const fit = () => {
       const pg = document.getElementById('page'); const gal = pg && pg.querySelector('.gal');
       if (!side.isConnected) { ro.disconnect(); removeEventListener('resize', fit); return; }
       if (!gal || !matchMedia('(min-width:1180px)').matches) { if (gal) gal.style.removeProperty('--gh'); return; }
-      const cap = gal.nextElementSibling && gal.nextElementSibling.classList.contains('pg-src') ? gal.nextElementSibling.offsetHeight + 16 : 0;
-      // фото целиком в окне: не выше окна за вычетом шапки и не выше 560 px
-      const h = Math.max(300, Math.min(560, innerHeight - 280, side.offsetHeight - cap));
+      const g0 = gal.querySelector('.g0'); if (!g0) return;
+      // 16:9 от ширины кадра; не выше окна за вычетом шапки (на низком окне — лёгкая обрезка лучше фото выше экрана)
+      const h = Math.round(Math.max(240, Math.min(g0.clientWidth * 9 / 16, innerHeight - 280)));
       gal.style.setProperty('--gh', h + 'px'); gal.style.setProperty('--gr', Math.max(3, Math.min(5, Math.floor((h + 10) / 140)))); // ряды миниатюр: сколько помещается
     };
     const ro = new ResizeObserver(fit); ro.observe(side); addEventListener('resize', fit);
@@ -785,8 +787,10 @@
     const cnt = feed && feed.flats ? feed.flats.length : it.c;
     if (cnt) out.push('Сейчас в продаже ' + cnt + ' ' + odPl(cnt, 'квартира', 'квартиры', 'квартир') + (feed && feed.flats ? ' (по фиду застройщика)' : '') + '.');
     const adv = odAdv(t.adv);
-    return { paras: out, adv };
+    const E = it.edit || {}; // наш текст из редактора (editor.js) заменяет собранный по выгрузке
+    return { paras: E.desc ? E.desc.split(/\n+/) : out, adv: E.adv ? E.adv.split(/\n+/).map((x) => x.trim()).filter(Boolean) : adv };
   }
+  window.kartaOurDesc = ourDesc; // editor.js — исходный текст для правки
   function applyOurDesc(it, feed) {
     const pg = document.getElementById('page'); if (!pg) return;
     const sec = [...pg.querySelectorAll('.pg-in section')].find((x) => { const h = x.querySelector('h2'); return h && h.textContent.trim() === 'Об объекте'; });
@@ -884,14 +888,14 @@
         if (!ph.length || pg.hidden) return;
         let gal = pg.querySelector('#gal');
         if (!gal) { gal = document.createElement('div'); gal.className = 'gal'; gal.id = 'gal'; (pg.querySelector('.zk-nav') || pg.querySelector('.pg-addr')).after(gal); }
-        gal.innerHTML = '<img class="g0" src="' + ph[0] + '" alt="' + esc(it.n) + '"><div class="gth">' + ph.map((src, k) => '<button type="button" data-k="' + k + '"' + (k ? '' : ' class="on"') + '><img src="' + src + '" alt="" loading="lazy" decoding="async"></button>').join('') + '</div><p class="pg-src">Фото — ' + (ph.site ? 'с сайта' : 'из фида') + ' застройщика.</p>';
+        gal.innerHTML = '<img class="g0" src="' + esc(ph[0]) + '" alt="' + esc(it.n) + '"><div class="gth">' + ph.map((src, k) => '<button type="button" data-k="' + k + '"' + (k ? '' : ' class="on"') + ' aria-label="Фото ' + (k + 1) + '"><img src="' + esc(src) + '" alt="" loading="lazy" decoding="async"></button>').join('') + '</div><p class="pg-src">Фото — ' + (ph.site ? 'с сайта' : 'из фида') + ' застройщика.</p>';
         gal.querySelector('.gth').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; gal.querySelector('.g0').src = ph[+b.dataset.k]; gal.querySelectorAll('.gth button').forEach((x) => x.classList.toggle('on', x === b)); };
       });
       if (mt.houses && mt.houses.length) {
         const aboutH = pg.querySelector('#zk-about');
         const box = document.createElement('section');
         const kvRows = [['Адрес', (mt.addr || []).join('; ')], ['Район', mt.dist], ['Тип дома', mt.btype], ['Лифт', mt.lift], ['Отделка', (mt.decorTypes || []).join(', ')], ['Онлайн-показ', mt.os ? 'есть' : ''],
-          ['Видео', (mt.yt || []).map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener">смотреть ↗</a>').join(' ')], ['Со скидкой', mt.discounts ? kv(mt.discounts) : '']].filter((r) => r[1]);
+          ['Видео', (mt.yt || []).filter(safeUrl).map((u) => '<a href="' + safeUrl(u) + '" target="_blank" rel="noopener">смотреть ↗</a>').join(' ')], ['Со скидкой', mt.discounts ? kv(mt.discounts) : '']].filter((r) => r[1]);
         box.innerHTML = '<h2>По фиду застройщика</h2><dl class="zk-kv">' + kvRows.map(([k, v]) => '<dt>' + k + '</dt><dd>' + (k === 'Видео' ? v : esc(v)) + '</dd>').join('') + '</dl>'
           + '<div class="tw"><table class="bt"><thead><tr><th>Корпус</th><th>Сдача</th><th>Этажей</th><th>В продаже</th><th>Цена от</th></tr></thead><tbody>'
           + mt.houses.map((h) => '<tr><th>' + esc(h.b) + '</th><td>' + esc(h.done ? 'Сдан' : h.q || '—') + '</td><td>' + (h.fls || '—') + '</td><td>' + kv(h.n) + '</td><td>' + rub(h.from) + '</td></tr>').join('') + '</tbody></table></div>'
@@ -904,7 +908,7 @@
       }
       try { applyOurDesc(it, data); } catch (e) {}
       const fs = pg.querySelector('[data-zk="files"]');
-      if (fs && mt.declUrl) fs.innerHTML = '<div class="zk-files"><a href="' + esc(mt.declUrl) + '" target="_blank" rel="noopener">Проектная декларация — наш.дом.рф ↗</a></div>' + (mt.seller ? '<p class="pg-src">Продавец: ' + esc(mt.seller) + '.</p>' : '');
+      if (fs && safeUrl(mt.declUrl)) fs.innerHTML = '<div class="zk-files"><a href="' + safeUrl(mt.declUrl) + '" target="_blank" rel="noopener">Проектная декларация — наш.дом.рф ↗</a></div>' + (mt.seller ? '<p class="pg-src">Продавец: ' + esc(mt.seller) + '.</p>' : '');
     });
   };
 
@@ -1057,7 +1061,7 @@
       + '<div class="nc-b"><span class="nc-addr">' + esc([it.z, it.o && it.o !== it.r ? it.o : '', it.r, it.a].filter(Boolean).join(', ')) + '</span>'
       + '<h2>' + esc(it.n) + '</h2>'
       + (metro ? '<div class="nc-metro">' + metro + '</div>' : '')
-      + ((it.cls || it.tag || it.ap) ? '<div class="nc-tags">' + (it.cls ? '<span class="nc-tg b">' + esc(it.cls) + '</span>' : '')
+      + ((it.hot || it.cls || it.tag || it.ap) ? '<div class="nc-tags">' + (it.hot ? '<span class="nc-tg hot">Выгодно</span>' : '') + (it.cls ? '<span class="nc-tg b">' + esc(it.cls) + '</span>' : '')
         + (it.tag ? '<span class="nc-tg g">' + esc(it.tag) + '</span>' : '') + (it.ap ? '<span class="nc-tg">Апартаменты</span>' : '') + '</div>' : '')
       + '<p class="nc-about">' + esc(shortDesc(it)) + '</p>'
       + '<div class="nc-kv">' + facts.map(([k, v, w]) => '<div' + (w ? ' class="w"' : '') + '><small>' + k + '</small><b>' + (w ? v : esc(v)) + '</b></div>').join('') + '</div>'
@@ -1111,41 +1115,7 @@
     renderList = function () { const r = origList.apply(this, arguments); try { patchList(); } catch (e) {} return r; };
   }
 
-  // ——— «Выгода»: кнопка на карте прячет комиссию агента (Р-122) ———
-  // Для встреч с клиентом: одним нажатием убрать вознаграждение из карточки и страницы ЖК. Состояние общее с галочкой
-  // «Показывать вознаграждение агенту» в фильтрах и запоминается на устройстве.
-  (function feeToggle() {
-    // Р-123: кнопка в шапке, слева от «Данные на …», неброская — как обычный пункт шапки.
-    const date = document.querySelector('header .pill.date'); const cb = document.getElementById('showFee');
-    if (!date || typeof showFee === 'undefined') return;
-    const st = document.createElement('style');
-    st.textContent = '.fee-tg{border:0;background:none;font:inherit;cursor:pointer;color:var(--ink)}.fee-tg:hover{background:var(--soft)}'
-      + '.fee-tg .sw{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:#fff;flex:none}'
-      + '.fee-tg .sw svg{width:12px;height:12px;stroke:currentColor}'
-      + '.fee-tg[aria-pressed="false"] .sw{background:var(--line);color:var(--muted)}.fee-tg[aria-pressed="false"]{color:var(--muted)}';
-    document.head.appendChild(st);
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pill fee-tg';
-    const sync = () => {
-      b.setAttribute('aria-pressed', String(showFee));
-      b.innerHTML = '<span class="sw"><svg viewBox="0 0 24 24" fill="none" stroke-width="3">' + (showFee ? '<path d="m5 12 5 5 9-10"/>' : '<path d="M6 6l12 12M18 6 6 18"/>') + '</svg></span>Выгода';
-      b.title = showFee ? 'Выгода видна — нажмите, чтобы скрыть (например, на встрече с клиентом)' : 'Выгода скрыта — нажмите, чтобы показать';
-    };
-    b.onclick = () => {
-      showFee = !showFee; try { store.set('showFee', showFee ? '1' : '0'); } catch (e) {}
-      if (cb) cb.checked = showFee; sync();
-      // Р-149: перерисовать карточку на карте и открытую страницу ЖК (она могла открыться из списка без выбора на карте)
-      if (selected) select(selected);
-      const pg = document.getElementById('page'), cur = window.KARTA_PAGE_IT || selected;
-      if (pg && !pg.hidden && cur) {
-        const top = pg.scrollTop, fl = window.KARTA_FLAT, hadFlat = !!document.querySelector('.fp'), fpTop = document.querySelector('.fp')?.scrollTop || 0;
-        if (hadFlat && fl) window.KARTA_PENDING_FLAT = fl;
-        openPage(cur); pg.scrollTop = top;
-        if (hadFlat) { document.querySelector('.fm-back')?.remove(); setTimeout(() => { const f2 = document.querySelector('.fp'); if (f2) f2.scrollTop = fpTop; }, 400); }
-      }
-    };
-    if (cb) cb.addEventListener('change', () => setTimeout(sync));
-    date.before(b); sync();
-  })();
+  // «Выгода» (Р-122) убрана с карты по решению владельца 2026-12-11: показ вознаграждения — галочкой в «Все фильтры»
 
   // ——— «Срок сдачи»: свой срок вручную (Р-125) ———
   // Пишется год или квартал: «2031», «3 кв 2027», «III кв. 2028». Фильтр — сдан или срок не позже конца периода.
@@ -1193,14 +1163,15 @@
 
   // ——— Состояние карты не сбрасывается (Р-127) ———
   // Фильтры, поиск, положение карты, выбранный ЖК и открытая страница ЖК пишутся в адрес (#s=…) и в память браузера.
-  // «Открыть отдельно» передаёт адрес с состоянием, а при повторном открытии раздела карта продолжает с того же места.
+  // «Открыть отдельно» передаёт адрес с состоянием и открывает всё как было (положение, ЖК, страницу).
+  // Повторное открытие раздела — с посадочной карты: из памяти браузера возвращаются только фильтры, без карточки и страницы.
   (function keepState() {
     if (typeof F === 'undefined' || typeof apply !== 'function' || typeof map === 'undefined') return;
     const KEY = 'karta.state', SETS = typeof FSETS !== 'undefined' ? FSETS : ['cls', 'rooms', 'okrug', 'dist', 'dev', 'fin', 'pay', 'dog', 'tags'];
     let restoring = true, t = 0;
     const snap = () => {
       const c = map.getCenter(), pg = document.getElementById('page');
-      const o = { q: F.q, zone: F.zone, pmin: F.pmin, pmax: F.pmax, srok: F.srok, type: F.type, views: F.views, ann: annMode,
+      const o = { q: F.q, zone: F.zone, pmin: F.pmin, pmax: F.pmax, srok: F.srok, type: F.type, views: F.views, ann: typeof show !== 'undefined' && show.ann,
         c: [+c.lat.toFixed(5), +c.lng.toFixed(5), map.getZoom()], sel: selected ? selected.i : null, pg: !!(selected && pg && !pg.hidden), fl: (selected && pg && !pg.hidden && window.KARTA_FLAT) || null };
       if (F.srok && typeof SROKSHORT !== 'undefined' && !/^(any|done|20\d\d|2030p)$/.test(F.srok)) o.srokL = SROKSHORT[F.srok];
       for (const k of SETS) if (F[k] && F[k].size) o[k] = [...F[k]];
@@ -1227,7 +1198,7 @@
     map.on('moveend', save); window.kartaSave = save; window.kartaState = snap;
     ['modeSale', 'modeAnn'].forEach((id) => { const b = document.getElementById(id); if (b) b.addEventListener('click', save); });
     // Восстановление.
-    const st = read();
+    const fromLink = /#s=/.test(location.hash), st = read();
     try {
       if (st) {
         for (const k of ['q', 'zone', 'pmin', 'pmax', 'srok', 'type', 'views']) if (k in st) F[k] = st[k];
@@ -1236,10 +1207,12 @@
         if (st.srokL && typeof SROKSHORT !== 'undefined') SROKSHORT[st.srok] = st.srokL;
         const q = document.getElementById('q'); if (q) q.value = st.q || '';
         apply();
-        if (st.c) map.setView([st.c[0], st.c[1]], st.c[2], { animate: false });
-        if (st.ann) document.getElementById('modeAnn')?.click();
-        const it = st.sel != null ? ITEMS.find((x) => x.i === st.sel) : null;
-        if (it) { select(it); if (st.pg) { if (st.fl) window.KARTA_PENDING_FLAT = st.fl; openPage(it); } }
+        if (fromLink) { // положение, анонсы, ЖК и страница — только по ссылке «Открыть отдельно»
+          if (st.c) map.setView([st.c[0], st.c[1]], st.c[2], { animate: false });
+          if (st.ann) document.getElementById('modeAnn')?.click();
+          const it = st.sel != null ? ITEMS.find((x) => x.i === st.sel) : null;
+          if (it) { select(it); if (st.pg) { if (st.fl) window.KARTA_PENDING_FLAT = st.fl; openPage(it); } }
+        }
       }
     } catch (e) { console.warn('Состояние карты не восстановлено', e); }
     restoring = false; save();

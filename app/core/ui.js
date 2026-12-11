@@ -13,6 +13,8 @@ async function demoApi(path, method) {
   if (path.startsWith('/api/dev/stats')) return { now: Date.now(), active: 0, users: [], modules: [], daily: [] };
   if (path.startsWith('/api/dev/users/')) return { user: me, modules: [], top: [], recent: [] };
   if (path === '/api/control') return { roles, access: DEFAULT_ACCESS, log: [] };
+  // Рейтинг ЕРЗ (публичные данные) — снимок, который tools/pages.sh кладёт в демо
+  if (path.startsWith('/api/erz/')) return fetch(`/data/erz-${path.slice(9)}.json`).then((r) => r.ok ? r.json() : Promise.reject(Object.assign(new Error('Нет данных'), { status: r.status })));
   if (path === '/api/tours') return { today: new Date().toISOString().slice(0, 10), canManage: true, tours: [] };
   if (method === 'GET') return {};
   if (path === '/api/track' || path === '/api/auth/logout') return {};
@@ -63,12 +65,13 @@ export function generatePassword(length = 14) {
 
 export const ERRORS = {
   bad_credentials: 'Неверная почта или пароль.',
-  locked: 'Слишком много неверных попыток — вход временно заблокирован. Каждая следующая блокировка дольше. Если пароль забыт, попросите разработчика выслать новый.',
+  locked: 'Слишком много неверных попыток с этого устройства — вход с него временно заблокирован. Каждая следующая блокировка дольше. Если пароль забыт, попросите разработчика выслать новый.',
   blocked: 'Аккаунт отключён. Обратитесь к руководителю.',
   bad_email: 'Проверьте адрес почты.',
   not_corporate: 'Доступ выдаётся только на корпоративную почту.',
   too_many_requests: 'Слишком много запросов с этого устройства. Подождите 10 минут.',
   weak_password: 'Новый пароль — не короче 10 символов.',
+  same_password: 'Новый пароль совпадает со старым — придумайте другой.',
   last_owner: 'Нельзя отключить последнего владельца центра управления.',
   forbidden: 'Нет доступа.',
   exists: 'Такой аккаунт уже есть.',
@@ -129,8 +132,24 @@ export function toggleTheme() {
   }
 }
 
+// Данные разделов на устройстве (подборка карты, студия: имя, телефон, фото агента, расчёты) — не для следующего сотрудника
+// за тем же компьютером. Остаются только настройки вида и запомненная почта входа (её сотрудник включает сам).
+const DEVICE_KEEP = new Set(['pa.theme', 'pa.navCollapsed', 'pa.toolsOpen', 'pa.remember', 'pa.login', 'pa.user']);
+export function forgetDevice() {
+  try {
+    for (const k of Object.keys(localStorage)) if (!DEVICE_KEEP.has(k)) localStorage.removeItem(k);
+    sessionStorage.clear();
+    indexedDB.deleteDatabase('prostor-studio3'); // проект студии (app/modules/studio/storage.js)
+  } catch { /* приватный режим — хранить и так нечего */ }
+}
+// Вошёл другой сотрудник (прошлый не нажал «Выйти», а сессия истекла) — данные прошлого убрать до загрузки разделов
+export function claimDevice(userId) {
+  try { if (localStorage.getItem('pa.user') !== userId) { forgetDevice(); localStorage.setItem('pa.user', userId); } } catch {}
+}
+
 export async function logout() {
   await api('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {});
+  forgetDevice();
   location.assign('/');
 }
 

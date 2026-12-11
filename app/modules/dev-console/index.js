@@ -85,6 +85,8 @@ export default {
            <p class="field__hint">${esc(mskDate(s.daily[0].day))} — ${esc(mskDate(s.daily.at(-1).day))}, дни по Москве</p>`
         : '<div class="empty">Нет данных.</div>';
 
+      // Сводка обновляется раз в минуту — фокус клавиатуры остаётся на той же кнопке
+      const f = document.activeElement, fKey = $('[data-users]').contains(f) && (f.dataset.detailId ? 'd' + f.dataset.detailId : f.dataset.reset ? 'r' + f.dataset.reset : '');
       $('[data-users]').innerHTML = `<table class="table table--compact"><thead><tr><th>Сотрудник</th><th>Допуск</th><th>Последний вход</th><th>Последнее действие</th><th class="num">Открытий</th><th class="num">Кликов</th><th>Статус</th><th></th></tr></thead><tbody>
         ${users.map((u) => {
           const a = byUser[u.id] || { opens: 0, clicks: 0 };
@@ -95,6 +97,7 @@ export default {
             <td><div style="display:flex;gap:6px"><button class="btn btn--ghost btn--sm" type="button" data-detail-id="${u.id}">Активность</button>
             <button class="btn btn--ghost btn--sm" type="button" data-reset="${u.id}" data-email="${esc(u.email)}">Новый пароль</button></div></td></tr>`;
         }).join('')}</tbody></table>`;
+      if (fKey) $(fKey[0] === 'd' ? `[data-detail-id="${CSS.escape(fKey.slice(1))}"]` : `[data-reset="${CSS.escape(fKey.slice(1))}"]`)?.focus({ preventScroll: true });
     }
 
     async function detail(id) {
@@ -150,9 +153,9 @@ export default {
         });
       }
     });
-    $('[data-add]').onsubmit = async (e) => {
-      e.preventDefault();
-      const f = e.target;
+    // busy: двойной клик не отправит вторую заявку — её ответ «уже есть» затёр бы единственный показ пароля
+    $('[data-add]').onsubmit = (e) => { e.preventDefault(); busy(e.target.querySelector('[type=submit]'), () => addUser(e.target)); };
+    const addUser = async (f) => {
       const b = Object.fromEntries(new FormData(f));
       const out = $('[data-add-out]');
       try {

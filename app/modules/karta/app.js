@@ -4,6 +4,10 @@ const CLASSES = ['Стандарт','Эконом','Комфорт','Комфо�
 const $ = id => document.getElementById(id);
 // Копия esc из core/ui.js: скрипты карты обычные (не ES-модули) и импортировать его не могут
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Ссылка из фида — только http(s): «javascript:…» из чужих данных выполнился бы по клику (общая для app.js и feeds.js)
+const safeUrl = s => /^https?:\/\//i.test(String(s ?? '').trim()) ? esc(String(s).trim()) : '';
+// Цвет линии метро из данных — только #hex или имя, иначе через style можно подмешать свои правила
+const safeColor = s => /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(String(s ?? '')) ? s : 'var(--muted)';
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
 const narrow = () => matchMedia('(max-width:640px)').matches;
 
@@ -66,6 +70,8 @@ function flatOk(f, skip){
 let showFee = store.get('showFee') !== '0';
 let sortBy = store.get('sort') || 'pa';
 let filtered = [], selected = null, shown = 60, annMode = false;
+// Кнопки над картой — независимые переключатели маркеров: обычные ЖК, анонсы, «Выгодно» (пометки ставит editor.js)
+const show = { sale:true, ann:false, hot:true };
 
 function fmtM(v){
   if (v === 'q') return 'по запросу';
@@ -109,6 +115,7 @@ function srokOk(it, v){
 }
 // skip — поле, для которого считаются варианты: его собственный выбор не учитывается (иначе в нём остался бы один вариант)
 function match(it, skip){
+  if (!(it.hot ? show.hot : show.sale)) return false;
   if (F.q && !F.q.split(/\s+/).every(w => it.hay.includes(w))) return false;
   if (skip !== 'zone' && F.zone !== 'all' && it.z !== F.zone) return false;
   const priced = F.pmin !== null || F.pmax !== null;
@@ -143,9 +150,9 @@ wrapEl.querySelector('.zoomb').onclick = e => { const b = e.target.closest('butt
 // Какие ценники помещаются, решает карта (без наложений); первыми — ЖК с большим числом квартир.
 function labelOf(it){ const p = displayPrice(it); return p === undefined ? '—' : typeof p === 'number' ? 'от ' + fmtShort(p) : fmtShort(p); }
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const pt = (it, props) => ({ type:'Feature', id:it.i, properties:{ i:it.i, l:labelOf(it), ...props }, geometry:{ type:'Point', coordinates:[it.lo, it.la] } });
+const pt = (it, props) => ({ type:'Feature', id:it.i, properties:{ i:it.i, l:labelOf(it), g:it.hot ? 'g' : '', ...props }, geometry:{ type:'Point', coordinates:[it.lo, it.la] } });
 function dotsData(){
-  return { type:'FeatureCollection', features: filtered.map(it => pt(it, { k:-(it.c || 0) })) };
+  return { type:'FeatureCollection', features: filtered.map(it => pt(it, { k:it.hot ? -1e9 : -(it.c || 0) })) };
 }
 // Наведённый и выбранный ЖК — отдельный слой поверх: цвет ценника не может зависеть от наведения в обычном слое
 let hotId = null;
@@ -166,15 +173,17 @@ function bubbleImage(variant, text){
   const w = Math.ceil(padL + ic + gap + x.measureText(text).width + padR);
   cv.width = (w + PAD * 2) * r; cv.height = (h + PAD * 2) * r;
   x.scale(r, r);
-  const bg = variant === 's' ? cssVar('--orange') : variant === 'h' ? cssVar('--accent') : cssVar('--panel');
-  const fg = variant ? '#ffffff' : cssVar('--ink');
+  let bg = variant === 's' ? cssVar('--orange') : variant === 'h' ? cssVar('--accent') : cssVar('--panel');
+  // «Выгодно» — оранжевый градиент (как кнопка режима), чтобы выделялось среди белых ценников
+  if (variant === 'g'){ bg = x.createLinearGradient(PAD, PAD, PAD + w, PAD + h); bg.addColorStop(0, '#ffc15c'); bg.addColorStop(1, cssVar('--orange')); }
+  const fg = variant === 'g' ? '#2a1600' : variant ? '#ffffff' : cssVar('--ink'); // на светлом градиенте — тёмный текст (контраст)
   x.save();
   x.shadowColor = document.documentElement.dataset.theme === 'dark' ? 'rgba(0,0,0,.5)' : 'rgba(17,24,39,.16)';
   x.shadowBlur = 8; x.shadowOffsetY = 2;
   x.beginPath(); x.roundRect(PAD, PAD, w, h, 10); x.fillStyle = bg; x.fill();
   x.restore();
   x.save(); x.translate(PAD + padL, PAD + (h - ic) / 2); x.scale(ic / 20, ic / 20);
-  x.fillStyle = variant ? '#ffffff' : cssVar('--accent'); x.fill(new Path2D(BLD_PATH)); x.restore();
+  x.fillStyle = variant ? fg : cssVar('--accent'); x.fill(new Path2D(BLD_PATH)); x.restore();
   x.font = font; x.fillStyle = fg; x.textBaseline = 'middle';
   x.fillText(text, PAD + padL + ic + gap, PAD + h / 2 + 0.5);
   return x.getImageData(0, 0, cv.width, cv.height);
@@ -196,16 +205,52 @@ map.onStyle(gl => fontReady.then(() => {
   // Под линейкой и площадью (их слои добавляются раньше — шрифт ценников грузится дольше)
   const under = gl.getLayer('tool-fill') ? 'tool-fill' : undefined;
   gl.addLayer({ id:'zk-dot', type:'circle', source:'zk', paint:{
-    'circle-color':['case', ['any', sel, hl], cssVar('--orange'), cssVar('--accent')],
+    'circle-color':['case', ['any', sel, hl, ['==', ['get', 'g'], 'g']], cssVar('--orange'), cssVar('--accent')],
     'circle-radius':['case', ['any', sel, hl], 8.5, 7], 'circle-stroke-color':'#ffffff', 'circle-stroke-width':2 } }, under);
   // Ценник выбранного ЖК рисует zk-hot поверх; здесь он только прозрачный (состояние, без пересылки данных)
   gl.addLayer({ id:'zk-label', type:'symbol', source:'zk', minzoom:9, layout:{
-    ...BUB, 'icon-image':['concat', 'zkb||', ['get', 'l']], 'symbol-sort-key':['get', 'k'], 'icon-padding':4 },
+    ...BUB, 'icon-image':['concat', 'zkb|', ['get', 'g'], '|', ['get', 'l']], 'symbol-sort-key':['get', 'k'], 'icon-padding':4 },
     paint:{ 'icon-opacity':['case', sel, 0, 1] } }, under);
   gl.addLayer({ id:'zk-hot', type:'symbol', source:'zkh', layout:{
     ...BUB, 'icon-image':['concat', 'zkb|', ['get', 'v'], '|', ['get', 'l']], 'icon-allow-overlap':true, 'icon-ignore-placement':true } }, under);
+  gl.addSource('zka', { type:'geojson', data:{ type:'FeatureCollection', features:ANN.map((x, k) => ({ type:'Feature', id:k, properties:{ k, n:x.short },
+    geometry:{ type:'Point', coordinates:[x.lo, x.la] } })) } });
+  gl.addLayer({ id:'zka-dot', type:'circle', source:'zka', paint:{ 'circle-color':cssVar('--orange'), 'circle-radius':6.5,
+    'circle-stroke-color':'#ffffff', 'circle-stroke-width':2, 'circle-stroke-opacity':0.95 } }, under);
+  gl.addLayer({ id:'zka-label', type:'symbol', source:'zka', minzoom:10, layout:{ 'text-field':['concat', 'Анонс · ', ['get', 'n']],
+    'text-font':['Noto Sans Bold'], 'text-size':12, 'text-anchor':'left', 'text-offset':[0.9, 0], 'text-optional':true, 'text-max-width':14 },
+    paint:{ 'text-color':cssVar('--warn'), 'text-halo-color':cssVar('--panel'), 'text-halo-width':1.6 } }, under);
+  annVis();
   selId = null; syncSel();
 }));
+// Анонсы: координат в выгрузке нет — ставим рядом с ЖК, чья это очередь (по словам названия), иначе в середину района (примерно)
+const ANN = (() => {
+  const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е'), avg = (a, k) => a.reduce((s, x) => s + x[k], 0) / a.length;
+  return (DATA.ann || []).map(a => {
+    const short = a.n.includes(' - ') ? a.n.split(' - ').slice(1).join(' - ') : a.n;
+    const ws = norm(short).split(/[^a-zа-я0-9]+/).filter(x => x.length >= 4 && !/^очеред/.test(x));
+    const zk = ws.length ? ITEMS.find(it => ws.every(x => norm(it.n).includes(x))) : null;
+    const near = zk ? [zk] : ITEMS.filter(it => norm(it.r) === norm(a.r) || norm(it.o) === norm(a.r));
+    // 0,0015° (~150 м) к северу — чтобы точка анонса не легла ровно на точку ЖК
+    return near.length ? { a, zk, short, approx:!zk, la:avg(near, 'la') + 0.0015, lo:avg(near, 'lo') } : null;
+  }).filter(Boolean);
+})();
+const annVis = () => { for (const id of ['zka-dot', 'zka-label']) if (map.gl.getLayer(id)) map.gl.setLayoutProperty(id, 'visibility', show.ann ? 'visible' : 'none'); };
+let annPop = null;
+for (const layer of ['zka-dot', 'zka-label']) map.layerEvents(layer, {
+  click: f => {
+    const x = ANN[f.properties.k], a = x.a;
+    annPop?.remove();
+    annPop = new maplibregl.Popup({ offset:12, maxWidth:'280px', className:'ann-pop' }).setLngLat([x.lo, x.la]).setHTML(
+      '<small>Анонс · старт продаж: ' + esc(a.s) + '</small><b>' + esc(x.short) + '</b><span>' + esc(a.d) + '</span><span>' + esc(a.a) + '</span>'
+      + (x.approx ? '<em>На карте — примерно, в середине района: точного места в выгрузке нет</em>' : '')
+      + (x.zk ? '<button type="button" class="btn pri" data-zk="' + esc(x.zk.i) + '">ЖК «' + esc(x.zk.n) + '» →</button>' : '')
+      + (safeUrl(a.u) ? '<a class="btn" href="' + safeUrl(a.u) + '" target="_blank" rel="noopener">Страница анонса ↗</a>' : '')).addTo(map.gl);
+    const b = annPop.getElement().querySelector('[data-zk]');
+    if (b) b.onclick = () => { annPop.remove(); select(x.zk, false); };
+  },
+  hover: () => {}, leave: () => {}
+});
 // Выбор ЖК — состояние метки (feature-state): пересылать все ЖК в карту заново не нужно, ценники не перескакивают
 let selId = null;
 function syncSel(){
@@ -275,7 +320,7 @@ function renderList(){
       '<div class="it-h"><div class="it-n">' + esc(it.n) + '</div><div class="it-p">' + (p === undefined ? '' : (p === 'q' ? 'по запросу' : 'от ' + fmtM(p))) + '</div></div>' +
       '<div class="it-m">' + esc(it.r) + (it.o && it.o !== it.r ? ' · ' + esc(it.o) : '') + '<br>' + esc(it.d) + ' · ' + esc(it.s) + (it.c ? ' · ' + esc(it.c) + ' кв. в продаже' : '') + '</div>' +
       '<div class="rp">' + roomsSummary(it) + '</div>' +
-      ((it.tag || it.ap || it.cls) ? '<div class="bdg">' + (it.cls ? '<span class="badge cl">' + esc(it.cls) + '</span>' : '') + (it.tag ? '<span class="badge">' + esc(it.tag) + '</span>' : '') + (it.ap ? '<span class="badge ap">Апартаменты</span>' : '') + '</div>' : '') +
+      ((it.hot || it.tag || it.ap || it.cls) ? '<div class="bdg">' + (it.hot ? '<span class="badge hot">Выгодно</span>' : '') + (it.cls ? '<span class="badge cl">' + esc(it.cls) + '</span>' : '') + (it.tag ? '<span class="badge">' + esc(it.tag) + '</span>' : '') + (it.ap ? '<span class="badge ap">Апартаменты</span>' : '') + '</div>' : '') +
       '</div></div>';
   }).join('') + (arr.length > shown ? '<button class="btn more" id="moreBtn" type="button">Показать ещё ' + Math.min(60, arr.length - shown) + ' из ' + (arr.length - shown) + '</button>' : '');
   const mb = $('moreBtn'); if (mb) mb.onclick = () => { shown += 60; renderList(); };
@@ -283,7 +328,7 @@ function renderList(){
 function renderAnn(){
   $('list').innerHTML = '<div class="note">Анонсы — ЖК, продажи в которых ещё не начались. В выгрузке у них нет координат, поэтому на карте их нет.</div>' +
     DATA.ann.map(a => '<div class="ann"><div class="it-n">' + esc(a.n) + '</div><div class="it-m">' + esc(a.d) + ' · ' + esc(a.r) + '<br>' + esc(a.a) + '</div><div><span class="badge">Старт продаж: ' + esc(a.s) + '</span></div>' +
-      (a.u ? '<a class="src" href="' + esc(a.u) + '" target="_blank" rel="noopener">Страница анонса ↗</a>' : '') + '</div>').join('');
+      (safeUrl(a.u) ? '<a class="src" href="' + safeUrl(a.u) + '" target="_blank" rel="noopener">Страница анонса ↗</a>' : '') + '</div>').join('');
 }
 function renderCounts(){
   const flats = filtered.reduce((s, it) => s + (it.c || 0), 0);
@@ -304,7 +349,7 @@ function renderCounts(){
   const pv = F.pmin !== null && F.pmax !== null ? F.pmin + '–' + F.pmax + ' млн' : F.pmin !== null ? 'от ' + F.pmin + ' млн' : F.pmax !== null ? 'до ' + F.pmax + ' млн' : 'Цена от-до, ₽';
   $('fbPrice').querySelector('.v').textContent = pv; $('fbPrice').classList.toggle('on', F.pmin !== null || F.pmax !== null);
   $('fbSrok').querySelector('.v').textContent = F.srok === 'any' ? 'Срок сдачи' : 'Сдача: ' + SROKSHORT[F.srok]; $('fbSrok').classList.toggle('on', F.srok !== 'any');
-  $('modeSale').setAttribute('aria-pressed', String(!annMode)); $('modeAnn').setAttribute('aria-pressed', String(annMode));
+  for (const [id, k] of [['modeSale', 'sale'], ['modeAnn', 'ann'], ['modeHot', 'hot']]) $(id).setAttribute('aria-pressed', String(show[k]));
 }
 function hlList(i, on){ const el = document.querySelector('.it[data-i="' + i + '"]'); if (el) el.classList.toggle('hl', on); }
 function hlMarker(i, on){
@@ -324,6 +369,7 @@ function describe(it){
   return s.join(' ');
 }
 function shortDesc(it){
+  if (it.edit && it.edit.about) return it.edit.about;
   const d = it.t && it.t.desc;
   if (!d) return describe(it);
   const first = d.split(/\n+/)[0];
@@ -408,10 +454,10 @@ function openPage(it){
   const pass = t.pass || [];
   const pass0 = pass.filter(p => p[2] === 0 && p[1]), pass1 = pass.filter(p => p[2] !== 0 && p[1]);
   const adv = (t.adv || '').split('\n').map(s => s.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
-  const subs = (t.sub && t.sub.length) ? t.sub.map(s => '<li><i style="background:' + esc(s[3] || 'var(--muted)') + '"></i>' + esc(s[0]) + '<span>' + (s[1] ? s[1] + ' мин ' + (s[2] === 1 ? 'пешком' : 'транспортом') : '') + '</span></li>').join('')
+  const subs = (t.sub && t.sub.length) ? t.sub.map(s => '<li><i style="background:' + safeColor(s[3]) + '"></i>' + esc(s[0]) + '<span>' + (s[1] ? esc(s[1]) + ' мин ' + (s[2] === 1 ? 'пешком' : 'транспортом') : '') + '</span></li>').join('')
     : (it.m || '').split('; ').filter(Boolean).map(m => '<li>' + esc(m) + '</li>').join('');
   const bld = (t.bld || []).slice().sort((a, b) => (a[1] || 0) - (b[1] || 0) || String(a[0]).localeCompare(String(b[0]), 'ru', { numeric:true }));
-  const bldRows = bld.map(b => '<tr><th>' + esc(b[0]) + '</th><td>' + (b[1] || '—') + '</td><td>' + dd(b[2]) + '</td><td>' + dd(b[3]) + '</td><td>' + (b[4] || 0) + '</td><td>' + dd(b[5]) + '</td></tr>').join('');
+  const bldRows = bld.map(b => '<tr><th>' + esc(b[0]) + '</th><td>' + esc(b[1] || '—') + '</td><td>' + esc(dd(b[2])) + '</td><td>' + esc(dd(b[3])) + '</td><td>' + esc(b[4] || 0) + '</td><td>' + esc(dd(b[5])) + '</td></tr>').join('');
   const about = [['Регион', it.z], ['Округ / населённый пункт', it.o], ['Район / ГО', it.r], ['Адрес', it.a], ['Тип недвижимости', it.ap ? 'Апартаменты' : 'Квартиры']].filter(r => r[1]);
   const cv = coverOf(it);
   const pg = $('page');
@@ -433,7 +479,7 @@ function openPage(it){
     (subs ? '<section><h2>Транспорт</h2><ul class="metro">' + subs + '</ul></section>' : '') +
     '<section><h2>Расположение</h2><dl class="dl">' + about.map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl></section>' +
     (showFee && (it.fee || it.tag || (t.labels && t.labels.length)) ? '<section><h2>Для агента</h2><dl class="dl">' + (it.fee ? '<dt>Вознаграждение</dt><dd><b>' + esc(it.fee) + '</b></dd>' : '') + (it.tag ? '<dt>Условия</dt><dd>' + esc(it.tag) + '</dd>' : '') + (t.labels || []).map(l => '<dt>' + esc(l[0]) + '</dt><dd>' + esc(l[1]) + '</dd>').join('') + '</dl></section>' : '') +
-    '<p class="pg-src">Данные TrendAgent на 11.11.2026. <a href="' + esc(it.u) + '" target="_blank" rel="noopener">Источник ↗</a></p>' +
+    '<p class="pg-src">Данные TrendAgent на 11.11.2026.' + (safeUrl(it.u) ? ' <a href="' + safeUrl(it.u) + '" target="_blank" rel="noopener">Источник ↗</a>' : '') + '</p>' +
     '</div>';
   pg.hidden = false; pg.scrollTop = 0;
   $('pgBack').onclick = closePage;
@@ -641,11 +687,12 @@ document.addEventListener('click', closePops);
 function openList(ann){ annMode = !!ann; shown = 60; setSideOpen(true); renderList(); renderCounts(); }
 $('listBtn').onclick = () => { if (!isOpen($('side'))) openList(false); else setSideOpen(false); };
 $('sideX').onclick = () => { setSideOpen(false); if (annMode){ annMode = false; renderCounts(); } };
-$('modeSale').onclick = () => { annMode = false; renderList(); renderCounts(); if (narrow()) setSideOpen(false); };
-$('modeAnn').onclick = () => openList(true);
+$('modeSale').onclick = () => { show.sale = !show.sale; apply(); };
+$('modeHot').onclick = () => { show.hot = !show.hot; apply(); };
+$('modeAnn').onclick = () => { show.ann = !show.ann; annVis(); renderCounts(); };
 const listEl = $('list');
 listEl.addEventListener('click', e => { const el = e.target.closest('.it'); if (el) select(BYID.get(+el.dataset.i), true); });
-listEl.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('it')) e.target.click(); });
+listEl.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('it')) { e.preventDefault(); e.target.click(); } });
 listEl.addEventListener('mouseover', e => { const el = e.target.closest('.it'); if (el) hlMarker(+el.dataset.i, true); });
 listEl.addEventListener('mouseout', e => { const el = e.target.closest('.it'); if (el) hlMarker(+el.dataset.i, false); });
 

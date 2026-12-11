@@ -93,6 +93,18 @@ function dealsHtml({ deals, month, fetchedAt }) {
       : '<p class="home-empty">Сделок пока нет.</p>'}`;
 }
 const seatsText = (t) => !t.seats ? `записано ${t.going.length}` : t.free ? `свободно ${t.free} из ${t.seats}` : 'мест нет';
+// Цифры сводки набегают от нуля (как в образце dashboard-v55); при «уменьшении движения» — сразу итог
+function countUp(el) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.querySelectorAll('.home-stats b').forEach((b) => {
+    const m = b.textContent.match(/^(\d+)(.*)$/s);
+    if (!m || +m[1] < 2) return;
+    const end = +m[1], t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 900); b.textContent = Math.round(end * (1 - (1 - k) ** 4)) + m[2]; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+
 const mineBadge = (t) => t.mine === 'going' ? '<span class="badge badge--ok">Вы едете</span>' : t.mine === 'wait' ? '<span class="badge badge--mo">Лист ожидания</span>' : '';
 const tourBtn = (t) => t.mine
   ? `<button class="btn btn--ghost btn--sm" type="button" data-leave="${esc(t.id)}">Отменить</button>`
@@ -129,14 +141,14 @@ export default {
   mount(root, { me }) {
     const $ = (s) => root.querySelector(s);
     const has = (id) => me.modules.includes(id);
-    const mods = MODULES.filter((m) => m.id !== 'dashboard' && m.group !== 'control' && has(m.id));
+    const mods = MODULES.filter((m) => m.id !== 'dashboard' && m.group !== 'control' && !m.hidden && has(m.id));
     const msg = $('[data-msg]');
 
     $('[data-date]').textContent = new Date().toLocaleDateString('ru-RU', { ...MSK, weekday: 'long', day: 'numeric', month: 'long' });
     $('[data-hello]').textContent = greeting();
     $('[data-actions]').innerHTML = ACTIONS.filter(([id]) => has(id)).slice(0, 4)
-      .map(([id, label]) => `<a class="home-action" href="/${id}">${icon(id, 18)}<span>${esc(label)}</span></a>`).join('');
-    $('[data-mods]').innerHTML = mods.map((m) => `<a class="home-mod" href="/${m.id}">${icon(m.id, 18)}<span><b>${esc(m.title)}</b><small>${esc(DESC[m.id] || '')}</small></span></a>`).join('');
+      .map(([id, label]) => `<a class="home-action" href="/${id}"><span class="home-ic">${icon(id, 18)}</span><span>${esc(label)}</span></a>`).join('');
+    $('[data-mods]').innerHTML = mods.map((m) => `<a class="home-mod" href="/${m.id}"><span class="home-ic">${icon(m.id, 18)}</span><span><b>${esc(m.title)}</b><small>${esc(DESC[m.id] || '')}</small></span></a>`).join('');
 
     // ——— Дежурный: раз в 5 минут, чтобы «сейчас» не устаревало, пока главная открыта ———
     let dutyTimer = 0;
@@ -160,6 +172,7 @@ export default {
       $('[data-today]').textContent = lead;
       $('[data-next]').innerHTML = next.slice(0, 4).map((t) => tourRow(t, today)).join('') || '<li class="home-empty">Новых туров пока нет — план пополняется сам.</li>';
       $('[data-side]').innerHTML = data.canManage ? managerSide(next) : mySide(mine);
+      countUp($('[data-side]'));
       $('[data-tours]').hidden = false;
     }
     // Организаторам (АУП, консультант, разработчик) — запись по турам и явка; остальным — свои туры
@@ -169,8 +182,8 @@ export default {
       return `<div class="home-card__head"><h2 class="card__title">Запись на туры</h2></div>
         <div class="home-stats"><span><b class="tnum">${total}</b><small>${plural(total, 'сотрудник записан', 'сотрудника записаны', 'сотрудников записаны')} на ${next.length} ${plural(next.length, 'тур', 'тура', 'туров')}</small></span>
           <span><b class="tnum">${marked ? Math.round((came / marked) * 100) + ' %' : '—'}</b><small>${marked ? `явка за 30 дней · ${came} из ${marked}` : 'явку за 30 дней не отмечали'}</small></span></div>
-        <ul class="home-bars">${next.slice(0, 5).map((t) => { const n = t.going.length, cap = t.seats || n || 1;
-          return `<li><span class="home-bars__name">${esc(t.project)}</span><span class="home-bars__bar"><i style="width:${Math.min(100, (n / cap) * 100)}%"></i></span><span class="home-bars__val tnum">${n}${t.seats ? '/' + t.seats : ''}</span></li>`; }).join('')}</ul>`;
+        <ul class="home-bars">${next.slice(0, 5).map((t, i) => { const n = t.going.length, cap = t.seats || n || 1;
+          return `<li><span class="home-bars__name">${esc(t.project)}</span><span class="home-bars__bar${t.seats && n >= t.seats ? ' is-full' : ''}"><i style="width:${Math.min(100, (n / cap) * 100)}%;--i:${i}"></i></span><span class="home-bars__val tnum">${n}${t.seats ? '/' + t.seats : ''}</span></li>`; }).join('')}</ul>`;
     }
     function mySide(mine) {
       const year = today.slice(0, 4);

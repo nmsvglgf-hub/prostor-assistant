@@ -54,9 +54,10 @@ function tcard(t, today) {
   const past = t.date && t.date < today;
   const date = t.date ? `<b class="tnum">${fmt(t.date, { day: 'numeric' })}</b><span>${fmt(t.date, { month: 'short' }).replace('.', '')}</span><em>${fmt(t.date, { weekday: 'short' })}</em>` : '<span>Без даты</span>';
   const meta = [t.time && `<span>${I.clock} ${esc(t.time)}</span>`, t.date && `<span>${ago(t.date, today)}</span>`, t.developer && `<span>${esc(t.developer)}</span>`].filter(Boolean).join('');
-  return `<li><div class="tcard" role="button" tabindex="0" data-press="soft" data-id="${esc(t.id)}"${t.status === 'cancelled' ? ' style="opacity:.6"' : ''}>
+  // Вся карточка открывается мышью; с клавиатуры и для читалки — кнопка-заголовок (кнопка в кнопке недопустима)
+  return `<li><div class="tcard" data-press="soft" data-id="${esc(t.id)}"${t.status === 'cancelled' ? ' style="opacity:.6"' : ''}>
     <div class="tcard__date">${date}</div>
-    <div class="tcard__main"><span class="tcard__title">${esc(t.project)}</span>
+    <div class="tcard__main"><button class="tcard__title tcard__open" type="button" data-open>${esc(t.project)}</button>
       ${meta ? `<span class="row__meta">${meta}</span>` : ''}
       ${past && t.sheet.length ? `<span class="row__meta"><span>${icon('users', 13)} ${listCount(t)}</span></span>` : past || !t.date ? (t.seats ? `<span class="row__meta"><span>${icon('users', 13)} до ${t.seats} ${plural(t.seats, 'агента', 'агентов', 'агентов')}</span></span>` : '') : seats(t)}
       <span class="tcard__foot"><span class="tcard__resp${t.responsible ? '' : ' is-empty'}">${icon('control', 13)} ${t.responsible ? esc(t.responsible) : 'Ответственный не назначен'}</span></span></div>
@@ -220,7 +221,7 @@ export default {
       const box = $('[data-drawer]');
       const t = shown && shown !== 'new' && !String(shown).startsWith('edit:') ? data.tours.find((x) => x.id === shown) : null;
       const edit = String(shown || '').startsWith('edit:') ? data.tours.find((x) => 'edit:' + x.id === shown) : null;
-      if (!t && !edit && shown !== 'new') return hide(box);
+      if (!t && !edit && shown !== 'new') return box.querySelector('.drawer') && !box.dataset.closing ? (hide(box), closed()) : hide(box);
       const title = shown === 'new' ? 'Новый брокер-тур' : edit ? 'Изменить тур' : t.project;
       const opening = !box.querySelector('.drawer') || box.dataset.closing;
       box.getAnimations({ subtree: true }).forEach((a) => a.cancel());
@@ -235,7 +236,19 @@ export default {
         box.querySelector('[data-scrim]').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: EASE });
         box.querySelector('.drawer').animate([{ transform: 'translateX(48px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: EASE });
       }
-      box.querySelector('input, [data-close]')?.focus({ preventScroll: true });
+      if (opening) { opener = document.activeElement; setInert(box, true); box.querySelector('input, [data-close]')?.focus({ preventScroll: true }); }
+    }
+    // Пока панель открыта, всё остальное недоступно с клавиатуры и для читалки; после — фокус туда, откуда открыли
+    let opener = null, inerted = [];
+    function setInert(box, on) {
+      inerted.forEach((el) => (el.inert = false)); inerted = [];
+      if (on) for (let el = box; el && el !== document.body; el = el.parentElement)
+        for (const sib of el.parentElement.children) if (sib !== el && !sib.inert && sib.tagName !== 'SCRIPT') { sib.inert = true; inerted.push(sib); }
+    }
+    function closed() {
+      setInert(null, false);
+      const back = opener?.isConnected ? opener : opener?.closest?.('[data-id]') && $(`[data-id="${CSS.escape(opener.closest('[data-id]').dataset.id)}"] [data-open]`);
+      back?.focus({ preventScroll: true }); opener = null;
     }
     // Закрытие — обратное движение, короче открытия; повторный клик во время ухода панель возвращает (drawer выше)
     function hide(box) {
@@ -257,13 +270,12 @@ export default {
     root.addEventListener('input', (e) => { if (e.target.matches('[data-q]')) { q = e.target.value.trim(); draw(); } });
     root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && shown) return show(null);
-      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tcard')) { e.preventDefault(); show(e.target.dataset.id); }
     });
 
     root.addEventListener('click', async (e) => {
       if (e.target.matches('[data-scrim]')) return show(null);
       const el = e.target.closest('button');
-      if (!el) { const c = e.target.closest('.tcard'); if (c) show(c.dataset.id); return; }
+      if (!el || el.matches('[data-open]')) { const c = e.target.closest('.tcard'); if (c) show(c.dataset.id); return; }
       $('[data-msg]').hidden = true;
       if (el.dataset.tab) { tab = el.dataset.tab; return draw(); }
       if (el.matches('[data-create]')) return show('new');
@@ -310,9 +322,14 @@ export default {
         await busy(f.querySelector('[type=submit]'), () => id
           ? api(`/api/tours/${encodeURIComponent(id)}`, { method: 'PATCH', body })
           : api('/api/tours', { method: 'POST', body }));
-        shown = id || null;
-        msg(id ? 'Тур сохранён.' : `Тур создан: ${body.project}. Агенты уже видят его в плане.`);
-      } catch (err) { fail(err); }
+      } catch (err) {
+        // Ошибка — в самой панели, введённое остаётся на месте (перерисовка стёрла бы форму, а сообщение ушло бы под затемнение)
+        let box = f.querySelector('[data-form-msg]');
+        if (!box) { box = Object.assign(document.createElement('div'), { className: 'notice' }); box.setAttribute('role', 'alert'); box.dataset.formMsg = ''; f.prepend(box); }
+        return say(box, err);
+      }
+      shown = id || null;
+      msg(id ? 'Тур сохранён.' : `Тур создан: ${body.project}. Агенты уже видят его в плане.`);
       load().catch(fail);
     });
 

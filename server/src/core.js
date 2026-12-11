@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { makeCipher, normalizeEmail } from './crypto.js';
 import { ROLES, MODULE_IDS, CONTROL_ID, OWNER_ONLY } from '../../app/core/catalog.js';
-import { CoreError, EVENTS_KEEP_MS } from './kit.js';
+import { CoreError, EVENTS_KEEP_MS, MAX_LOCK_MS } from './kit.js';
 import { migrate } from './migrations.js';
 import auth from './modules/auth.js';
 import users from './modules/users.js';
@@ -13,13 +13,14 @@ import access from './modules/access.js';
 import activity from './modules/activity.js';
 import tours from './modules/tours.js';
 import presentations from './modules/presentations.js';
+import kartaEdits from './modules/karta-edits.js';
 import duty from './modules/duty.js';
 import deals from './modules/deals.js';
 import erz from './modules/erz.js';
 
 export * from './kit.js';
 
-const MODULES = [auth, users, access, activity, tours, presentations, duty, deals, erz];
+const MODULES = [auth, users, access, activity, tours, presentations, kartaEdits, duty, deals, erz];
 const CLEAN_STEP_MS = 60 * 60 * 1000;
 
 // emailCodes — подтверждение кодом на корпоративную почту: второй шаг входа и смена телефона.
@@ -71,7 +72,7 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
     emailOf,
     publicUser: (u) => ({
       id: u.id, email: emailOf(u), name: u.name, role: u.role, roleTitle: role(u.role)?.title || u.role,
-      isOwner: !!u.is_owner, blocked: !!u.blocked, locked: u.locked_until > now(),
+      isOwner: !!u.is_owner, blocked: !!u.blocked, locked: !!one('SELECT 1 FROM login_locks WHERE user_id = ? AND locked_until > ?', u.id, now()),
       createdAt: u.created_at, lastLogin: u.last_login, lastSeen: u.last_seen
     }),
     audit: (actor, action, target, detail = '') => run('INSERT INTO audit (actor_id, action, target, detail, at) VALUES (?, ?, ?, ?, ?)', actor?.id || null, action, target, detail, now()),
@@ -91,6 +92,8 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
       cleanedAt = now();
       run('DELETE FROM sessions WHERE expires_at < ?', now());
       run('DELETE FROM codes WHERE expires_at < ?', now());
+      // Счётчик перебора забывается через сутки без неверных попыток (и без действующей блокировки)
+      run('DELETE FROM login_locks WHERE at < ? AND locked_until < ?', now() - MAX_LOCK_MS, now());
       run('DELETE FROM events WHERE at < ?', now() - EVENTS_KEEP_MS);
     }
   };

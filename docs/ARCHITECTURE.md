@@ -10,7 +10,7 @@
              ├─ app/core/catalog.js   разделы и стартовые роли — общий файл для фронта и сервера
              ├─ app/core/ui.js        api(), notice/say, busy, mskTime/when — общие помощники
              ├─ app/core/legacy.js    встраивание готовой сборки ПРОСТОРа (app/legacy) окном на роль
-             └─ app/modules/<id>/     свои экраны: { id, title, render(), mount(root,{me}), full?, focus? }
+             └─ app/modules/<id>/     свои экраны: { id, title, render(), mount(root,{me}), full?, focus?, shown? }
                                       karta и studio — свои страницы в iframe (page.html), отдельные стили
 сервер ── server/src/main.js → env.js (база, ключ, почта) → http.js → core.js
              ├─ http.js       адреса из модулей, cookie-сессия, лимиты, статика с gzip/ETag, допуск к данным
@@ -35,7 +35,7 @@
 
 ## База
 
-Таблицы: `users` (почта и телефон зашифрованы AES-256-GCM, слепой индекс почты), `sessions`, `codes`, `roles`,
+Таблицы: `users` (почта и телефон зашифрованы AES-256-GCM, слепой индекс почты), `login_locks` (блокировка за перебор по паре «сотрудник + адрес»), `sessions`, `codes`, `roles`,
 `role_modules`, `tours`, `tour_signups`, `tour_people` (архив участников с листов туров), `presentations` (подборки карты для клиента, ссылка без входа), `events` (сырые клики, 90 дней), `events_daily` (сводка без срока), `audit`.
 Новая база — `schema.sql`; существующие доводятся шагами `MIGRATIONS` (номер = `user_version`).
 

@@ -4,12 +4,13 @@
 
 export const EASE = 'cubic-bezier(.22,1,.36,1)'; // --ease CRM
 export const EASE_IN = 'cubic-bezier(.4,0,1,1)'; // --ease-in CRM: уход
-const SLOW = 420, STAGGER = 35;
+const SLOW = 600, STAGGER = 40;
+const OUT = 'cubic-bezier(.16,1,.3,1)'; // вход блоков — долгий выдох, как в образце dashboard-v55
 const THEME = '/core/cube-theme.css';
 
 const calm = (w) => w.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Вход раздела — как .page-enter в CRM: блоки поднимаются на 14 px каскадом.
+// Вход раздела: блоки поднимаются на 18 px каскадом (стиль dashboard-v55).
 // Анимация без заливки после конца: на элементе не остаётся сдвига, и окна position:fixed внутри него не съезжают.
 // frame — окно раздела (iframe): только проявление, сдвиг крупного окна дорого перерисовывать.
 export function enter(el, { frame = false } = {}) {
@@ -18,8 +19,8 @@ export function enter(el, { frame = false } = {}) {
   const run = (n, delay) => {
     n.getAnimations().forEach((a) => a.id === 'pa-enter' && a.cancel());
     const a = n.animate(frame ? [{ opacity: 0 }, { opacity: 1 }]
-      : [{ opacity: 0, translate: '0 14px', scale: '.985' }, { opacity: 1, translate: '0 0', scale: '1' }],
-    { duration: frame ? 260 : SLOW, delay, easing: EASE, fill: 'backwards' });
+      : [{ opacity: 0, translate: '0 18px', scale: '.98' }, { opacity: 1, translate: '0 0', scale: '1' }],
+    { duration: frame ? 260 : SLOW, delay, easing: frame ? EASE : OUT, fill: 'backwards' });
     a.id = 'pa-enter';
   };
   if (frame) return run(el, 0);

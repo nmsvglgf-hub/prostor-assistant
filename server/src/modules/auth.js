@@ -10,14 +10,18 @@ const DUMMY_HASH = await hashPassword('dummy-password-for-timing');
 export default function auth(ctx) {
   const { one, run, now, cipher: c, emailCodes } = ctx;
 
-  // Неверный пароль или код: считаем подряд, на пятом — блокировка с растущим штрафом
+  // Неверный пароль или код: считаем подряд для пары «сотрудник + адрес», на пятом — блокировка с растущим штрафом.
+  // Чужой перебор с другого адреса не запирает сотрудника: он входит со своего (решение после аудита 2026-12-11).
+  // shortcut: злоумышленник с множеством адресов получает по 5 попыток на адрес; при выданных паролях (12 знаков) это не подбор
   // Счётчик растёт в самой базе: параллельные неверные пароли не перезаписывают друг друга
-  function failAttempt(u, code) {
-    const { failed } = one('UPDATE users SET failed = failed + 1 WHERE id = ? RETURNING failed', u.id);
+  const lockOf = (u, ip) => one('SELECT locked_until FROM login_locks WHERE user_id = ? AND ip = ?', u.id, ip)?.locked_until > now();
+  function failAttempt(u, ip, code) {
+    const { failed } = one(`INSERT INTO login_locks (user_id, ip, failed, at) VALUES (?, ?, 1, ?)
+      ON CONFLICT (user_id, ip) DO UPDATE SET failed = failed + 1, at = excluded.at RETURNING failed`, u.id, ip, now());
     if (failed >= MAX_FAILED) {
-      const { lockouts } = one('UPDATE users SET failed = 0, lockouts = lockouts + 1 WHERE id = ? RETURNING lockouts', u.id);
-      run('UPDATE users SET locked_until = ? WHERE id = ?', now() + lockDuration(lockouts), u.id);
-      ctx.audit(null, 'user.locked', u.id, String(lockouts));
+      const { lockouts } = one('UPDATE login_locks SET failed = 0, lockouts = lockouts + 1 WHERE user_id = ? AND ip = ? RETURNING lockouts', u.id, ip);
+      run('UPDATE login_locks SET locked_until = ? WHERE user_id = ? AND ip = ?', now() + lockDuration(lockouts), u.id, ip);
+      ctx.audit(null, 'user.locked', u.id, `${lockouts} · ${ip}`);
       throw new CoreError('locked', 429);
     }
     throw new CoreError(code, 401);
@@ -47,9 +51,10 @@ export default function auth(ctx) {
     return row;
   }
 
-  function startSession(u) {
+  function startSession(u, ip) {
     ctx.cleanup();
-    run('UPDATE users SET failed = 0, lockouts = 0, locked_until = 0, last_login = ?, last_seen = ? WHERE id = ?', now(), now(), u.id);
+    run('DELETE FROM login_locks WHERE user_id = ? AND ip = ?', u.id, ip);
+    run('UPDATE users SET last_login = ?, last_seen = ? WHERE id = ?', now(), now(), u.id);
     const token = newToken();
     run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', sha256(token), u.id, now() + SESSION_MS);
     return { token };
@@ -58,29 +63,30 @@ export default function auth(ctx) {
   const api = {
     // Шаг 1: пароль. При emailCodes верный пароль даёт код на корпоративную почту (без почты — уволен — не войти),
     // без него — сразу сессию.
-    async login({ login, password }) {
+    // ip — адрес запроса (http.js); для блокировки за перебор
+    async login({ login, password }, ip = '') {
       const e = normalizeEmail(login);
       const u = e && ctx.byEmail(e);
       const pass = String(password || '');
       if (!u) { await verifyPassword(pass, DUMMY_HASH); throw new CoreError('bad_credentials', 401); }
       // Заблокирован — та же задержка, что у проверки пароля: по времени ответа не отличить от обычной попытки
-      if (u.locked_until > now()) { await verifyPassword(pass, DUMMY_HASH); throw new CoreError('locked', 429); }
-      if (!(await verifyPassword(pass, u.pass_hash))) failAttempt(u, 'bad_credentials');
+      if (lockOf(u, ip)) { await verifyPassword(pass, DUMMY_HASH); throw new CoreError('locked', 429); }
+      if (!(await verifyPassword(pass, u.pass_hash))) failAttempt(u, ip, 'bad_credentials');
       // Блокировку показываем только после верного пароля — иначе по ответу можно перебирать почты
       if (u.blocked) throw new CoreError('blocked', 403);
-      if (!emailCodes) return startSession(u);
+      if (!emailCodes) return startSession(u, ip);
       const challenge = await issueCode(u, 'login', 'Код входа — «Ассистент по новостройкам»',
         (code) => `Код для входа: ${code}\nДействует 10 минут.\n\nЕсли вы не входили — смените пароль в профиле и сообщите руководителю.`);
       return { challenge };
     },
 
     // Шаг 2: код с почты. Неверный код считается как неверный пароль.
-    verifyLogin({ challenge, code }) {
-      const row = takeCode(challenge, 'login', code, (r) => failAttempt(ctx.byId(r.user_id), 'bad_code'));
+    verifyLogin({ challenge, code }, ip = '') {
+      const row = takeCode(challenge, 'login', code, (r) => failAttempt(ctx.byId(r.user_id), ip, 'bad_code'));
       const u = ctx.byId(row.user_id);
-      if (u.locked_until > now()) throw new CoreError('locked', 429);
+      if (lockOf(u, ip)) throw new CoreError('locked', 429);
       if (u.blocked) throw new CoreError('blocked', 403);
-      return startSession(u);
+      return startSession(u, ip);
     },
 
     // Сотрудник по токену сессии (внутренний объект со строкой базы)
@@ -93,14 +99,15 @@ export default function auth(ctx) {
       return u;
     },
 
-    me: (u) => ({ ...ctx.publicUser(u), phone: c.decrypt(u.phone_enc), modules: ctx.modulesOf(u), roles: ctx.roles().map(({ id, title, ownerGrants }) => ({ id, title, ownerGrants })) }),
+    me: (u) => ({ ...ctx.publicUser(u), mustChange: !!u.must_change, phone: c.decrypt(u.phone_enc), modules: ctx.modulesOf(u), roles: ctx.roles().map(({ id, title, ownerGrants }) => ({ id, title, ownerGrants })) }),
 
     logout(token) { run('DELETE FROM sessions WHERE token_hash = ?', sha256(String(token))); },
 
     async changePassword(u, { oldPassword, newPassword }) {
       if (typeof newPassword !== 'string' || newPassword.length < 10) throw new CoreError('weak_password');
       if (!(await verifyPassword(String(oldPassword || ''), u.pass_hash))) throw new CoreError('bad_credentials', 401);
-      run('UPDATE users SET pass_hash = ? WHERE id = ?', await hashPassword(newPassword), u.id);
+      if (newPassword === oldPassword) throw new CoreError('same_password');
+      run('UPDATE users SET pass_hash = ?, must_change = 0 WHERE id = ?', await hashPassword(newPassword), u.id);
       run('DELETE FROM sessions WHERE user_id = ?', u.id);
       return { ok: true };
     },
@@ -130,8 +137,8 @@ export default function auth(ctx) {
 
   // limit — поле тела запроса для ограничения частоты (вместе с адресом); session — поставить или снять cookie
   const routes = [
-    { method: 'POST', path: '/api/auth/login', limit: 'login', session: 'set', run: (r) => api.login(r.body) },
-    { method: 'POST', path: '/api/auth/code', limit: 'challenge', session: 'set', run: (r) => api.verifyLogin(r.body) },
+    { method: 'POST', path: '/api/auth/login', limit: 'login', session: 'set', run: (r) => api.login(r.body, r.ip) },
+    { method: 'POST', path: '/api/auth/code', limit: 'challenge', session: 'set', run: (r) => api.verifyLogin(r.body, r.ip) },
     { method: 'POST', path: '/api/auth/logout', session: 'clear', run: (r) => (api.logout(r.token), { ok: true }) },
     { method: 'POST', path: '/api/auth/password', session: 'clear', run: (r) => api.changePassword(r.user(), r.body) },
     { method: 'GET', path: '/api/me', run: (r) => api.me(r.user()) },

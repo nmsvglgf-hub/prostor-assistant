@@ -78,6 +78,31 @@ test('5 неверных попыток (пароль или код) — бло�
   assert.equal(lockDuration(20), 24 * 3600 * 1000);
 });
 
+test('блокировка за перебор — только для адреса, с которого перебирали; сброс пароля снимает её', async () => {
+  const { core, passwordFor, owner } = setup({ emailCodes: false });
+  const own = await owner();
+  const { id } = await core.createUser({ email: 'v@prostor.test' });
+  for (let i = 1; i < MAX_FAILED; i++) await assert.rejects(core.login({ login: 'v@prostor.test', password: 'wrong' }, '6.6.6.6'), { code: 'bad_credentials' });
+  await assert.rejects(core.login({ login: 'v@prostor.test', password: 'wrong' }, '6.6.6.6'), { code: 'locked' });
+  await assert.rejects(core.login({ login: 'v@prostor.test', password: passwordFor('v@prostor.test') }, '6.6.6.6'), { code: 'locked' });
+  assert.ok(core.users(own).find((u) => u.id === id).locked);
+  assert.ok((await core.login({ login: 'v@prostor.test', password: passwordFor('v@prostor.test') }, '10.0.0.5')).token); // сотрудник со своего адреса входит
+  await core.resetUserPassword(own, id);
+  assert.ok(!core.users(own).find((u) => u.id === id).locked);
+  assert.ok((await core.login({ login: 'v@prostor.test', password: passwordFor('v@prostor.test') }, '6.6.6.6')).token);
+});
+
+test('выданный пароль просим сменить при входе; новый пароль не может совпасть со старым', async () => {
+  const { core, passwordFor } = setup({ emailCodes: false });
+  await core.createUser({ email: 'w@prostor.test' });
+  const old = passwordFor('w@prostor.test');
+  const u = core.session((await core.login({ login: 'w@prostor.test', password: old })).token);
+  assert.equal(core.me(u).mustChange, true);
+  await assert.rejects(core.changePassword(u, { oldPassword: old, newPassword: old }), { code: 'same_password' });
+  await core.changePassword(u, { oldPassword: old, newPassword: 'свой-пароль-123' });
+  assert.equal(core.me(core.session((await core.login({ login: 'w@prostor.test', password: 'свой-пароль-123' })).token)).mustChange, false);
+});
+
 test('20 неверных паролей одновременно — блокировка, а не одна ошибка на всех', async () => {
   const { core } = setup({ emailCodes: false });
   await core.createUser({ email: 'p@prostor.test' });
@@ -267,6 +292,7 @@ test('HTTP: файлы данных сборки — только тем, у к�
     const assets = readdirSync(new URL('../../app/legacy/assets/', import.meta.url));
     const file = (prefix) => '/legacy/assets/' + assets.find((f) => f.startsWith(prefix + '-') && f.endsWith('.js'));
     assert.equal(await get(file('deals')), 403);
+    assert.equal(await get(file('deals').replace('assets', 'a%C5%BF%C5%BFets')), 404); // ſ = s на диске macOS: обход проверки
     assert.equal(await get(file('erz')), 403);
     assert.equal(await get(file('rewards')), 403); // КВ застройщиков у агента нет
     assert.equal(await get(file('index')), 200);
@@ -320,6 +346,8 @@ test('HTTP: карта новостроек — данные, фото и фид
     assert.equal((await get('/modules/karta/data/karta.json', '')).status, 401);
     assert.equal((await get('/modules/karta/data/karta.json')).status, 403);
     assert.equal((await get('/Modules/Karta/Data/karta.json')).status, 403);
+    assert.equal((await get('/module%C5%BF/karta/data/karta.json', '')).status, 404); // ſ = s на диске macOS
+    assert.equal((await get('/modules/%EF%BD%8Barta/data/karta.json', '')).status, 404); // широкая «ｋ»
     assert.equal((await get('/modules/karta/img/1.jpg')).status, 403);
     assert.equal((await get('/modules/karta/page.html')).status, 200); // разметка без данных
     core.setAccess(own, { role: 'agent', module: 'karta', allowed: true });
