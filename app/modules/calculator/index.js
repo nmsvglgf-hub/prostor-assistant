@@ -99,7 +99,7 @@ const STYLE = `<style>
   .mc-actions{margin:0;flex-direction:column;justify-content:center;gap:6px}
   .mc-actions .btn{justify-content:center}
   .mc-tr{padding:10px 12px}
-  .mc-tranche{grid-template-columns:76px minmax(0,1fr) 68px 24px;gap:4px}
+  .mc-tranche{grid-template-columns:84px minmax(0,1fr) 68px 22px;gap:4px}
   .mc-tranche .input{padding-left:8px;padding-right:26px}
   .mc-tranche .mc-unit::after{right:8px}
   .mc-tpay{font-size:11px}
@@ -198,11 +198,11 @@ export default {
       });
       put(el('restAfter'), String(s.restAfter));
       // Платёж с момента выдачи каждого транша: до следующего транша (или смены ставки) он не меняется
-      const pay = (amount, after) => (result?.loan && amount > 0 && result.rows[after] ? `${rub(result.rows[after].payment)}/мес` : '');
-      const show = (key, text, when) => { const e = box.querySelector(`[data-pay="${key}"]`); e.textContent = text; e.title = text ? `Платёж с ${when + 1}-го месяца` : ''; };
+      const pay = (amount, after) => (!result?.loan ? '' : amount > 0 && result.rows[after] ? `${rub(result.rows[after].payment)}/мес` : 'нет суммы');
+      const show = (key, text, when) => { const e = box.querySelector(`[data-pay="${key}"]`); e.textContent = text; e.title = text.endsWith('/мес') ? `Платёж с ${when + 1}-го месяца` : ''; };
       show('t1', pay(s.t1, 0), 0);
       s.tranches.forEach((t, i) => show(i, pay(t.amount, t.after), t.after));
-      show('rest', pay(rest(), s.restAfter), s.restAfter);
+      show('rest', rest() > 0 ? pay(rest(), s.restAfter) : '', s.restAfter); // остаток считается сам — при нуле подсказка не нужна
     }
 
     function sync() {
@@ -321,7 +321,8 @@ export default {
       if (b.dataset.years) { s.years = +b.dataset.years; return update(); }
       if (b.matches('[data-add]')) {
         const last = s.tranches.at(-1)?.after || 0;
-        s.tranches.push({ amount: 0, after: Math.min(years() * 12 - 1, last + 12) });
+        // По умолчанию — половина остатка: платёж нового транша виден сразу, остаток не уходит в ноль
+        s.tranches.push({ amount: Math.max(0, Math.round(rest() / 2 / 1e5) * 1e5), after: Math.min(years() * 12 - 1, last + 12) });
         s.restAfter = Math.max(s.restAfter, Math.min(years() * 12 - 1, last + 24));
         update(); return $(`[data-t="${s.tranches.length - 1}"] input`)?.focus();
       }
