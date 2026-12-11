@@ -55,8 +55,10 @@ const STYLE = `<style>
 .mc-note{font-size:12px;line-height:1.35;color:var(--fg-muted);margin:0}
 .mc-note b{color:var(--fg);font-weight:600}
 .mc-tranches{display:flex;flex-direction:column;gap:4px}
-.mc-tranche{display:grid;grid-template-columns:76px minmax(0,1fr) 96px 28px;gap:6px;align-items:center;font-size:13px}
+.mc-tranche{display:grid;grid-template-columns:92px minmax(0,1fr) 96px 28px;gap:6px;align-items:center;font-size:13px}
 .mc-tranche>b{font-variant-numeric:tabular-nums;padding-left:4px}
+.mc-tname{display:flex;flex-direction:column;line-height:1.25}
+.mc-tpay{color:var(--fg-muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mc-tranche .input{height:32px}
 .mc-x{border:0;background:none;color:var(--fg-muted);font-size:20px;line-height:1;height:32px;cursor:pointer;border-radius:var(--r-sm)}
 .mc-x:hover{color:var(--fg);background:var(--surface)}
@@ -97,7 +99,10 @@ const STYLE = `<style>
   .mc-actions{margin:0;flex-direction:column;justify-content:center;gap:6px}
   .mc-actions .btn{justify-content:center}
   .mc-tr{padding:10px 12px}
-  .mc-tranche{grid-template-columns:62px minmax(0,1fr) 84px 28px}
+  .mc-tranche{grid-template-columns:76px minmax(0,1fr) 68px 24px;gap:4px}
+  .mc-tranche .input{padding-left:8px;padding-right:26px}
+  .mc-tranche .mc-unit::after{right:8px}
+  .mc-tpay{font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){.mc-chip{transition:none}}
 </style>`;
@@ -179,10 +184,10 @@ export default {
       const box = $('[data-tranche]');
       const after = (name, i, label) => unit(name, 'мес.', `${NUM} data-i="${i}" aria-label="${label}: через сколько месяцев"`);
       if (box.querySelectorAll('[data-t]').length !== s.tranches.length || !box.childElementCount) {
-        box.innerHTML = `<div class="mc-tranche"><span>Транш 1</span>${unit('t1', '₽', `${NUM} aria-label="Транш 1, выдаётся сразу"`)}<span class="mc-note">сразу</span></div>
-          ${s.tranches.map((_, i) => `<div class="mc-tranche" data-t="${i}"><span>Транш ${i + 2}</span>${unit('tAmount', '₽', `${NUM} data-i="${i}" aria-label="Транш ${i + 2}, сумма"`)}${after('tAfter', i, `Транш ${i + 2}`)}
+        box.innerHTML = `<div class="mc-tranche"><span class="mc-tname">Транш 1<small class="mc-tpay" data-pay="t1"></small></span>${unit('t1', '₽', `${NUM} aria-label="Транш 1, выдаётся сразу"`)}<span class="mc-note">сразу</span></div>
+          ${s.tranches.map((_, i) => `<div class="mc-tranche" data-t="${i}"><span class="mc-tname">Транш ${i + 2}<small class="mc-tpay" data-pay="${i}"></small></span>${unit('tAmount', '₽', `${NUM} data-i="${i}" aria-label="Транш ${i + 2}, сумма"`)}${after('tAfter', i, `Транш ${i + 2}`)}
             <button class="mc-x" type="button" data-drop="${i}" aria-label="Убрать транш ${i + 2}">×</button></div>`).join('')}
-          <div class="mc-tranche"><span>Остаток</span><b data-rest></b>${after('restAfter', '', 'Остаток')}</div>
+          <div class="mc-tranche"><span class="mc-tname">Остаток<small class="mc-tpay" data-pay="rest"></small></span><b data-rest></b>${after('restAfter', '', 'Остаток')}</div>
           ${s.tranches.length < MAX_TRANCHES ? '<button class="btn btn--ghost btn--sm" type="button" data-add style="align-self:flex-start">+ Добавить транш</button>' : ''}`;
       }
       put(el('t1'), num(s.t1));
@@ -192,6 +197,12 @@ export default {
         put(row.querySelector('[name=tAfter]'), String(s.tranches[i].after));
       });
       put(el('restAfter'), String(s.restAfter));
+      // Платёж с момента выдачи каждого транша: до следующего транша (или смены ставки) он не меняется
+      const pay = (amount, after) => (result?.loan && amount > 0 && result.rows[after] ? `${rub(result.rows[after].payment)}/мес` : '');
+      const show = (key, text, when) => { const e = box.querySelector(`[data-pay="${key}"]`); e.textContent = text; e.title = text ? `Платёж с ${when + 1}-го месяца` : ''; };
+      show('t1', pay(s.t1, 0), 0);
+      s.tranches.forEach((t, i) => show(i, pay(t.amount, t.after), t.after));
+      show('rest', pay(rest(), s.restAfter), s.restAfter);
     }
 
     function sync() {
@@ -254,7 +265,9 @@ export default {
     const rateText = (r) => `${pct(r.rate)}${pref() ? ` на ${FAMILY_YEARS} лет, затем ${pct(FAMILY_MARKET)}` : ''}`;
     const subs = (r) => [`ставка ${rateText(r)} · ${yearsText(years())} (${r.months} ${plural(r.months, 'платёж', 'платежа', 'платежей')})`];
     const programText = () => `${PROGRAMS[s.program]?.title || PROGRAMS.base.title}${isFamily() ? ` · ${kidsText(s.kids)}${s.disabled ? ', ребёнок-инвалид' : ''}${s.repay ? ', погашение 50 % в первый год' : ''}` : ''}`;
-    const trancheText = (r) => [`${rub(r.first)} сразу`, ...r.tranches.map((t) => `${rub(t.amount)} через ${t.after} мес.`)].join('; ');
+    // Транши с платежом с момента выдачи каждого: [['Транш 1', '4 500 000 ₽ сразу, платёж …'], …]
+    const trancheRows = (r) => [[0, r.first], ...r.tranches.map((t) => [t.after, t.amount])].map(([after, amount], i) =>
+      [`Транш ${i + 1}`, `${rub(amount)} ${after ? `через ${after} мес.` : 'сразу'}, платёж ${kop(r.rows[after]?.payment || 0)} с ${after + 1}-го месяца`]);
 
     // Данные для PDF: всё уже отформатировано, report.js только верстает
     function report() {
@@ -265,7 +278,7 @@ export default {
         payLabel: r.lastT || pref() ? 'Первый платёж' : 'Ежемесячный платёж', payment: kop(r.payment), subs: subs(r),
         params: [['Программа', programText()], ['Стоимость квартиры', rub(s.price)], ['Первоначальный взнос', `${rub(r.down)} (${num((r.down / s.price) * 100, 1)} %)`],
           ['Сумма кредита', rub(r.loan)], ['Срок', yearsText(years())], ['Ставка', rateText(r)], ['Платёж', 'аннуитетный'],
-          ...(r.tranches.length ? [['Транши', trancheText(r)]] : [])],
+          ...(r.tranches.length ? trancheRows(r) : [])],
         stats: [['Сумма кредита', rub(r.loan), `${num((r.loan / s.price) * 100, 1)} % стоимости`],
           ...(r.lastT ? [['После всех траншей', kop(r.fullPayment), `с ${r.lastT + 1}-го платежа`]] : []),
           ...(pref() ? [[`С ${FAMILY_YEARS + 1}-го года`, kop(marketPay(r)), `по ставке ${pct(FAMILY_MARKET)}`]] : []),
@@ -323,7 +336,7 @@ export default {
         const r = result;
         const text = [`Ипотека «${programText()}», ставка ${rateText(r)}, ${yearsText(years())}`,
           `Стоимость: ${rub(s.price)}`, `Первоначальный взнос: ${rub(r.down)} (${num((r.down / s.price) * 100, 1)} %)`,
-          `Сумма кредита: ${rub(r.loan)}`, r.tranches.length ? `Транши: ${trancheText(r)}` : '',
+          `Сумма кредита: ${rub(r.loan)}`, ...(r.tranches.length ? trancheRows(r).map(([k, v]) => `${k}: ${v}`) : []),
           `${r.lastT || pref() ? 'Первый платёж' : 'Ежемесячный платёж'}: ${kop(r.payment)}`,
           pref() ? `С ${FAMILY_YEARS + 1}-го года по ставке ${pct(FAMILY_MARKET)}: ${kop(marketPay(r))}` : '',
           r.lastT ? `После выдачи всех траншей: ${kop(r.fullPayment)}` : '',
