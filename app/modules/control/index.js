@@ -1,7 +1,7 @@
 // Центр управления: роли (добавить, переименовать, закрепить, удалить), галочки «какая роль видит раздел»
 // (разработчик видит всё), роли сотрудников, владельцы, журнал; вкладка «Источники данных». Только для владельцев.
 import { api, esc, when, say, ask } from '../../core/ui.js';
-import { MODULES, OWNER_ONLY } from '../../core/catalog.js';
+import { MODULES, OWNER_ONLY, CONTROL_TABS } from '../../core/catalog.js';
 import { enterWhen } from '../../core/drops.js';
 
 const ACTIONS = {
@@ -10,11 +10,11 @@ const ACTIONS = {
   'access.grant': 'открыт раздел для роли', 'access.revoke': 'закрыт раздел для роли', 'user.phone': 'сменил телефон',
   'role.create': 'добавлена роль', 'role.rename': 'переименована роль', 'role.pin': 'закреплена роль', 'role.unpin': 'откреплена роль', 'role.delete': 'удалена роль',
   'tour.create': 'создан брокер-тур', 'tour.update': 'изменён брокер-тур', 'tour.cancel': 'отменён брокер-тур', 'tour.reopen': 'возвращён брокер-тур',
+  'feed.set': 'ссылка на фид застройщика', 'feed.drop': 'отключён фид застройщика',
   'tour.signup': 'записался на тур', 'tour.wait': 'в листе ожидания тура', 'tour.leave': 'отменил запись на тур', 'tour.attend': 'отмечена явка на туре'
 };
-// Вкладки центра: сам центр и разделы группы 'control' (источники данных)
-const TABS = [{ id: 'control', title: 'Доступ и роли' }, ...MODULES.filter((m) => OWNER_ONLY.includes(m.id))];
-const tabs = (current) => `<nav class="seg" aria-label="Центр управления" style="margin-bottom:16px">${TABS.map((t) =>
+// Вкладки центра: сам центр и разделы группы 'control' (источники данных, фиды застройщиков)
+const tabs = (current) => `<nav class="seg" aria-label="Центр управления" style="margin-bottom:16px">${CONTROL_TABS.map((t) =>
   `<a class="seg__btn" href="/${t.id}"${t.id === current ? ' aria-current="page" aria-pressed="true"' : ''}>${esc(t.title)}</a>`).join('')}</nav>`;
 
 export default {
@@ -69,7 +69,7 @@ export default {
           <td class="muted">${esc(when(u.lastLogin))}</td></tr>`).join('')}</tbody></table>`;
       const name = (id) => { const u = users.find((x) => x.id === id); return u ? u.name || u.email : id || 'сервер'; };
       $('[data-log]').innerHTML = ctl.log.length ? `<table class="table table--compact"><tbody>${ctl.log.map((l) => `<tr><td class="muted">${esc(when(l.at))}</td><td>${esc(name(l.actor))}</td>
-        <td>${esc(ACTIONS[l.action] || l.action)}</td><td>${esc(l.action.startsWith('access.') ? MODULES.find((m) => m.id === l.target)?.title || l.target : l.action.startsWith('role.') || l.action.startsWith('tour.') ? l.detail : name(l.target))}</td>
+        <td>${esc(ACTIONS[l.action] || l.action)}</td><td>${esc(l.action.startsWith('access.') ? MODULES.find((m) => m.id === l.target)?.title || l.target : l.action.startsWith('feed.') ? l.target : l.action.startsWith('role.') || l.action.startsWith('tour.') ? l.detail : name(l.target))}</td>
         <td class="muted">${esc(l.action === 'user.role' || l.action.startsWith('access.') ? roleTitle(l.detail) : '')}</td></tr>`).join('')}</tbody></table>`
         : '<div class="empty" style="margin:0 20px 20px">Пусто</div>';
       if (focus) [...root.querySelectorAll('input,select,button')].find((el) => keyOf(el) === focus)?.focus({ preventScroll: true });

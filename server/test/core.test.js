@@ -139,8 +139,9 @@ test('кто что видит — галочки по ролям; разраб�
   assert.ok(!sees(ag, 'brief') && sees(co, 'brief') && sees(rp, 'brief'));
   // Разработчик видит всё, даже то, что ни одной роли не открыто
   core.setAccess(own, { role: 'rop', module: 'karta', allowed: false });
-  // …кроме вкладок центра управления: источники данных и сам центр — только владельцу
-  assert.deepEqual(core.me(dv).modules.length, core.me(own).modules.length - 2);
+  // …кроме вкладок центра управления: источники данных, фиды застройщиков и сам центр — только владельцу
+  assert.deepEqual(core.me(dv).modules.length, core.me(own).modules.length - 3);
+  assert.ok(!sees(dv, 'dev-feeds') && core.me(own).modules.includes('dev-feeds'));
   assert.ok(!sees(dv, 'sources') && core.me(own).modules.includes('sources'));
   assert.throws(() => core.setAccess(own, { role: 'rop', module: 'sources', allowed: true }), { code: 'bad_request' });
   assert.throws(() => core.setAccess(own, { role: 'developer', module: 'karta', allowed: false }), { code: 'bad_request' });

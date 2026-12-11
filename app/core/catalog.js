@@ -47,11 +47,14 @@ export const MODULES = [
   { id: 'no-pv', title: 'Без ПВ', group: 'tools', sub: 'База знаний компании', legacy: 'no-pv' },
   { id: 'consult-dash', title: 'Аналитика консультаций', group: 'tools', sub: 'Консультант', legacy: 'consult-dash' },
   { id: 'sources', title: 'Источники данных', group: 'control', legacy: 'sources' },
+  { id: 'dev-feeds', title: 'Фиды от застройщиков', group: 'control' }, // свой раздел: app/modules/dev-feeds (ссылки на фиды → квартиры на карте)
   { id: 'dev-console', title: 'Консоль разработчика', group: 'system' }
 ];
 export const MODULE_IDS = MODULES.map((m) => m.id);
 // Вкладки центра управления: только владельцам, галочками ролей не раздаются
 export const OWNER_ONLY = MODULES.filter((m) => m.group === 'control').map((m) => m.id);
+// Вкладки в шапке центра управления: сам центр и разделы группы 'control'
+export const CONTROL_TABS = [{ id: 'control', title: 'Доступ и роли' }, ...MODULES.filter((m) => m.group === 'control')];
 // Разделы сборки, убранные из ассистента (решение владельца 2026-12-08): ссылки на них внутри сборки не открываются
 export const REMOVED_LEGACY = ['process', 'speech', 'granel'];
 

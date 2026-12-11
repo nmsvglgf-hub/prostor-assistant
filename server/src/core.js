@@ -17,16 +17,17 @@ import kartaEdits from './modules/karta-edits.js';
 import duty from './modules/duty.js';
 import deals from './modules/deals.js';
 import erz from './modules/erz.js';
+import devFeeds from './modules/dev-feeds.js';
 
 export * from './kit.js';
 
-const MODULES = [auth, users, access, activity, tours, presentations, kartaEdits, duty, deals, erz];
+const MODULES = [auth, users, access, activity, tours, presentations, kartaEdits, duty, deals, erz, devFeeds];
 const CLEAN_STEP_MS = 60 * 60 * 1000;
 
 // emailCodes — подтверждение кодом на корпоративную почту: второй шаг входа и смена телефона.
 // Пока выключено (решение владельца 2026-12-03): почта ещё не подключена. Включается PA_EMAIL_CODES=1 в server/.env,
 // код и интерфейс для него на месте (modules/auth.js).
-export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', emailCodes = false, now = () => Date.now(), log = console.error, erz }) {
+export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', emailCodes = false, now = () => Date.now(), log = console.error, erz, karta }) {
   db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
   migrate(db);
   const c = makeCipher(dataKey);
@@ -58,6 +59,7 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
   let cleanedAt = 0;
   const ctx = {
     db, one, all, run, tx, cipher: c, now, log, appUrl, emailCodes, roles, role,
+    karta, // фиды застройщиков: { dir, fetch } — подмена папки карты и загрузки в тестах (по умолчанию app/modules/karta)
     erz, // рейтинг застройщиков: { dir, sync } — подмена папки срезов и сборщика в тестах (по умолчанию erz-sync.js)
 
     // Корпоративная почта: проверка формата и домена

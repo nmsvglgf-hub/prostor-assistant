@@ -18,6 +18,7 @@
 | [present.js](present.js) | Подборка лотов для клиента (кнопки «В презентацию» ставит feeds.js: `lotOf`, `addBtn`) → ссылка через [presentations.js](../../../server/src/modules/presentations.js), открывается без входа в [share.html](share.html); PDF без библиотек (как калькулятор). Кнопка «Презентация» — в шапке карты, а на открытой странице ЖК — в шапке разделов `.zk-nav` из feeds.js |
 | [editor.js](editor.js) | Правки поверх выгрузки из [karta-edits.js](../../../server/src/modules/karta-edits.js): `it.hot` («Выгодно»: ценник-градиент `zkb|g|…` и кнопка `modeHot` в app.js), `it.edit` → `shortDesc` (app.js) и `ourDesc` (feeds.js), `it.tag`/`it.fee`. «Разработчику» — кнопки в карточке, окно правки и список правок (кнопка под «Списком»). Грузится последним |
 | Данные каталога/фидов | [karta-sync.js](../../../server/src/karta-sync.js) → feeds/gal/media; каталог ЖК проверять отдельно |
+| Фиды от застройщиков | Центр управления → [dev-feeds.js](../../../server/src/dev-feeds.js): XML по ссылке → те же `feeds/<id>.json`; их ЖК — в `feeds/own.json`, karta-sync их не трогает |
 | Фото с сайтов | [karta-photos.js](../../../server/src/karta-photos.js) → media и список фото → feeds.js |
 
 Из оболочки: `kartaBack` / `kartaHome` (свайп, логотип; `shown` в index.js — возврат в раздел с посадочной карты, кроме перехода из поиска) и `kartaOpen(id)` — страница ЖК по номеру `it.i`; её зовёт [index.js](index.js) по `sessionStorage['pa.karta.open']` и сигналу `pa:karta-open` от поиска на [главной](../dashboard/index.js).

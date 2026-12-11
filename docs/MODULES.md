@@ -15,6 +15,7 @@
 | [Главная](../app/modules/dashboard/index.js) | [tours](#tours) — `/api/tours` (ближайшие, запись/отмена, явка у организаторов); [duty](#duty) — `/api/duty`; [deals](#deals) — `/api/deals/recent`; поиск ЖК — `karta/data/karta.json` → `pa.karta.open` / `pa:karta-open` → [карта](../app/modules/karta/README.md) (`kartaOpen`); разделы — [каталог](../app/core/catalog.js) | Блоки и поиск — только по `me.modules`; статистика сборки — ссылкой, без цифр | [structure.test.js](../server/test/structure.test.js), [duty.test.js](../server/test/duty.test.js), [deals.test.js](../server/test/deals.test.js); UI под ролями, телефон, тёмная тема |
 | [Профиль](../app/modules/profile/index.js) | [auth](#auth) — пароль/телефон | Только свой профиль | [core.test.js](../server/test/core.test.js) |
 | [Центр управления](../app/modules/control/index.js) | [access](#access); вкладка источников — [сборка](#legacy) | Владелец; роли, сотрудники, галочки | [core.test.js](../server/test/core.test.js) |
+| [Фиды от застройщиков](../app/modules/dev-feeds/index.js) — вкладка центра управления | [dev-feeds](#dev-feeds) | Владелец; застройщики и ЖК — из `karta/data/karta.json` | [dev-feeds.test.js](../server/test/dev-feeds.test.js); UI — подключить/ошибка/отключить |
 | [Консоль](../app/modules/dev-console/index.js) | [users](#users) — сотрудники; [activity](#activity) — статистика | Доступ к dev-console; ограничения выдачи ролей | [core.test.js](../server/test/core.test.js) |
 | [Брокер-туры](../app/modules/tours/index.js) | [Цепочка тура](../app/modules/tours/README.md) → [tours](#tours) | Организаторы создают; сотрудники записываются | [tours.test.js](../server/test/tours.test.js) |
 | [Ипотечный калькулятор](../app/modules/calculator/index.js) | [Формулы и связи](../app/modules/calculator/README.md) → расчёт [mortgage.js](../app/core/mortgage.js) в ядре | Без сервера; условия в localStorage браузера | [mortgage.test.js](../server/test/mortgage.test.js) — сверка с calcus.ru |
@@ -104,6 +105,14 @@
 - API: `GET /api/karta/edits` (раздел карты; `canEdit` — роль с seesAll, ей же `meta`: кто и когда правил — для списка правок), `PUT /api/karta/edits/:zk` (только «Разработчик»; пустая правка удаляется).
 - Следом: ctx.need/role/run/all/audit → `karta_edits` (пометка «Выгодно» и наши тексты поверх выгрузки; фиды не правятся).
 - Проверка: [karta-edits.test.js](../server/test/karta-edits.test.js); UI — ценник «Выгодно», кнопка режима, окно правки в карточке.
+
+### dev-feeds
+
+[dev-feeds.js](../server/src/modules/dev-feeds.js) ← [вкладка «Фиды от застройщиков»](../app/modules/dev-feeds/index.js).
+- API (владелец): `GET /api/control/feeds` — застройщики карты со статусом фида; `PUT /api/control/feeds` `{ developer, url }` — сохранить и сразу загрузить (пустая ссылка — отключить); `POST /api/control/feeds/sync` `{ developer }`.
+- Следом: ссылки и итог загрузки → `developer_feeds`; разбор XML (формат Яндекс Недвижимости) и запись — [server/src/dev-feeds.js](../server/src/dev-feeds.js) → `karta/feeds/<id>.json`, `index.json`, `flats.json`, `media-<id>.json` (планировки), `own.json` (чьи ЖК). Расписание — [main.js](../server/src/main.js) `syncDevFeeds` раз в 6 часов.
+- Обратная связь: карта читает те же файлы ([feeds.js](../app/modules/karta/feeds.js), [app.js](../app/modules/karta/app.js)); [karta-sync.js](../server/src/karta-sync.js) пропускает ЖК из `own.json`. Сбой загрузки квартиры на карте не стирает.
+- Проверка: [dev-feeds.test.js](../server/test/dev-feeds.test.js).
 
 ## Legacy
 

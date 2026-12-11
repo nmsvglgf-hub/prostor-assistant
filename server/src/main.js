@@ -31,6 +31,10 @@ syncDuty();
 setInterval(syncDuty, 15 * 60 * 1000).unref();
 // Рейтинг застройщиков: срез ЕРЗ раз в сутки, отсчёт от прошлого запуска (status.json). PA_ERZ_SYNC=0 — выключить, срезы остаются
 if (process.env.PA_ERZ_SYNC !== '0') scheduleErz();
+// Фиды от застройщиков (центр управления): квартиры на карте обновляются при запуске и раз в 6 часов
+const syncFeeds = () => core.syncDevFeeds().catch((e) => console.error('Фиды застройщиков:', e.message));
+syncFeeds();
+setInterval(syncFeeds, 6 * 60 * 60 * 1000).unref();
 const port = +process.env.PORT || 8790;
 // fileURLToPath, а не .pathname: в пути могут быть русские буквы
 const app = fileURLToPath(new URL('../../app/', import.meta.url));

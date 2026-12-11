@@ -156,6 +156,20 @@ CREATE TABLE IF NOT EXISTS presentations (
 CREATE INDEX IF NOT EXISTS presentations_exp ON presentations(expires_at);
 
 -- Правки карточек ЖК карты (modules/karta-edits.js): «Выгодно» и наши тексты поверх выгрузки; пишет только «Разработчик»
+-- Фиды от застройщиков (центр управления): ссылка и итог последней загрузки; квартиры — файлы карты (server/src/dev-feeds.js)
+CREATE TABLE IF NOT EXISTS developer_feeds (
+  developer TEXT PRIMARY KEY,               -- застройщик it.d из karta.json
+  url TEXT NOT NULL,
+  updated_by TEXT,
+  updated_at INTEGER NOT NULL,
+  synced_at INTEGER,                        -- последняя попытка загрузки
+  ok INTEGER,                               -- 1 — удалась, 0 — ошибка, NULL — ещё не загружали
+  error TEXT,
+  zk TEXT,                                  -- JSON: номера ЖК, получивших квартиры
+  flats INTEGER,
+  unmatched TEXT                            -- JSON: названия ЖК из фида, не найденные на карте
+);
+
 CREATE TABLE IF NOT EXISTS karta_edits (
   zk INTEGER PRIMARY KEY,                   -- номер ЖК it.i из karta.json
   data TEXT NOT NULL,                       -- JSON: hot, about, desc, adv, tag, fee

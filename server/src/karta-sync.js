@@ -57,8 +57,12 @@ export async function syncKarta(source = DEFAULT_SOURCE, out = OUT, log = consol
   // Фиды застройщиков: сам фид, его фото (+ дополнительные пачки фото media-<id>-i<N>, сливаются в одну)
   // id из чужого источника идёт в путь файла: «../» записал бы файл вне папки карты
   const ids = ((await readJson('feeds/index.json')) || []).filter(safeId);
-  const covers = {};
+  // ЖК с фидом из центра управления (dev-feeds.js) — их не перезаписываем, в списке карты оставляем
+  const own = Object.keys(JSON.parse(await readFile(join(out, 'feeds/own.json'), 'utf8').catch(() => '{}')));
+  const oldCovers = JSON.parse(await readFile(join(out, 'feeds/covers.json'), 'utf8').catch(() => '{}'));
+  const covers = Object.fromEntries(own.filter((id) => oldCovers[id]).map((id) => [id, oldCovers[id]]));
   for (const id of ids) {
+    if (own.includes(String(id))) continue;
     const feed = await readJson(`feeds/${id}.json`);
     if (!feed) { log(`ЖК ${id}: фида нет`); continue; }
     const f = await unpack(feed);
@@ -76,7 +80,7 @@ export async function syncKarta(source = DEFAULT_SOURCE, out = OUT, log = consol
     log(`ЖК ${id}: фид${media ? ' и фото' : ''}`);
   }
   await put('feeds/covers.json', json(covers));
-  await put('feeds/index.json', json(ids));
+  await put('feeds/index.json', json([...ids, ...own.map(Number).filter((id) => !ids.some((x) => String(x) === String(id)))]));
   await writeFlatIndex(out);
 
   // Галереи: пачки gal/p0.json, p1.json… → по файлу на ЖК
