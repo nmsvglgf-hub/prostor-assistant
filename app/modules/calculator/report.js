@@ -34,19 +34,6 @@ h2{margin:0 0 8px;font-size:10pt;text-transform:uppercase;letter-spacing:.08em;c
 .stat span{display:block;color:var(--muted);font-size:8.5pt}
 .stat b{display:block;font-size:13pt;margin-top:2px;white-space:nowrap}
 .stat small{display:block;color:var(--muted);font-size:8pt;margin-top:2px}
-.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:10px 0 8px}
-.bar i{display:block;background:var(--blue)}.bar i+i{background:var(--orange)}
-.legend{display:flex;justify-content:space-between;gap:8px;font-size:9pt;white-space:nowrap}
-.legend em{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;background:var(--blue)}
-.legend span+span em{background:var(--orange)}
-.plan{margin-top:14px}
-table{width:100%;border-collapse:collapse;font-size:8.5pt}
-th{background:var(--dark);color:#fff;font-weight:600;padding:6px 8px;text-align:right}
-th:first-child{text-align:left;border-radius:6px 0 0 0}th:last-child{border-radius:0 6px 0 0}
-td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
-td:first-child{text-align:left;font-weight:600}
-tr:nth-child(even) td{background:#f6fafc}
-thead{display:table-header-group}tr{break-inside:avoid}
 .agent{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:14px;padding:12px 16px;border-radius:12px;border-left:4px solid var(--orange);background:var(--light);break-inside:avoid}
 .agent b{display:block;font-size:11pt}
 .agent span{color:var(--muted);font-size:9pt}
@@ -57,23 +44,14 @@ thead{display:table-header-group}tr{break-inside:avoid}
 const dl = (rows) => `<div class="kv">${rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`;
 
 export function reportHtml(d, logo = LOGO, font = { 400: `${FONTS}400-normal.woff2`, 600: `${FONTS}600-normal.woff2`, 700: `${FONTS}700-normal.woff2` }) {
-  const cols = d.cols;
-  const th = ['Год', 'Платежи', 'Основной долг', 'Проценты', ...(cols.issued ? ['Выдан транш'] : []), ...(cols.extra ? ['Досрочно'] : []), 'Остаток'];
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${esc(d.title)}</title><style>${CSS(font)}</style></head><body>
   <header class="head"><img src="${logo}" alt="ПРОСТОР недвижимость"><div class="head__meta"><b>Расчёт ипотеки</b>${esc(d.date)}</div></header>
   <section class="hero"><span class="hero__label">${esc(d.payLabel)}</span><b class="hero__pay">${esc(d.payment)}</b>
     ${d.subs.map((x) => `<span class="hero__sub">${esc(x)}</span>`).join('')}</section>
-  <div class="grid">
-    <section class="card"><h2>Условия</h2>${dl(d.params)}</section>
-    <section class="card"><h2>Из чего состоят выплаты</h2>${dl(d.money)}
-      <div class="bar" role="img" aria-label="Основной долг ${esc(d.debtPct)}, проценты ${esc(d.intPct)}"><i style="width:${d.debtShare * 100}%"></i><i style="flex:1"></i></div>
-      <div class="legend"><span><em></em>Основной долг ${esc(d.debtPct)}</span><span><em></em>Проценты ${esc(d.intPct)}</span></div></section>
-  </div>
+  <div class="grid"><section class="card"><h2>Условия</h2>${dl(d.params)}</section></div>
   <div class="stats">${d.stats.map(([k, v, n]) => `<div class="stat"><span>${esc(k)}</span><b>${esc(v)}</b>${n ? `<small>${esc(n)}</small>` : ''}</div>`).join('')}</div>
   ${d.agent ? `<section class="agent"><div><span>Ваш специалист · ПРОСТОР недвижимость</span><b>${esc(d.agent.name)}</b></div><div class="agent__contacts">${[d.agent.phone, d.agent.email].filter(Boolean).map(esc).join('<br>')}</div></section>` : ''}
-  <section class="plan"><h2>График погашения по годам</h2><table><thead><tr>${th.map((x) => `<th>${x}</th>`).join('')}</tr></thead>
-    <tbody>${d.years.map((y) => `<tr><td>${esc(y.year)}</td><td>${esc(y.payment)}</td><td>${esc(y.principal)}</td><td>${esc(y.interest)}</td>${cols.issued ? `<td>${esc(y.issued)}</td>` : ''}${cols.extra ? `<td>${esc(y.extra)}</td>` : ''}<td>${esc(y.balance)}</td></tr>`).join('')}</tbody></table></section>
-  <p class="foot">Расчёт предварительный и не является офертой: ставку, сумму и одобрение определяет банк. Проценты за месяц — остаток долга × годовая ставка / 12.</p>
+  <p class="foot">Расчёт предварительный и не является офертой: ставку, сумму и одобрение определяет банк. Платёж аннуитетный.</p>
   </body></html>`;
 }
 
@@ -83,20 +61,17 @@ const dataUrl = async (url) => {
 };
 const loadImage = (src) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
 
-// Где можно резать страницу: под каждым блоком и строкой графика — так строки не рвутся пополам
+// Где можно резать страницу: под каждым блоком — так блоки не рвутся пополам
 function cuts(doc, total) {
-  const ys = [...doc.querySelectorAll('body>*, .grid>*, .stat, tbody tr:nth-child(n+4)')] // график не начинаем огрызком в 1–3 строки
-   .map((e) => Math.ceil(e.getBoundingClientRect().bottom + 6));
-  const head = doc.querySelector('thead').getBoundingClientRect(), table = doc.querySelector('table').getBoundingClientRect();
-  const pages = [];
+  const ys = [...doc.querySelectorAll('body>*, .grid>*, .stat')].map((e) => Math.ceil(e.getBoundingClientRect().bottom + 6));
+  const pages = [], room = H - 2 * M;
   for (let top = 0; top < total;) {
-    const inTable = top > head.bottom && top < table.bottom, room = H - 2 * M - (inTable ? head.height : 0);
     const fit = ys.filter((y) => y > top + 40 && y <= top + room);
     const end = top + room >= total ? total : fit.length ? Math.max(...fit) : top + room; // нет удобного места — режем по краю листа
-    pages.push({ top, end, inTable });
+    pages.push({ top, end });
     top = end;
   }
-  return { pages, head: { y: head.top, h: head.height } };
+  return { pages };
 }
 
 // Минимальный PDF: на каждой странице одна JPEG-картинка во весь лист
@@ -141,9 +116,7 @@ export async function downloadReport(d) {
     for (const [i, pg] of plan.pages.entries()) {
       const c = Object.assign(document.createElement('canvas'), { width: W * k, height: H * k }), g = c.getContext('2d');
       g.scale(k, k); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-      let y = M;
-      if (pg.inTable) { g.drawImage(full, 0, plan.head.y, W, plan.head.h, 0, y, W, plan.head.h); y += plan.head.h; } // шапка графика на каждой странице
-      g.drawImage(full, 0, pg.top, W, pg.end - pg.top, 0, y, W, pg.end - pg.top);
+      g.drawImage(full, 0, pg.top, W, pg.end - pg.top, 0, M, W, pg.end - pg.top);
       g.font = '400 10px Inter, Arial, sans-serif'; g.fillStyle = '#5b6f80'; g.textAlign = 'right';
       g.fillText(`ПРОСТОР недвижимость · стр. ${i + 1} из ${pages}`, W - M, H - M / 2);
       const bytes = new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9))).arrayBuffer());
