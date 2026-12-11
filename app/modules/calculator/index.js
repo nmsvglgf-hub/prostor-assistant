@@ -72,6 +72,7 @@ const STYLE = `<style>
 .mc-stat dt{color:var(--fg-muted);font-size:13px;line-height:1.3;margin-bottom:2px}
 .mc-stat dd{margin:0;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
 .mc-stat dd small{display:block;font-size:12px;font-weight:400;color:var(--fg-muted)}
+.mc-stat--tranche{padding-left:8px;border-left:3px solid var(--accent)}
 .mc-warn{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .mc-warn .notice{font-size:13px;padding:8px 12px}
 .mc-actions{margin-top:12px;display:flex;gap:8px}
@@ -95,7 +96,8 @@ const STYLE = `<style>
   .mc-hero__pay{font-size:24px;margin:0}
   .mc-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px;padding-top:8px;gap:8px}
   .mc-stat dt{font-size:12px}
-  .mc-stat dd{font-size:14px}
+  .mc-stat dd{font-size:14px;white-space:nowrap}
+  .mc-grid:has(.mc-stat--tranche){grid-template-columns:repeat(2,minmax(0,1fr))} /* с траншами плашек больше — по две в ряд, чтобы суммы не переносились */
   .mc-actions{margin:0;flex-direction:column;justify-content:center;gap:6px}
   .mc-actions .btn{justify-content:center}
   .mc-tr{padding:10px 12px}
@@ -253,13 +255,22 @@ export default {
         ${subs(r).map((x) => `<span class="mc-hero__sub">${x}</span>`).join('')}</div>
         <dl class="mc-grid">
           <div class="mc-stat"><dt>Сумма кредита</dt><dd>${rub(r.loan)}<small>${num((r.loan / s.price) * 100, 1)} % стоимости</small></dd></div>
-          ${r.lastT ? `<div class="mc-stat"><dt>После всех траншей</dt><dd>${kop(r.fullPayment)}<small>с ${r.lastT + 1}-го платежа</small></dd></div>` : ''}
+          ${steps(r).map((x) => `<div class="mc-stat mc-stat--tranche"><dt>${x.name} · ${x.year}-й год</dt><dd>${kop(x.pay)}<small>с ${x.after + 1}-го месяца</small></dd></div>`).join('')}
           ${pref() ? `<div class="mc-stat"><dt>С ${FAMILY_YEARS + 1}-го года</dt><dd>${kop(marketPay(r))}<small>по ставке ${pct(FAMILY_MARKET)}</small></dd></div>` : ''}
           <div class="mc-stat"><dt>Всего выплат</dt><dd>${rub(r.total)}<small>кредит + проценты</small></dd></div>
         </dl>
         <div class="mc-actions"><button class="btn btn--primary btn--sm" type="button" data-pdf><span class="mc-wide">Скачать </span>PDF</button><button class="btn btn--ghost btn--sm" type="button" data-copy title="Скопировать расчёт текстом, чтобы отправить клиенту">Скопировать<span class="mc-wide"> текст</span></button></div>
         <p class="mc-foot">Расчёт предварительный: ставку и одобрение определяет банк.</p>`;
       sync();
+    }
+    // Платёж после выдачи каждого следующего транша: плашка рядом с первым платежом
+    // Названия — как в блоке траншей; транши с одним сроком выдачи — одной плашкой
+    function steps(r) {
+      if (!s.tranche) return [];
+      const named = [...s.tranches.map((t, i) => [t.after, t.amount, `Транш ${i + 2}`]), [s.restAfter, rest(), 'Остаток']].filter(([after, amount]) => amount > 0 && r.rows[after]);
+      const by = new Map();
+      for (const [after, , name] of named) by.set(after, [...(by.get(after) || []), name]);
+      return [...by].sort(([x], [y]) => x - y).map(([after, names]) => ({ after, name: names.join(' + '), year: Math.floor(after / 12) + 1, pay: r.rows[after].payment }));
     }
     const marketPay = (r) => r.rows[pref() - 1]?.payment || 0;
     const rateText = (r) => `${pct(r.rate)}${pref() ? ` на ${FAMILY_YEARS} лет, затем ${pct(FAMILY_MARKET)}` : ''}`;
