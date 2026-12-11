@@ -4,8 +4,11 @@
 set -e
 cd "$(dirname "$0")/.."
 [ -d .pages/.git ] || git clone https://github.com/nmsvglgf-hub/nmsvglgf-hub.github.io.git .pages
-# Публичное демо содержит данные всех разделов, включая карту, рейтинг, сделки и КВ.
-rsync -a --delete --exclude .git --exclude .DS_Store app/ .pages/
+# Публичное демо содержит данные разделов (сделки, КВ, список ЖК карты). Фиды, галереи и фото карты
+# (сотни МБ) не отправляются: на сайте остаются выложенные ранее, обновляются отдельно по фидам.
+rsync -a --delete --exclude .git --exclude .DS_Store \
+  --exclude /modules/karta/feeds/ --exclude /modules/karta/gal/ --exclude /modules/karta/img/ --exclude /modules/karta/media/ \
+  --exclude /data/ --exclude /404.html --exclude /.nojekyll app/ .pages/
 # Рейтинг ЕРЗ: в демо нет сервера — снимок ответа /api/erz/<территория> из сохранённых срезов (данные ЕРЗ.РФ публичные)
 if [ -f server/src/erz-sync.js ]; then mkdir -p .pages/data && node --input-type=module -e "
 import { writeFileSync } from 'node:fs'; import { TERRITORIES } from './server/src/erz-sync.js'; import erz from './server/src/modules/erz.js';
