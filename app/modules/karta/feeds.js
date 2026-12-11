@@ -1115,41 +1115,7 @@
     renderList = function () { const r = origList.apply(this, arguments); try { patchList(); } catch (e) {} return r; };
   }
 
-  // ——— «Выгода»: кнопка на карте прячет комиссию агента (Р-122) ———
-  // Для встреч с клиентом: одним нажатием убрать вознаграждение из карточки и страницы ЖК. Состояние общее с галочкой
-  // «Показывать вознаграждение агенту» в фильтрах и запоминается на устройстве.
-  (function feeToggle() {
-    // Р-123: кнопка в шапке, слева от «Данные на …», неброская — как обычный пункт шапки.
-    const date = document.querySelector('header .pill.date'); const cb = document.getElementById('showFee');
-    if (!date || typeof showFee === 'undefined') return;
-    const st = document.createElement('style');
-    st.textContent = '.fee-tg{border:0;background:none;font:inherit;cursor:pointer;color:var(--ink)}.fee-tg:hover{background:var(--soft)}'
-      + '.fee-tg .sw{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:#fff;flex:none}'
-      + '.fee-tg .sw svg{width:12px;height:12px;stroke:currentColor}'
-      + '.fee-tg[aria-pressed="false"] .sw{background:var(--line);color:var(--muted)}.fee-tg[aria-pressed="false"]{color:var(--muted)}';
-    document.head.appendChild(st);
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pill fee-tg';
-    const sync = () => {
-      b.setAttribute('aria-pressed', String(showFee));
-      b.innerHTML = '<span class="sw"><svg viewBox="0 0 24 24" fill="none" stroke-width="3">' + (showFee ? '<path d="m5 12 5 5 9-10"/>' : '<path d="M6 6l12 12M18 6 6 18"/>') + '</svg></span>Выгода';
-      b.title = showFee ? 'Выгода видна — нажмите, чтобы скрыть (например, на встрече с клиентом)' : 'Выгода скрыта — нажмите, чтобы показать';
-    };
-    b.onclick = () => {
-      showFee = !showFee; try { store.set('showFee', showFee ? '1' : '0'); } catch (e) {}
-      if (cb) cb.checked = showFee; sync();
-      // Р-149: перерисовать карточку на карте и открытую страницу ЖК (она могла открыться из списка без выбора на карте)
-      if (selected) select(selected);
-      const pg = document.getElementById('page'), cur = window.KARTA_PAGE_IT || selected;
-      if (pg && !pg.hidden && cur) {
-        const top = pg.scrollTop, fl = window.KARTA_FLAT, hadFlat = !!document.querySelector('.fp'), fpTop = document.querySelector('.fp')?.scrollTop || 0;
-        if (hadFlat && fl) window.KARTA_PENDING_FLAT = fl;
-        openPage(cur); pg.scrollTop = top;
-        if (hadFlat) { document.querySelector('.fm-back')?.remove(); setTimeout(() => { const f2 = document.querySelector('.fp'); if (f2) f2.scrollTop = fpTop; }, 400); }
-      }
-    };
-    if (cb) cb.addEventListener('change', () => setTimeout(sync));
-    date.before(b); sync();
-  })();
+  // «Выгода» (Р-122) убрана с карты по решению владельца 2026-12-11: показ вознаграждения — галочкой в «Все фильтры»
 
   // ——— «Срок сдачи»: свой срок вручную (Р-125) ———
   // Пишется год или квартал: «2031», «3 кв 2027», «III кв. 2028». Фильтр — сдан или срок не позже конца периода.
@@ -1197,14 +1163,15 @@
 
   // ——— Состояние карты не сбрасывается (Р-127) ———
   // Фильтры, поиск, положение карты, выбранный ЖК и открытая страница ЖК пишутся в адрес (#s=…) и в память браузера.
-  // «Открыть отдельно» передаёт адрес с состоянием, а при повторном открытии раздела карта продолжает с того же места.
+  // «Открыть отдельно» передаёт адрес с состоянием и открывает всё как было (положение, ЖК, страницу).
+  // Повторное открытие раздела — с посадочной карты: из памяти браузера возвращаются только фильтры, без карточки и страницы.
   (function keepState() {
     if (typeof F === 'undefined' || typeof apply !== 'function' || typeof map === 'undefined') return;
     const KEY = 'karta.state', SETS = typeof FSETS !== 'undefined' ? FSETS : ['cls', 'rooms', 'okrug', 'dist', 'dev', 'fin', 'pay', 'dog', 'tags'];
     let restoring = true, t = 0;
     const snap = () => {
       const c = map.getCenter(), pg = document.getElementById('page');
-      const o = { q: F.q, zone: F.zone, pmin: F.pmin, pmax: F.pmax, srok: F.srok, type: F.type, views: F.views, ann: annMode,
+      const o = { q: F.q, zone: F.zone, pmin: F.pmin, pmax: F.pmax, srok: F.srok, type: F.type, views: F.views, ann: typeof show !== 'undefined' && show.ann,
         c: [+c.lat.toFixed(5), +c.lng.toFixed(5), map.getZoom()], sel: selected ? selected.i : null, pg: !!(selected && pg && !pg.hidden), fl: (selected && pg && !pg.hidden && window.KARTA_FLAT) || null };
       if (F.srok && typeof SROKSHORT !== 'undefined' && !/^(any|done|20\d\d|2030p)$/.test(F.srok)) o.srokL = SROKSHORT[F.srok];
       for (const k of SETS) if (F[k] && F[k].size) o[k] = [...F[k]];
@@ -1231,7 +1198,7 @@
     map.on('moveend', save); window.kartaSave = save; window.kartaState = snap;
     ['modeSale', 'modeAnn'].forEach((id) => { const b = document.getElementById(id); if (b) b.addEventListener('click', save); });
     // Восстановление.
-    const st = read();
+    const fromLink = /#s=/.test(location.hash), st = read();
     try {
       if (st) {
         for (const k of ['q', 'zone', 'pmin', 'pmax', 'srok', 'type', 'views']) if (k in st) F[k] = st[k];
@@ -1240,10 +1207,12 @@
         if (st.srokL && typeof SROKSHORT !== 'undefined') SROKSHORT[st.srok] = st.srokL;
         const q = document.getElementById('q'); if (q) q.value = st.q || '';
         apply();
-        if (st.c) map.setView([st.c[0], st.c[1]], st.c[2], { animate: false });
-        if (st.ann) document.getElementById('modeAnn')?.click();
-        const it = st.sel != null ? ITEMS.find((x) => x.i === st.sel) : null;
-        if (it) { select(it); if (st.pg) { if (st.fl) window.KARTA_PENDING_FLAT = st.fl; openPage(it); } }
+        if (fromLink) { // положение, анонсы, ЖК и страница — только по ссылке «Открыть отдельно»
+          if (st.c) map.setView([st.c[0], st.c[1]], st.c[2], { animate: false });
+          if (st.ann) document.getElementById('modeAnn')?.click();
+          const it = st.sel != null ? ITEMS.find((x) => x.i === st.sel) : null;
+          if (it) { select(it); if (st.pg) { if (st.fl) window.KARTA_PENDING_FLAT = st.fl; openPage(it); } }
+        }
       }
     } catch (e) { console.warn('Состояние карты не восстановлено', e); }
     restoring = false; save();

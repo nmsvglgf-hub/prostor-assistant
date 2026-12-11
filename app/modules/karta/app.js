@@ -69,7 +69,9 @@ function flatOk(f, skip){
 }
 let showFee = store.get('showFee') !== '0';
 let sortBy = store.get('sort') || 'pa';
-let filtered = [], selected = null, shown = 60, annMode = false, hotOnly = false; // hotOnly — кнопка «Выгодно» (пометки ставит editor.js)
+let filtered = [], selected = null, shown = 60, annMode = false;
+// Кнопки над картой — независимые переключатели маркеров: обычные ЖК, анонсы, «Выгодно» (пометки ставит editor.js)
+const show = { sale:true, ann:false, hot:true };
 
 function fmtM(v){
   if (v === 'q') return 'по запросу';
@@ -113,7 +115,7 @@ function srokOk(it, v){
 }
 // skip — поле, для которого считаются варианты: его собственный выбор не учитывается (иначе в нём остался бы один вариант)
 function match(it, skip){
-  if (hotOnly && !it.hot) return false;
+  if (!(it.hot ? show.hot : show.sale)) return false;
   if (F.q && !F.q.split(/\s+/).every(w => it.hay.includes(w))) return false;
   if (skip !== 'zone' && F.zone !== 'all' && it.z !== F.zone) return false;
   const priced = F.pmin !== null || F.pmax !== null;
@@ -211,8 +213,44 @@ map.onStyle(gl => fontReady.then(() => {
     paint:{ 'icon-opacity':['case', sel, 0, 1] } }, under);
   gl.addLayer({ id:'zk-hot', type:'symbol', source:'zkh', layout:{
     ...BUB, 'icon-image':['concat', 'zkb|', ['get', 'v'], '|', ['get', 'l']], 'icon-allow-overlap':true, 'icon-ignore-placement':true } }, under);
+  gl.addSource('zka', { type:'geojson', data:{ type:'FeatureCollection', features:ANN.map((x, k) => ({ type:'Feature', id:k, properties:{ k, n:x.short },
+    geometry:{ type:'Point', coordinates:[x.lo, x.la] } })) } });
+  gl.addLayer({ id:'zka-dot', type:'circle', source:'zka', paint:{ 'circle-color':cssVar('--orange'), 'circle-radius':6.5,
+    'circle-stroke-color':'#ffffff', 'circle-stroke-width':2, 'circle-stroke-opacity':0.95 } }, under);
+  gl.addLayer({ id:'zka-label', type:'symbol', source:'zka', minzoom:10, layout:{ 'text-field':['concat', 'Анонс · ', ['get', 'n']],
+    'text-font':['Noto Sans Bold'], 'text-size':12, 'text-anchor':'left', 'text-offset':[0.9, 0], 'text-optional':true, 'text-max-width':14 },
+    paint:{ 'text-color':cssVar('--warn'), 'text-halo-color':cssVar('--panel'), 'text-halo-width':1.6 } }, under);
+  annVis();
   selId = null; syncSel();
 }));
+// Анонсы: координат в выгрузке нет — ставим рядом с ЖК, чья это очередь (по словам названия), иначе в середину района (примерно)
+const ANN = (() => {
+  const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е'), avg = (a, k) => a.reduce((s, x) => s + x[k], 0) / a.length;
+  return (DATA.ann || []).map(a => {
+    const short = a.n.includes(' - ') ? a.n.split(' - ').slice(1).join(' - ') : a.n;
+    const ws = norm(short).split(/[^a-zа-я0-9]+/).filter(x => x.length >= 4 && !/^очеред/.test(x));
+    const zk = ws.length ? ITEMS.find(it => ws.every(x => norm(it.n).includes(x))) : null;
+    const near = zk ? [zk] : ITEMS.filter(it => norm(it.r) === norm(a.r) || norm(it.o) === norm(a.r));
+    // 0,0015° (~150 м) к северу — чтобы точка анонса не легла ровно на точку ЖК
+    return near.length ? { a, zk, short, approx:!zk, la:avg(near, 'la') + 0.0015, lo:avg(near, 'lo') } : null;
+  }).filter(Boolean);
+})();
+const annVis = () => { for (const id of ['zka-dot', 'zka-label']) if (map.gl.getLayer(id)) map.gl.setLayoutProperty(id, 'visibility', show.ann ? 'visible' : 'none'); };
+let annPop = null;
+for (const layer of ['zka-dot', 'zka-label']) map.layerEvents(layer, {
+  click: f => {
+    const x = ANN[f.properties.k], a = x.a;
+    annPop?.remove();
+    annPop = new maplibregl.Popup({ offset:12, maxWidth:'280px', className:'ann-pop' }).setLngLat([x.lo, x.la]).setHTML(
+      '<small>Анонс · старт продаж: ' + esc(a.s) + '</small><b>' + esc(x.short) + '</b><span>' + esc(a.d) + '</span><span>' + esc(a.a) + '</span>'
+      + (x.approx ? '<em>На карте — примерно, в середине района: точного места в выгрузке нет</em>' : '')
+      + (x.zk ? '<button type="button" class="btn pri" data-zk="' + esc(x.zk.i) + '">ЖК «' + esc(x.zk.n) + '» →</button>' : '')
+      + (safeUrl(a.u) ? '<a class="btn" href="' + safeUrl(a.u) + '" target="_blank" rel="noopener">Страница анонса ↗</a>' : '')).addTo(map.gl);
+    const b = annPop.getElement().querySelector('[data-zk]');
+    if (b) b.onclick = () => { annPop.remove(); select(x.zk, false); };
+  },
+  hover: () => {}, leave: () => {}
+});
 // Выбор ЖК — состояние метки (feature-state): пересылать все ЖК в карту заново не нужно, ценники не перескакивают
 let selId = null;
 function syncSel(){
@@ -311,8 +349,7 @@ function renderCounts(){
   const pv = F.pmin !== null && F.pmax !== null ? F.pmin + '–' + F.pmax + ' млн' : F.pmin !== null ? 'от ' + F.pmin + ' млн' : F.pmax !== null ? 'до ' + F.pmax + ' млн' : 'Цена от-до, ₽';
   $('fbPrice').querySelector('.v').textContent = pv; $('fbPrice').classList.toggle('on', F.pmin !== null || F.pmax !== null);
   $('fbSrok').querySelector('.v').textContent = F.srok === 'any' ? 'Срок сдачи' : 'Сдача: ' + SROKSHORT[F.srok]; $('fbSrok').classList.toggle('on', F.srok !== 'any');
-  $('modeSale').setAttribute('aria-pressed', String(!annMode)); $('modeAnn').setAttribute('aria-pressed', String(annMode));
-  $('modeHot').setAttribute('aria-pressed', String(hotOnly));
+  for (const [id, k] of [['modeSale', 'sale'], ['modeAnn', 'ann'], ['modeHot', 'hot']]) $(id).setAttribute('aria-pressed', String(show[k]));
 }
 function hlList(i, on){ const el = document.querySelector('.it[data-i="' + i + '"]'); if (el) el.classList.toggle('hl', on); }
 function hlMarker(i, on){
@@ -650,9 +687,9 @@ document.addEventListener('click', closePops);
 function openList(ann){ annMode = !!ann; shown = 60; setSideOpen(true); renderList(); renderCounts(); }
 $('listBtn').onclick = () => { if (!isOpen($('side'))) openList(false); else setSideOpen(false); };
 $('sideX').onclick = () => { setSideOpen(false); if (annMode){ annMode = false; renderCounts(); } };
-$('modeSale').onclick = () => { annMode = false; renderList(); renderCounts(); if (narrow()) setSideOpen(false); };
-$('modeAnn').onclick = () => openList(true);
-$('modeHot').onclick = () => { hotOnly = !hotOnly; annMode = false; apply(); };
+$('modeSale').onclick = () => { show.sale = !show.sale; apply(); };
+$('modeHot').onclick = () => { show.hot = !show.hot; apply(); };
+$('modeAnn').onclick = () => { show.ann = !show.ann; annVis(); renderCounts(); };
 const listEl = $('list');
 listEl.addEventListener('click', e => { const el = e.target.closest('.it'); if (el) select(BYID.get(+el.dataset.i), true); });
 listEl.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('it')) { e.preventDefault(); e.target.click(); } });

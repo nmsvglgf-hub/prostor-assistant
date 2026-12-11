@@ -221,6 +221,8 @@ async function start(me) {
     document.title = (ok ? (mod?.title || MODULES.find((m) => m.id === id)?.title) : 'Нет доступа') + ' — Ассистент по новостройкам';
     if (!isFull) window.scrollTo(0, 0);
     if (!ok) return;
+    // Окно на весь экран живёт между переходами: модуль может вернуть его к началу при повторном показе (карта — к посадочной карте)
+    if (isFull && changed && !lg) try { mod.shown?.(el); } catch {}
     if (!isFull) {
       light = { id, el, cleanup: null };
       const c = mod.mount?.(el, { me }); light.cleanup = typeof c === 'function' ? c : null;

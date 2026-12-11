@@ -10,7 +10,7 @@
              ├─ app/core/catalog.js   разделы и стартовые роли — общий файл для фронта и сервера
              ├─ app/core/ui.js        api(), notice/say, busy, mskTime/when — общие помощники
              ├─ app/core/legacy.js    встраивание готовой сборки ПРОСТОРа (app/legacy) окном на роль
-             └─ app/modules/<id>/     свои экраны: { id, title, render(), mount(root,{me}), full?, focus? }
+             └─ app/modules/<id>/     свои экраны: { id, title, render(), mount(root,{me}), full?, focus?, shown? }
                                       karta и studio — свои страницы в iframe (page.html), отдельные стили
 сервер ── server/src/main.js → env.js (база, ключ, почта) → http.js → core.js
              ├─ http.js       адреса из модулей, cookie-сессия, лимиты, статика с gzip/ETag, допуск к данным
