@@ -38,25 +38,26 @@ const range = (from) => { const to = shift(from, 6), m1 = fmt(from, { month: 'lo
 const badge = (t) => t.status === 'cancelled' ? '<span class="badge badge--bad">Отменён</span>' : `<span class="badge badge--${STAGES[t.stage]?.[1] || 'mo'}">${STAGES[t.stage]?.[0] || 'Без статуса'}</span>`;
 const mineBadge = (t) => t.mine === 'going' ? '<span class="badge badge--ok">Вы едете</span>' : t.mine === 'wait' ? '<span class="badge badge--mo">Вы в листе ожидания</span>' : '';
 const open = (t, today) => t.status === 'open' && t.date && t.date >= today;
-// Обложка ЖК карты новостроек (tours.zk = it.i); нет на нашем сервере — сервер отправит на копию сборки
+// Обложка ЖК карты новостроек (tours.zk — [{ i, n }], i = it.i); нет на нашем сервере — сервер отправит на копию сборки
 const cover = (zk) => `/modules/karta/img/${encodeURIComponent(zk)}.jpg`;
 const initials = (name) => String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '—';
 
 // Карусель ЖК туров: фото с подписью, сама листает справа налево (mount → spin). Первый слайд повторён в конце,
 // чтобы после последнего лента ехала дальше влево, а не отматывалась назад.
+// tours — слайды { t: тур, z: ЖК }: у поездки на несколько ЖК у каждого свой слайд
 function carousel(tours, label) {
   if (!tours.length) return `<span class="ig__sub">Фото появятся, когда у туров будет выбран ЖК с карты</span>`;
-  const slide = (t, i, clone) => `<button class="tz-car__slide" type="button" data-tour="${esc(t.id)}" tabindex="-1"${clone ? ' aria-hidden="true"' : ` aria-label="${esc(`${t.project}, ${t.date ? fmt(t.date, { day: 'numeric', month: 'long' }) : 'без даты'}`)}"`}>
-      <span class="tz-car__img"><img src="${cover(t.zk)}" alt="" decoding="async"></span>
-      <span class="tz-car__cap"><b>${esc(t.project)}</b>${t.date ? `<em class="tnum">${fmt(t.date, { day: 'numeric', month: 'short' }).replace('.', '')}</em>` : ''}</span></button>`;
+  const slide = ({ t, z }, i, clone) => `<button class="tz-car__slide" type="button" data-tour="${esc(t.id)}" tabindex="-1"${clone ? ' aria-hidden="true"' : ` aria-label="${esc(`${z.n || t.project}, ${t.date ? fmt(t.date, { day: 'numeric', month: 'long' }) : 'без даты'}`)}"`}>
+      <span class="tz-car__img"><img src="${cover(z.i)}" alt="" decoding="async"></span>
+      <span class="tz-car__cap"><b>${esc(z.n || t.project)}</b>${t.date ? `<em class="tnum">${fmt(t.date, { day: 'numeric', month: 'short' }).replace('.', '')}</em>` : ''}</span></button>`;
   return `<div class="tz-car" data-car role="group" aria-roledescription="карусель" aria-label="${esc(label)}">
     <div class="tz-car__win"><div class="tz-car__track">${tours.map((t, i) => slide(t, i)).join('')}${tours.length > 1 ? slide(tours[0], 1, true) : ''}</div></div>
     ${tours.length > 1 ? `<div class="tz-car__nav"><button class="tz-car__pause" type="button" data-pause aria-label="Остановить листание">${svg('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>', 12)}</button>
-      ${tours.map((t, i) => `<button class="tz-car__dot" type="button" data-dot="${i}" aria-label="${esc(t.project)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div>` : ''}
+      ${tours.map(({ t, z }, i) => `<button class="tz-car__dot" type="button" data-dot="${i}" aria-label="${esc(z.n || t.project)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div>` : ''}
   </div>`;
 }
 // ЖК туров без повторов: у одного ЖК бывает несколько туров — в карусели он один раз (ближайший/последний)
-const byZk = (list) => [...new Map(list.filter((t) => t.zk).map((t) => [t.zk, t])).values()].slice(0, 12);
+const byZk = (list) => [...new Map(list.flatMap((t) => t.zk.map((z) => [z.i, { t, z }]))).values()].slice(0, 12);
 
 function seats(t, compact = true) {
   if (!t.seats) return '';
@@ -139,7 +140,7 @@ function detail(t, boss, today) {
   const kv = [['Дата', t.date ? fmt(t.date, { weekday: 'long', day: 'numeric', month: 'long' }) : 'без даты — в проработке'], ['Время сбора', t.time], ['Застройщик', t.developer], ['Адрес сбора', t.address], ['Подробности', t.notes]].filter(([, v]) => v);
   const signup = !t.date ? 'Запись откроется, когда у тура появится дата.' : t.status === 'cancelled' ? 'Тур отменён.' : t.date < today ? 'Тур уже прошёл.' : '';
   return `<div class="detail" data-id="${esc(t.id)}">
-    ${t.zk ? `<span class="tz-cover"><img src="${cover(t.zk)}" alt="" decoding="async"></span>` : ''}
+    ${t.zk.length ? `<div class="tz-covers">${t.zk.map((z) => `<figure class="tz-cover"><img src="${cover(z.i)}" alt="" decoding="async">${t.zk.length > 1 ? `<figcaption>${esc(z.n)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
     <div class="thero"><div class="thero__date">${t.date ? `<b class="tnum">${fmt(t.date, { day: 'numeric' })}</b><span>${fmt(t.date, { month: 'short' }).replace('.', '')} · ${fmt(t.date, { weekday: 'short' })}</span>` : '<span>Без даты</span>'}</div>
       <div class="thero__main"><span class="thero__eyebrow">${t.fromSheet ? 'Из плана туров' : 'Создан в ассистенте'}</span><b class="thero__title">${esc(t.project)}</b>
         <span class="thero__meta">${[t.time && `<span>${I.clock} ${esc(t.time)}</span>`, t.date && `<span>${ago(t.date, today)}</span>`, t.developer && `<span>${esc(t.developer)}</span>`].filter(Boolean).join('')}</span></div></div>
@@ -156,22 +157,28 @@ function detail(t, boss, today) {
   </div>`;
 }
 
-// Выбор ЖК из карты новостроек: поиск и лента карточек с обложкой; выбранный ЖК — первым. zks — из /api/tours (организаторам)
+// Выбор ЖК из карты новостроек: поиск и лента карточек с обложкой; отмеченные — первыми. zks — из /api/tours (организаторам).
+// Обычно ЖК один, но за одну поездку бывает 2–3: отмечается до MAX_ZK (как на сервере)
+const MAX_ZK = 5;
 function zkCards(zks, q, sel) {
   const find = q.toLowerCase().replace(/ё/g, 'е');
-  const hit = zks.filter((z) => z.i !== sel && (!find || (z.n + ' ' + z.d).toLowerCase().replace(/ё/g, 'е').includes(find)));
-  const cur = zks.find((z) => z.i === sel);
-  const card = (z) => `<label class="tz-pick__card"><input type="radio" name="zk" value="${z.i}"${z.i === sel ? ' checked' : ''}>
+  const hit = zks.filter((z) => !sel.includes(z.i) && (!find || (z.n + ' ' + z.d).toLowerCase().replace(/ё/g, 'е').includes(find)));
+  const full = sel.length >= MAX_ZK;
+  const card = (z, on) => `<label class="tz-pick__card"><input type="checkbox" name="zk" value="${z.i}"${on ? ' checked' : full ? ' disabled' : ''}>
     <span class="tz-pick__img"><img src="${cover(z.i)}" alt="" loading="lazy" decoding="async"></span><b>${esc(z.n)}</b><em>${esc(z.d)}</em></label>`;
   // shortcut: показываем первые 40 совпадений — уточняйте поиском; если ЖК в карте станет тысячи, нужна подгрузка
-  return `<label class="tz-pick__card tz-pick__none"><input type="radio" name="zk" value=""${sel ? '' : ' checked'}><b>Без привязки</b><em>ЖК нет на карте</em></label>${cur ? card(cur) : ''}${hit.slice(0, 40).map(card).join('')}`;
+  return sel.map((i) => zks.find((z) => z.i === i)).filter(Boolean).map((z) => card(z, true)).join('') + hit.slice(0, 40).map((z) => card(z, false)).join('');
 }
+// Название и застройщики по отмеченным ЖК: «Скай Гарден + Сити Бэй», «ФСК / MR Group»
+const autoFill = (sel, zks) => { const picked = sel.map((i) => zks.find((z) => z.i === i)).filter(Boolean);
+  return { project: picked.map((z) => z.n).join(' + '), developer: [...new Set(picked.map((z) => z.d).filter(Boolean))].join(' / ') }; };
+const zkNote = (n) => n ? `В поездке ${n} ${plural(n, 'ЖК', 'ЖК', 'ЖК')} — отметьте ещё, если едете в несколько за один день` : 'Отметьте ЖК; если за один день едете в несколько — отметьте все (до 5)';
 
-const form = (t = {}, zks = [], staff = []) => `<form class="stack" data-form="${esc(t.id || '')}" data-resp-was="${esc(t.resp?.id || '')}">
+const form = (t = {}, zks = [], staff = []) => `<form class="stack" data-form="${esc(t.id || '')}" data-resp-was="${esc(t.resp?.id || '')}" data-sel="${esc(JSON.stringify((t.zk || []).map((z) => z.i)))}" data-auto="${esc(JSON.stringify(autoFill((t.zk || []).map((z) => z.i), zks)))}">
   <fieldset class="field tz-pick"><legend class="field__label">ЖК с карты новостроек</legend>
     <label class="search"><span class="sr-only">Поиск ЖК</span>${I.search}<input class="input" data-zkq placeholder="Название ЖК или застройщик"></label>
-    <div class="tz-pick__row" data-zk-cards>${zkCards(zks, '', t.zk || null)}</div>
-    <span class="field__hint">Из карты берутся фото тура и название</span></fieldset>
+    <div class="tz-pick__row" data-zk-cards>${zkCards(zks, '', (t.zk || []).map((z) => z.i))}</div>
+    <span class="field__hint" data-zk-note>${zkNote((t.zk || []).length)}</span></fieldset>
   <div class="cols" style="margin:0">
     <label class="field"><span class="field__label">Дата</span><input class="input" type="date" name="date" value="${esc(t.date || '')}"><span class="field__hint">Пусто — тур «в проработке»</span></label>
     <label class="field"><span class="field__label">Время сбора</span><input class="input" name="time" maxlength="17" pattern="\\d{1,2}:\\d{2}(\\s*/\\s*\\d{1,2}:\\d{2}){0,2}" placeholder="10:00 или 10:00/12:00" value="${esc(t.time || '')}"></label>
@@ -353,17 +360,23 @@ export default {
     root.addEventListener('input', (e) => {
       if (e.target.matches('[data-q]')) { q = e.target.value.trim(); draw(); }
       if (e.target.matches('[data-zkq]')) {
-        const box = e.target.closest('form').querySelector('[data-zk-cards]'), sel = +box.querySelector('[name=zk]:checked')?.value || null;
-        box.innerHTML = zkCards(data.zks || [], e.target.value.trim(), sel);
+        const f = e.target.closest('form');
+        f.querySelector('[data-zk-cards]').innerHTML = zkCards(data.zks || [], e.target.value.trim(), JSON.parse(f.dataset.sel));
       }
     });
-    // Выбрали ЖК — название и застройщик подставляются, если их не вписали вручную
+    // Отметили ЖК — название («А + Б») и застройщики подставляются, если их не вписали вручную.
+    // Отмеченные хранятся в data-sel формы: поиск перерисовывает карточки
     root.addEventListener('change', (e) => {
       if (!e.target.matches('[name=zk]')) return;
-      const f = e.target.form, z = (data.zks || []).find((x) => x.i === +e.target.value), prev = f.dataset.auto ? JSON.parse(f.dataset.auto) : {};
-      if (!z) return;
-      for (const [k, v] of [['project', z.n], ['developer', z.d]]) if (!f[k].value || f[k].value === prev[k]) f[k].value = v;
-      f.dataset.auto = JSON.stringify({ project: z.n, developer: z.d });
+      const f = e.target.form, id = +e.target.value, prev = f.dataset.auto ? JSON.parse(f.dataset.auto) : {};
+      let sel = JSON.parse(f.dataset.sel).filter((i) => i !== id);
+      if (e.target.checked) sel = [...sel, id].slice(0, MAX_ZK);
+      f.dataset.sel = JSON.stringify(sel);
+      f.querySelector('[data-zk-note]').textContent = zkNote(sel.length);
+      f.querySelectorAll('[name=zk]:not(:checked)').forEach((c) => (c.disabled = sel.length >= MAX_ZK));
+      const auto = autoFill(sel, data.zks || []);
+      for (const k of ['project', 'developer']) if (!f[k].value || f[k].value === prev[k]) f[k].value = auto[k];
+      f.dataset.auto = JSON.stringify(auto);
     });
     root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && shown) return show(null);
@@ -424,6 +437,7 @@ export default {
       $('[data-msg]').hidden = true;
       const body = Object.fromEntries(new FormData(f));
       body.seats = Number(body.seats || 0);
+      body.zk = JSON.parse(f.dataset.sel);
       if (f.dataset.form && body.responsibleId === f.dataset.respWas) delete body.responsibleId; // не трогали — текст из плана остаётся
       const id = f.dataset.form;
       try {

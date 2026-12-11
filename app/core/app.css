@@ -202,8 +202,8 @@
 .tz-car__win{overflow:hidden;border-radius:14px}
 .tz-car__track{display:flex;transition:transform .7s var(--pa-out)}
 .tz-car__slide{flex:0 0 100%;display:grid;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0}
-.tz-car__img,.tz-cover,.tz-pick__img{display:block;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:var(--accent-soft)}
-.tz-car__img img,.tz-cover img,.tz-pick__img img{display:block;width:100%;height:100%;object-fit:cover}
+.tz-car__img,.tz-cover img,.tz-pick__img{display:block;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:var(--accent-soft)}
+.tz-car__img img,.tz-pick__img img{display:block;width:100%;height:100%;object-fit:cover}
 .tz-car__cap{display:flex;gap:8px;align-items:baseline;min-width:0}
 .tz-car__cap b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tz-car__cap em{font-style:normal;color:var(--fg-muted);font-size:var(--fs-cap)}
@@ -220,7 +220,11 @@
 .tz-resp__hint{margin-top:auto;color:var(--accent)}
 .tz-resp-btn{width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;border:0}
 .tz-resp-dlg .btn{justify-content:center}
-.tz-cover{margin-bottom:12px}
+.tz-covers{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px}
+.tz-cover{margin:0;display:grid;gap:4px;min-width:0}
+.tz-cover img{width:100%;object-fit:cover}
+.tz-cover figcaption{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.tz-pick__card:has(input:disabled){opacity:.5;cursor:not-allowed}
 .tz-pick{border:0;padding:0;margin:0;min-width:0;display:grid;gap:8px}
 .tz-pick__row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 8px}
 .tz-pick__card{position:relative;flex:0 0 150px;scroll-snap-align:start;display:grid;gap:4px;align-content:start;padding:6px;border:1px solid var(--line);border-radius:14px;cursor:pointer;min-width:0}
@@ -229,5 +233,4 @@
 .tz-pick__card input{position:absolute;opacity:0;pointer-events:none}
 .tz-pick__card b{font-size:13px;overflow-wrap:anywhere}
 .tz-pick__card em{font-style:normal;font-size:12px;color:var(--fg-muted)}
-.tz-pick__none{justify-content:center;align-content:center;min-height:120px;text-align:center}
 @media (prefers-reduced-motion:reduce){.tz-car__track{transition:none}}

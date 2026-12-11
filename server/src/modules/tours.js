@@ -11,6 +11,7 @@ import { KARTA_DIR } from '../dev-feeds.js';
 // Роли, которые создают туры и видят телефоны записавшихся (решение владельца 2026-12-08)
 export const TOUR_MANAGERS = ['aup', 'consultant', 'developer'];
 const MAX_SEATS = 500;
+const MAX_ZK = 5; // ЖК в одной поездке
 // Ответственный за тур — консультант или один из этих сотрудников (решение владельца 2026-12-11). Ищутся по имени в users:
 // все слова имени должны быть в имени сотрудника. Позже список заменит график ответственных из режима АУП.
 export const TOUR_RESPONSIBLE = ['Саяпина Александрина', 'Степанов Евгений', 'Мищенков Никита'];
@@ -95,11 +96,16 @@ export default function tours(ctx) {
     }
     return karta.list;
   };
-  // Туры из Google-плана без привязки — ЖК карты ищется по названию («ЖК Скай Гарден» ↔ «Скай Гарден»)
-  const zkByName = (project) => {
-    const want = words(project).filter((w) => w !== 'жк');
-    return zks().find((z) => { const n = words(z.n).filter((w) => w !== 'жк'); return n.length && n.every((w) => want.includes(w)); })?.i ?? null;
-  };
+  // Туры из Google-плана без привязки — ЖК карты ищется по названию («ЖК Скай Гарден» ↔ «Скай Гарден»),
+  // каждый из нескольких: «Скай Гарден + Сити Бэй», «Северный порт/Мангазея», «О30, Грэйн, Татум»
+  const zkByName = (project) => [...new Set(String(project).split(/\s*[+/,]\s*|\s+и\s+/).flatMap((part) => {
+    const want = words(part).filter((w) => w !== 'жк');
+    const z = zks().find((z) => { const n = words(z.n).filter((w) => w !== 'жк'); return n.length && n.every((w) => want.includes(w)); });
+    return z ? [z.i] : [];
+  }))].slice(0, MAX_ZK);
+  // ЖК тура для ответа: номер и название с карты (по названию подписываются фото в каруселях)
+  const zkOf = (t) => (t.zks ? t.zks.split(',').map(Number) : zkByName(t.project))
+    .map((i) => ({ i, n: zks().find((z) => z.i === i)?.n || '' }));
   const staff = () => all("SELECT id, name, role, phone_enc FROM users WHERE blocked = 0 AND name != '' ORDER BY name")
     .filter((u) => u.role === 'consultant' || TOUR_RESPONSIBLE.some((n) => named(words(n), u.name)));
   const today = () => mskDay(ctx.now());
@@ -118,7 +124,12 @@ export default function tours(ctx) {
     if (has('seats')) { f.seats = Number(b.seats ?? 0); if (!Number.isInteger(f.seats) || f.seats < 0 || f.seats > MAX_SEATS) throw new CoreError('bad_request'); }
     if (has('stage')) { f.stage = str(b.stage, 10); if (!STAGES.includes(f.stage)) throw new CoreError('bad_request'); }
     for (const [k, max] of [['developer', 120], ['address', 300], ['notes', 2000], ['responsible', 120]]) if (has(k)) f[k] = str(b[k], max);
-    if (has('zk')) { f.zk = b.zk === '' || b.zk == null ? null : Number(b.zk); if (f.zk !== null && !(Number.isInteger(f.zk) && f.zk > 0)) throw new CoreError('bad_request'); }
+    if (has('zk')) {
+      // Номер ЖК или список номеров; пусто — без привязки
+      const ids = [...new Set((Array.isArray(b.zk) ? b.zk : b.zk === '' || b.zk == null ? [] : [b.zk]).map(Number))];
+      if (ids.length > MAX_ZK || !ids.every((i) => Number.isInteger(i) && i > 0)) throw new CoreError('bad_request');
+      f.zks = ids.join(',');
+    }
     if (b.responsibleId !== undefined) {
       // Ответственный — только из списка; имя записывается и в responsible, чтобы его видели и там, где читают текст
       const r = b.responsibleId ? staff().find((u) => u.id === String(b.responsibleId)) : null;
@@ -153,7 +164,7 @@ export default function tours(ctx) {
         const going = people.slice(0, limit), waiting = people.slice(limit);
         return {
           id: t.id, date: t.date, time: t.time, project: t.project, developer: t.developer, address: t.address, notes: t.notes,
-          seats: t.seats, responsible: t.responsible, resp: respOf(t), zk: t.zk ?? zkByName(t.project), status: t.status, stage: t.stage, fromSheet: !!t.sheet_key, createdBy: t.author || '',
+          seats: t.seats, responsible: t.responsible, resp: respOf(t), zk: zkOf(t), status: t.status, stage: t.stage, fromSheet: !!t.sheet_key, createdBy: t.author || '',
           going, waiting,
           sheet: sheet.filter((p) => p.tour_id === t.id).map((p) => ({ name: p.name, came: p.came === null ? null : !!p.came,
             ...(boss ? { phone: ctx.cipher.decrypt(p.phone_enc) || '', office: p.office, by: p.added_by, tg: p.tg === null ? null : !!p.tg, note: p.note } : {}) })),
@@ -170,8 +181,8 @@ export default function tours(ctx) {
       const f = fields(body);
       if (f.date && f.date < today()) throw new CoreError('tour_past');
       const id = 't-' + randomUUID().slice(0, 8), at = ctx.now();
-      run(`INSERT INTO tours (id, date, time, project, developer, address, notes, seats, responsible, responsible_id, zk, status, stage, created_by, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`, id, f.date, f.time, f.project, f.developer, f.address, f.notes, f.seats, f.responsible ?? '', f.responsible_id ?? null, f.zk ?? null, f.stage, u.id, at, at);
+      run(`INSERT INTO tours (id, date, time, project, developer, address, notes, seats, responsible, responsible_id, zks, status, stage, created_by, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`, id, f.date, f.time, f.project, f.developer, f.address, f.notes, f.seats, f.responsible ?? '', f.responsible_id ?? null, f.zks ?? '', f.stage, u.id, at, at);
       ctx.audit(u, 'tour.create', id, `${f.date} ${f.project}`);
       return { id };
     },

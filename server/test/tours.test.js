@@ -193,11 +193,14 @@ test('тур привязан к ЖК карты и ответственному
   assert.equal(core.tours(agent()).staff, undefined);
   assert.equal(core.tours(agent()).zks, undefined);
 
-  const { id } = core.createTour(aup(), { date: '2026-12-10', project: 'Скай Гарден', zk: 7, responsibleId: cons().id, seats: 0 });
+  const { id } = core.createTour(aup(), { date: '2026-12-10', project: 'Скай Гарден + Мой', zk: [7, 8, 7], responsibleId: cons().id, seats: 0 });
   assert.throws(() => core.createTour(aup(), { date: '2026-12-10', project: 'X', responsibleId: rop().id, seats: 0 }), { code: 'bad_request' });
   assert.throws(() => core.createTour(aup(), { date: '2026-12-10', project: 'X', zk: 'abc', seats: 0 }), { code: 'bad_request' });
   let t = tour(core, agent(), id);
-  assert.equal(t.zk, 7);
+  assert.deepEqual(t.zk, [{ i: 7, n: 'ЖК Скай Гарден' }, { i: 8, n: 'Мой' }]);
+  assert.throws(() => core.createTour(aup(), { date: '2026-12-10', project: 'X', zk: [1, 2, 3, 4, 5, 6], seats: 0 }), { code: 'bad_request' });
+  core.updateTour(aup(), id, { zk: 7 });
+  assert.deepEqual(tour(core, agent(), id).zk.map((z) => z.i), [7]);
   assert.equal(t.responsible, 'cons');
   assert.deepEqual(t.resp, { id: cons().id, name: 'cons', phone: '79002223344' });
   core.updateTour(aup(), id, { responsibleId: '' });
@@ -206,10 +209,11 @@ test('тур привязан к ЖК карты и ответственному
   assert.equal(t.responsible, '');
 
   // Тур из плана: ЖК — по названию, ответственный — по имени в графе «Сопровождающий»
-  core.syncTours('Дата,Время,Статус,ЖК,Застройщик,Лимит,Контакт,Сопровождающий\n12.12.2026,10:00,Согласован,ЖК Скай Гарден,Застройщик,10,,Степанов Евгений\n13.12.2026,10:00,,Новый Дом,,,,');
+  core.syncTours('Дата,Время,Статус,ЖК,Застройщик,Лимит,Контакт,Сопровождающий\n12.12.2026,10:00,Согласован,ЖК Скай Гарден,Застройщик,10,,Степанов Евгений\n13.12.2026,10:00,,Новый Дом,,,,\n14.12.2026,10:00,,Скай Гарден + Мой,,,,');
   const sheet = core.tours(agent()).tours.filter((x) => x.fromSheet);
-  assert.equal(sheet[0].zk, 7);
+  assert.deepEqual(sheet[0].zk.map((z) => z.i), [7]);
   assert.equal(sheet[0].resp.phone, '79003334455');
-  assert.equal(sheet[1].zk, null); // в карте такого ЖК нет
+  assert.deepEqual(sheet[1].zk, []); // в карте такого ЖК нет
+  assert.deepEqual(sheet[2].zk.map((z) => z.i), [7, 8]); // поездка на два ЖК
   assert.equal(sheet[1].resp, null);
 });

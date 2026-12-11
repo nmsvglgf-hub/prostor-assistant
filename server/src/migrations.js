@@ -86,6 +86,12 @@ export const MIGRATIONS = [
   (db) => {
     if (!hasColumn(db, 'tours', 'zk')) db.exec('ALTER TABLE tours ADD COLUMN zk INTEGER');
     if (!hasColumn(db, 'tours', 'responsible_id')) db.exec('ALTER TABLE tours ADD COLUMN responsible_id TEXT');
+  },
+
+  // 14. За одну поездку бывает несколько ЖК: tours.zk (один номер) → tours.zks (номера через запятую)
+  (db) => {
+    if (!hasColumn(db, 'tours', 'zks')) db.exec("ALTER TABLE tours ADD COLUMN zks TEXT NOT NULL DEFAULT ''");
+    if (hasColumn(db, 'tours', 'zk')) { db.exec("UPDATE tours SET zks = CAST(zk AS TEXT) WHERE zk IS NOT NULL"); db.exec('ALTER TABLE tours DROP COLUMN zk'); }
   }
 ];
 
