@@ -68,6 +68,15 @@ export const MIGRATIONS = [
   (db) => {
     for (const c of ['failed', 'lockouts', 'locked_until']) if (hasColumn(db, 'users', c)) db.exec(`ALTER TABLE users DROP COLUMN ${c}`);
     if (!hasColumn(db, 'users', 'must_change')) db.exec('ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0');
+  },
+
+  // 11. Фиксация клиентов (таблицу fixations создаёт schema.sql): роль «Фиксатор» (закреплена) обрабатывает заявки,
+  //     агент, консультант и РОП их отправляют
+  (db) => {
+    db.prepare("INSERT OR IGNORE INTO roles (id, title, pinned, created_at) VALUES ('fixer', ?, 1, 6)").run(ROLES.fixer.title);
+    const grant = db.prepare('INSERT OR IGNORE INTO role_modules SELECT id, ? FROM roles WHERE id = ?');
+    for (const r of ['agent', 'consultant', 'rop']) grant.run('fixation', r);
+    DEFAULT_ACCESS.fixer.forEach((m) => grant.run(m, 'fixer'));
   }
 ];
 

@@ -139,8 +139,8 @@ test('кто что видит — галочки по ролям; разраб�
   assert.ok(!sees(ag, 'brief') && sees(co, 'brief') && sees(rp, 'brief'));
   // Разработчик видит всё, даже то, что ни одной роли не открыто
   core.setAccess(own, { role: 'rop', module: 'karta', allowed: false });
-  // …кроме вкладок центра управления: источники данных, фиды застройщиков и сам центр — только владельцу
-  assert.deepEqual(core.me(dv).modules.length, core.me(own).modules.length - 3);
+  // …кроме вкладок центра управления: источники данных, фиды застройщиков, фиксация и сам центр — только владельцу
+  assert.deepEqual(core.me(dv).modules.length, core.me(own).modules.length - 4);
   assert.ok(!sees(dv, 'dev-feeds') && core.me(own).modules.includes('dev-feeds'));
   assert.ok(!sees(dv, 'sources') && core.me(own).modules.includes('sources'));
   assert.throws(() => core.setAccess(own, { role: 'rop', module: 'sources', allowed: true }), { code: 'bad_request' });
@@ -365,7 +365,7 @@ test('роли: АУП есть сразу; добавить, переимено
   const { core, signIn, owner } = setup();
   const own = await owner();
   const titles = () => core.access(own).roles.map((r) => r.title);
-  assert.deepEqual(titles(), ['Агент', 'Консультант', 'РОП', 'АУП', 'Разработчик']);
+  assert.deepEqual(titles(), ['Агент', 'Консультант', 'РОП', 'АУП', 'Фиксатор', 'Разработчик']);
   assert.ok(core.access(own).access.aup.includes('dashboard'));
 
   const { id } = core.addRole(own, { title: '  Юрист ' });

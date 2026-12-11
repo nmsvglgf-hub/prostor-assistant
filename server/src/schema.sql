@@ -176,3 +176,27 @@ CREATE TABLE IF NOT EXISTS karta_edits (
   updated_by TEXT,
   updated_at INTEGER NOT NULL
 );
+
+-- Фиксация клиентов (modules/fixations.js): заявка агента → фиксатор фиксирует клиента у застройщика и отвечает.
+-- Личные данные клиента зашифрованы. Заявки не удаляются: агент видит свои за всё время, фиксатор — все.
+CREATE TABLE IF NOT EXISTS fixations (
+  id TEXT PRIMARY KEY,
+  agent_id TEXT NOT NULL REFERENCES users(id),
+  client_enc TEXT NOT NULL,                 -- имя клиента
+  phone_enc TEXT NOT NULL,                  -- телефон клиента, 7XXXXXXXXXX
+  developer TEXT NOT NULL,
+  zk TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT '',            -- тип недвижимости
+  budget TEXT NOT NULL DEFAULT '',
+  notes_enc TEXT,
+  status TEXT NOT NULL DEFAULT 'new',       -- new | work | unique | not_unique
+  until TEXT,                               -- уникален до (ГГГГ-ММ-ДД)
+  answer_enc TEXT,                          -- комментарий фиксатора
+  file_enc TEXT,                            -- JSON { name, type, data(base64) }: подтверждение застройщика
+  source TEXT NOT NULL DEFAULT 'manual',    -- manual — ответил фиксатор; api — пришло от застройщика
+  fixer_id TEXT REFERENCES users(id),
+  created_at INTEGER NOT NULL,
+  answered_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS fixations_agent ON fixations(agent_id, created_at);
+CREATE INDEX IF NOT EXISTS fixations_created ON fixations(created_at);

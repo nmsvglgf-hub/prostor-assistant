@@ -17,6 +17,9 @@
 | [Центр управления](../app/modules/control/index.js) | [access](#access); вкладка источников — [сборка](#legacy) | Владелец; роли, сотрудники, галочки | [core.test.js](../server/test/core.test.js) |
 | [Фиды от застройщиков](../app/modules/dev-feeds/index.js) — вкладка центра управления | [dev-feeds](#dev-feeds) | Владелец; застройщики и ЖК — из `karta/data/karta.json` | [dev-feeds.test.js](../server/test/dev-feeds.test.js); UI — подключить/ошибка/отключить |
 | [Консоль](../app/modules/dev-console/index.js) | [users](#users) — сотрудники; [activity](#activity) — статистика | Доступ к dev-console; ограничения выдачи ролей | [core.test.js](../server/test/core.test.js) |
+| [Фиксация клиентов](../app/modules/fixation/index.js) | [fixations](#fixations) — заявка, свои заявки | Раздел `fixation`; застройщики и ЖК — из `karta/data/karta.json` | [fixations.test.js](../server/test/fixations.test.js); UI — окно заявки, плашка «Уникален до» |
+| [Заявки на фиксацию](../app/modules/fixation-desk/index.js) | [fixations](#fixations) — все заявки, ответ | Раздел `fixation-desk` (роль «Фиксатор») | [fixations.test.js](../server/test/fixations.test.js); UI — ответ, файл |
+| [Фиксация клиентов](../app/modules/fixation-control/index.js) — вкладка центра управления | [access](#access) — те же галочки `fixation` / `fixation-desk` | Владелец | [core.test.js](../server/test/core.test.js) |
 | [Брокер-туры](../app/modules/tours/index.js) | [Цепочка тура](../app/modules/tours/README.md) → [tours](#tours) | Организаторы создают; сотрудники записываются | [tours.test.js](../server/test/tours.test.js) |
 | [Ипотечный калькулятор](../app/modules/calculator/index.js) | [Формулы и связи](../app/modules/calculator/README.md) → расчёт [mortgage.js](../app/core/mortgage.js) в ядре | Без сервера; условия в localStorage браузера | [mortgage.test.js](../server/test/mortgage.test.js) — сверка с calcus.ru |
 | [Студия 3.0](../app/modules/studio/index.js) | [Карта студии](../app/modules/studio/README.md) → анкета/модель/движок | Проект в IndexedDB браузера, серверного сохранения нет | UI: сохранение, PNG, ZIP; [structure.test.js](../server/test/structure.test.js) проверяет подключение |
@@ -114,6 +117,15 @@
 - Обратная связь: карта читает те же файлы ([feeds.js](../app/modules/karta/feeds.js), [app.js](../app/modules/karta/app.js)); [karta-sync.js](../server/src/karta-sync.js) пропускает ЖК из `own.json`. Сбой загрузки квартиры на карте не стирает.
 - Проверка: [dev-feeds.test.js](../server/test/dev-feeds.test.js).
 
+### fixations
+
+[fixations.js](../server/src/modules/fixations.js) ← [экран агента](../app/modules/fixation/index.js) и [экран фиксатора](../app/modules/fixation-desk/index.js).
+- API: `GET/POST /api/fixations` (свои заявки / новая; раздел `fixation`), `GET /api/fixations/options` (застройщики и ЖК карты),
+  `GET /api/fixations/desk` (все; `fixation-desk`), `PATCH /api/fixations/:id` (ответ: `work` | `unique` + `until` | `not_unique`, комментарий, файл до 3 МБ), `GET /api/fixations/:id/file` (своя заявка или фиксатор).
+- Следом: ctx.need/modulesOf/cipher/audit → `fixations` (клиент, телефон, примечание, ответ и файл зашифрованы; заявки не удаляются), чтение `users`; список застройщиков — `kartaDevelopers` из [dev-feeds.js](../server/src/dev-feeds.js).
+- Ответ пишет одна функция `settle` (`source`: `manual` | `api`) — точка подключения ответов застройщиков по API.
+- Проверка: [fixations.test.js](../server/test/fixations.test.js).
+
 ## Legacy
 
 Старые студии, КВ, контакты, статистика, сделки, аренда, дежурства, рейтинг,
@@ -128,7 +140,7 @@
 | Изменение | Кого проверить следующим |
 |---|---|
 | [catalog.js](../app/core/catalog.js) | Оболочка → legacyRole → допуски ядра → миграции стартовых галочек → structure/core tests |
-| [ctx/core.js](../server/src/core.js) | Все восемь серверных модулей выше → HTTP → core/tours/structure tests |
+| [ctx/core.js](../server/src/core.js) | Все серверные модули выше → HTTP → core/tours/structure tests |
 | [ui.js](../app/core/ui.js) | Экраны, импортирующие изменённый помощник; поиск имени через rg → тексты ошибок → UI |
 | [http.js](../server/src/http.js) | Все API и статические данные карты/сборки → core tests; транспорт не переносить в бизнес-модули |
 | [schema.sql](../server/src/schema.sql) | Миграция для существующей базы → модули, читающие таблицу → их тесты |

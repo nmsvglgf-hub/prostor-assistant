@@ -14,6 +14,7 @@ export const ROLES = {
   consultant: { title: 'Консультант', legacy: 'consultant' },
   rop: { title: 'РОП', legacy: 'rop' },
   aup: { title: 'АУП', legacy: 'agent' }, // административно-управленческий персонал
+  fixer: { title: 'Фиксатор', legacy: 'agent' }, // фиксирует клиентов у застройщиков по заявкам агентов
   developer: { title: 'Разработчик', legacy: 'rop', seesAll: true, ownerGrants: true }
 };
 export const ROLE_IDS = Object.keys(ROLES);
@@ -33,6 +34,9 @@ export const MODULES = [
   { id: 'promo', title: 'Студия сторис прот. 2', group: 'main', legacy: 'promo', hidden: true },
   { id: 'stories', title: 'Студия сторис прот. 1', group: 'main', legacy: 'stories', hidden: true },
   { id: 'tours', title: 'Брокер-туры', group: 'main' },
+  // Фиксация клиента у застройщика: fixation — отправить заявку и видеть свои; fixation-desk — фиксатор, видит все и отвечает
+  { id: 'fixation', title: 'Фиксация клиентов', group: 'main' },
+  { id: 'fixation-desk', title: 'Заявки на фиксацию', group: 'main' },
   { id: 'calculator', title: 'Ипотечный калькулятор', group: 'main' }, // свой раздел: app/modules/calculator (расчёт — core/mortgage.js)
   { id: 'commission', title: 'КВ застройщиков', group: 'main', legacy: 'commission' },
   { id: 'dev-contacts', title: 'Контакты застройщиков', group: 'main', legacy: 'dev-contacts' },
@@ -48,6 +52,7 @@ export const MODULES = [
   { id: 'consult-dash', title: 'Аналитика консультаций', group: 'tools', sub: 'Консультант', legacy: 'consult-dash' },
   { id: 'sources', title: 'Источники данных', group: 'control', legacy: 'sources' },
   { id: 'dev-feeds', title: 'Фиды от застройщиков', group: 'control' }, // свой раздел: app/modules/dev-feeds (ссылки на фиды → квартиры на карте)
+  { id: 'fixation-control', title: 'Фиксация клиентов', group: 'control' }, // кто отправляет заявки и кто фиксирует (те же галочки ролей)
   { id: 'dev-console', title: 'Консоль разработчика', group: 'system' }
 ];
 export const MODULE_IDS = MODULES.map((m) => m.id);
@@ -66,10 +71,11 @@ export const PAGES = ['profile', CONTROL_ID];
 // Стартовые галочки (до первых изменений в центре управления) повторяют, кому сборка ПРОСТОРа показывала раздел.
 const AGENT = ['dashboard', 'studio', 'promo', 'tours', 'dev-contacts', 'stats', 'deals', 'rental', 'duty', 'erz'];
 export const DEFAULT_ACCESS = {
-  agent: [...AGENT, 'karta'], // карта новостроек агентам — решение владельца 2026-12-09
-  consultant: [...AGENT, 'consult-dash'],
-  rop: [...MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id), 'calculator', 'erz'], // калькулятор и рейтинг были у РОПа разделами сборки
-  aup: ['dashboard', 'tours']
+  agent: [...AGENT, 'karta', 'fixation'], // карта новостроек агентам — решение владельца 2026-12-09
+  consultant: [...AGENT, 'consult-dash', 'fixation'],
+  rop: [...MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id), 'calculator', 'erz', 'fixation'], // калькулятор и рейтинг были у РОПа разделами сборки
+  aup: ['dashboard', 'tours'],
+  fixer: ['dashboard', 'fixation-desk']
 };
 
 // Какие разделы есть у каждой роли внутри сборки ПРОСТОРа (у неё свои роли). Нужны, чтобы открыть раздел

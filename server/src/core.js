@@ -18,10 +18,11 @@ import duty from './modules/duty.js';
 import deals from './modules/deals.js';
 import erz from './modules/erz.js';
 import devFeeds from './modules/dev-feeds.js';
+import fixations from './modules/fixations.js';
 
 export * from './kit.js';
 
-const MODULES = [auth, users, access, activity, tours, presentations, kartaEdits, duty, deals, erz, devFeeds];
+const MODULES = [auth, users, access, activity, tours, presentations, kartaEdits, duty, deals, erz, devFeeds, fixations];
 const CLEAN_STEP_MS = 60 * 60 * 1000;
 
 // emailCodes — подтверждение кодом на корпоративную почту: второй шаг входа и смена телефона.
