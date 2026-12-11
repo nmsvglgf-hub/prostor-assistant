@@ -351,6 +351,8 @@ test('HTTP: карта новостроек — данные, фото и фид
     assert.equal((await get('/module%C5%BF/karta/data/karta.json', '')).status, 404); // ſ = s на диске macOS
     assert.equal((await get('/modules/%EF%BD%8Barta/data/karta.json', '')).status, 404); // широкая «ｋ»
     assert.notEqual((await get('/modules/karta/img/1.jpg')).status, 403); // обложки ЖК нужны и брокер-турам
+    assert.notEqual((await get('/modules/karta/gal/1.json')).status, 403);
+    assert.equal((await get('/modules/karta/feeds/index.json')).status, 403); // фиды — только с картой
     core.setAccess(own, { role: 'agent', module: 'tours', allowed: false });
     assert.equal((await get('/modules/karta/img/1.jpg')).status, 403);
     assert.equal((await get('/modules/karta/gal/1.json')).status, 403);

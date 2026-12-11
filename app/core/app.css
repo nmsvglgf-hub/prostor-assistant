@@ -237,3 +237,5 @@
 .tz-mgr{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
 .tz-mgr li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px}
 .tz-mgr__who{display:grid;gap:2px;flex:1 1 180px;min-width:0}
+.tz-tile-mgr{display:grid;gap:2px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+.tz-tile-mgr__row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}

@@ -48,12 +48,12 @@ const initials = (name) => String(name || '').split(/\s+/).filter(Boolean).slice
 function carousel(tours, label) {
   if (!tours.length) return `<span class="ig__sub">Фото появятся, когда у туров будет выбран ЖК с карты</span>`;
   const slide = ({ t, z }, i, clone) => `<button class="tz-car__slide" type="button" data-tour="${esc(t.id)}" tabindex="-1"${clone ? ' aria-hidden="true"' : ` aria-label="${esc(`${z.n || t.project}, ${t.date ? fmt(t.date, { day: 'numeric', month: 'long' }) : 'без даты'}`)}"`}>
-      <span class="tz-car__img"><img src="${cover(z.i)}" alt="" decoding="async"></span>
+      <span class="tz-car__img"><img src="${esc(z.src || cover(z.i))}" alt="" decoding="async"></span>
       <span class="tz-car__cap"><b>${esc(z.n || t.project)}</b>${t.date ? `<em class="tnum">${fmt(t.date, { day: 'numeric', month: 'short' }).replace('.', '')}</em>` : ''}</span></button>`;
   return `<div class="tz-car" data-car role="group" aria-roledescription="карусель" aria-label="${esc(label)}">
     <div class="tz-car__win"><div class="tz-car__track">${tours.map((t, i) => slide(t, i)).join('')}${tours.length > 1 ? slide(tours[0], 1, true) : ''}</div></div>
     ${tours.length > 1 ? `<div class="tz-car__nav"><button class="tz-car__pause" type="button" data-pause aria-label="Остановить листание">${svg('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>', 12)}</button>
-      ${tours.map(({ t, z }, i) => `<button class="tz-car__dot" type="button" data-dot="${i}" aria-label="${esc(z.n || t.project)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div>` : ''}
+      ${tours.map(({ t, z }, i) => `<button class="tz-car__dot" type="button" data-dot="${i}" aria-label="${esc(z.src ? `Фото ${i + 1} из ${tours.length}` : z.n || t.project)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div>` : ''}
   </div>`;
 }
 // ЖК туров без повторов: у одного ЖК бывает несколько туров — в карусели он один раз (ближайший/последний)
@@ -96,19 +96,33 @@ function respTile(t) {
   return t?.resp ? `<button class="ig__tile tz-resp-tile" type="button" data-resp="${esc(t.id)}">${body}</button>` : `<div class="ig__tile">${body}</div>`;
 }
 
+// Блок ЖК ближайшей поездки: фото ЖК листаются (обложка, потом галерея карты — mount → gallery), под фото — название,
+// ниже — менеджер застройщика (лучший по звёздам, сервер: tours.managers)
+function zkTile({ t, z }) {
+  const m = t.managers?.find((x) => x.zk === z.i);
+  return `<div class="ig__tile"><span class="ig__label">${I.building}ЖК поездки · ${fmt(t.date, { day: 'numeric', month: 'long' })}</span>
+    <div class="ig__viz" data-gal="${z.i}" data-tour-id="${esc(t.id)}">${carousel([{ t, z }], z.n)}</div>
+    ${m ? `<div class="tz-tile-mgr"><span class="ig__sub">Менеджер застройщика</span><span class="tz-tile-mgr__row"><b>${esc(m.name)}</b>${rate(m)}</span>
+      ${m.phone ? `<a class="link-btn tnum" href="tel:${/^\d{11}$/.test(m.phone) ? '+' + esc(m.phone) : esc(m.phone)}">${/^\d{11}$/.test(m.phone) ? phone(m.phone) : esc(m.phone)}</a>` : ''}</div>`
+    : '<span class="ig__sub">Менеджера этого ЖК нет в «Контактах застройщиков»</span>'}
+  </div>`;
+}
+
 // Инфографика над списком: ближайший тур, карусели ЖК ближайших и прошедших туров, ответственный
 function infographic(tours, today) {
   const live = tours.filter((t) => t.status !== 'cancelled' && t.date);
   const next = live.find((t) => t.date >= today);
   const soonAll = live.filter((t) => t.date >= today), past = live.filter((t) => t.date < today).reverse();
+  // ЖК ближайшего дня туров (всех туров этого дня): первый — во 2-м блоке, второй — в 3-м; второго нет — там «Где уже были»
+  const day = next ? byZk(soonAll.filter((x) => x.date === next.date)) : [];
   return `<section class="ig" aria-label="Брокер-туры в цифрах">
     <div class="ig__tile"><span class="ig__label">${icon('duty', 15)}Ближайший тур</span>${next
       ? `<b class="ig__value tnum">${ago(next.date, today)}</b><span class="ig__sub">${fmt(next.date, { day: 'numeric', month: 'long' })}${next.time ? ', ' + esc(next.time) : ''}</span><div class="ig__viz"><span class="ig__plaque">${esc(next.project)}</span></div>`
       : '<b class="ig__value">—</b><span class="ig__sub">предстоящих туров нет</span>'}</div>
-    <div class="ig__tile"><span class="ig__label">${I.building}ЖК ближайших туров</span>
-      <div class="ig__viz">${carousel(byZk(soonAll), 'ЖК ближайших туров')}</div></div>
-    <div class="ig__tile"><span class="ig__label">${I.range}Где уже были</span>
-      <div class="ig__viz">${carousel(byZk(past), 'ЖК прошедших туров')}</div></div>
+    ${day[0] ? zkTile(day[0]) : `<div class="ig__tile"><span class="ig__label">${I.building}ЖК ближайших туров</span>
+      <div class="ig__viz">${carousel(byZk(soonAll), 'ЖК ближайших туров')}</div></div>`}
+    ${day[1] ? zkTile(day[1]) : `<div class="ig__tile"><span class="ig__label">${I.range}Где уже были</span>
+      <div class="ig__viz">${carousel(byZk(past), 'ЖК прошедших туров')}</div></div>`}
     ${respTile(next)}
   </section>`;
 }
@@ -257,6 +271,7 @@ export default {
       if (canManage) $('[data-lead]').textContent = 'Туры из Google-плана подтягиваются сами. Создавайте и правьте туры здесь — агенты увидят их и запишутся. В карточке тура — телефоны записавшихся и отметка явки.';
       $('[data-ig]').innerHTML = infographic(tours, today);
       spin();
+      gallery();
       root.querySelectorAll('[data-tab]').forEach((b) => {
         const n = ['upcoming', 'past', 'ideas'].includes(b.dataset.tab) ? sets[b.dataset.tab].length : 0;
         b.setAttribute('aria-pressed', b.dataset.tab === tab);
@@ -341,6 +356,20 @@ export default {
           if (n > 1 && !car.dataset.paused && !car.matches(':hover, :focus-within') && !document.hidden) go(car, (+car.dataset.i || 0) % n + 1);
         }
       }, 4000);
+    }
+    // Галерея ЖК карты (gal/<номер>.json — список адресов фото) — в карусель блока ЖК после обложки, до 8 фото
+    const gals = new Map();
+    function gallery() {
+      for (const box of root.querySelectorAll('[data-gal]')) {
+        const i = +box.dataset.gal, t = data.tours.find((x) => x.id === box.dataset.tourId), z = t?.zk.find((x) => x.i === i);
+        if (!z) continue;
+        if (!gals.has(i)) gals.set(i, fetch(`/modules/karta/gal/${i}.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []));
+        gals.get(i).then((list) => {
+          const src = (Array.isArray(list) ? list : []).filter((u) => typeof u === 'string').slice(0, 7)
+            .map((u) => (/^(https?:)?\//.test(u) ? u : '/modules/karta/' + u));
+          if (src.length && box.isConnected) box.innerHTML = carousel([{ t, z }, ...src.map((u) => ({ t, z: { ...z, src: u } }))], z.n);
+        });
+      }
     }
     // Фото ЖК не нашлось — вместо битой картинки фон плитки
     root.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.hidden = true; }, true);
