@@ -787,8 +787,10 @@
     const cnt = feed && feed.flats ? feed.flats.length : it.c;
     if (cnt) out.push('Сейчас в продаже ' + cnt + ' ' + odPl(cnt, 'квартира', 'квартиры', 'квартир') + (feed && feed.flats ? ' (по фиду застройщика)' : '') + '.');
     const adv = odAdv(t.adv);
-    return { paras: out, adv };
+    const E = it.edit || {}; // наш текст из редактора (editor.js) заменяет собранный по выгрузке
+    return { paras: E.desc ? E.desc.split(/\n+/) : out, adv: E.adv ? E.adv.split(/\n+/).map((x) => x.trim()).filter(Boolean) : adv };
   }
+  window.kartaOurDesc = ourDesc; // editor.js — исходный текст для правки
   function applyOurDesc(it, feed) {
     const pg = document.getElementById('page'); if (!pg) return;
     const sec = [...pg.querySelectorAll('.pg-in section')].find((x) => { const h = x.querySelector('h2'); return h && h.textContent.trim() === 'Об объекте'; });
@@ -1059,7 +1061,7 @@
       + '<div class="nc-b"><span class="nc-addr">' + esc([it.z, it.o && it.o !== it.r ? it.o : '', it.r, it.a].filter(Boolean).join(', ')) + '</span>'
       + '<h2>' + esc(it.n) + '</h2>'
       + (metro ? '<div class="nc-metro">' + metro + '</div>' : '')
-      + ((it.cls || it.tag || it.ap) ? '<div class="nc-tags">' + (it.cls ? '<span class="nc-tg b">' + esc(it.cls) + '</span>' : '')
+      + ((it.hot || it.cls || it.tag || it.ap) ? '<div class="nc-tags">' + (it.hot ? '<span class="nc-tg hot">Выгодно</span>' : '') + (it.cls ? '<span class="nc-tg b">' + esc(it.cls) + '</span>' : '')
         + (it.tag ? '<span class="nc-tg g">' + esc(it.tag) + '</span>' : '') + (it.ap ? '<span class="nc-tg">Апартаменты</span>' : '') + '</div>' : '')
       + '<p class="nc-about">' + esc(shortDesc(it)) + '</p>'
       + '<div class="nc-kv">' + facts.map(([k, v, w]) => '<div' + (w ? ' class="w"' : '') + '><small>' + k + '</small><b>' + (w ? v : esc(v)) + '</b></div>').join('') + '</div>'

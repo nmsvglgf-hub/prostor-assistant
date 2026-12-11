@@ -69,7 +69,7 @@ function flatOk(f, skip){
 }
 let showFee = store.get('showFee') !== '0';
 let sortBy = store.get('sort') || 'pa';
-let filtered = [], selected = null, shown = 60, annMode = false;
+let filtered = [], selected = null, shown = 60, annMode = false, hotOnly = false; // hotOnly — кнопка «Выгодно» (пометки ставит editor.js)
 
 function fmtM(v){
   if (v === 'q') return 'по запросу';
@@ -113,6 +113,7 @@ function srokOk(it, v){
 }
 // skip — поле, для которого считаются варианты: его собственный выбор не учитывается (иначе в нём остался бы один вариант)
 function match(it, skip){
+  if (hotOnly && !it.hot) return false;
   if (F.q && !F.q.split(/\s+/).every(w => it.hay.includes(w))) return false;
   if (skip !== 'zone' && F.zone !== 'all' && it.z !== F.zone) return false;
   const priced = F.pmin !== null || F.pmax !== null;
@@ -147,9 +148,9 @@ wrapEl.querySelector('.zoomb').onclick = e => { const b = e.target.closest('butt
 // Какие ценники помещаются, решает карта (без наложений); первыми — ЖК с большим числом квартир.
 function labelOf(it){ const p = displayPrice(it); return p === undefined ? '—' : typeof p === 'number' ? 'от ' + fmtShort(p) : fmtShort(p); }
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const pt = (it, props) => ({ type:'Feature', id:it.i, properties:{ i:it.i, l:labelOf(it), ...props }, geometry:{ type:'Point', coordinates:[it.lo, it.la] } });
+const pt = (it, props) => ({ type:'Feature', id:it.i, properties:{ i:it.i, l:labelOf(it), g:it.hot ? 'g' : '', ...props }, geometry:{ type:'Point', coordinates:[it.lo, it.la] } });
 function dotsData(){
-  return { type:'FeatureCollection', features: filtered.map(it => pt(it, { k:-(it.c || 0) })) };
+  return { type:'FeatureCollection', features: filtered.map(it => pt(it, { k:it.hot ? -1e9 : -(it.c || 0) })) };
 }
 // Наведённый и выбранный ЖК — отдельный слой поверх: цвет ценника не может зависеть от наведения в обычном слое
 let hotId = null;
@@ -170,15 +171,17 @@ function bubbleImage(variant, text){
   const w = Math.ceil(padL + ic + gap + x.measureText(text).width + padR);
   cv.width = (w + PAD * 2) * r; cv.height = (h + PAD * 2) * r;
   x.scale(r, r);
-  const bg = variant === 's' ? cssVar('--orange') : variant === 'h' ? cssVar('--accent') : cssVar('--panel');
-  const fg = variant ? '#ffffff' : cssVar('--ink');
+  let bg = variant === 's' ? cssVar('--orange') : variant === 'h' ? cssVar('--accent') : cssVar('--panel');
+  // «Выгодно» — оранжевый градиент (как кнопка режима), чтобы выделялось среди белых ценников
+  if (variant === 'g'){ bg = x.createLinearGradient(PAD, PAD, PAD + w, PAD + h); bg.addColorStop(0, '#ffc15c'); bg.addColorStop(1, cssVar('--orange')); }
+  const fg = variant === 'g' ? '#2a1600' : variant ? '#ffffff' : cssVar('--ink'); // на светлом градиенте — тёмный текст (контраст)
   x.save();
   x.shadowColor = document.documentElement.dataset.theme === 'dark' ? 'rgba(0,0,0,.5)' : 'rgba(17,24,39,.16)';
   x.shadowBlur = 8; x.shadowOffsetY = 2;
   x.beginPath(); x.roundRect(PAD, PAD, w, h, 10); x.fillStyle = bg; x.fill();
   x.restore();
   x.save(); x.translate(PAD + padL, PAD + (h - ic) / 2); x.scale(ic / 20, ic / 20);
-  x.fillStyle = variant ? '#ffffff' : cssVar('--accent'); x.fill(new Path2D(BLD_PATH)); x.restore();
+  x.fillStyle = variant ? fg : cssVar('--accent'); x.fill(new Path2D(BLD_PATH)); x.restore();
   x.font = font; x.fillStyle = fg; x.textBaseline = 'middle';
   x.fillText(text, PAD + padL + ic + gap, PAD + h / 2 + 0.5);
   return x.getImageData(0, 0, cv.width, cv.height);
@@ -200,11 +203,11 @@ map.onStyle(gl => fontReady.then(() => {
   // Под линейкой и площадью (их слои добавляются раньше — шрифт ценников грузится дольше)
   const under = gl.getLayer('tool-fill') ? 'tool-fill' : undefined;
   gl.addLayer({ id:'zk-dot', type:'circle', source:'zk', paint:{
-    'circle-color':['case', ['any', sel, hl], cssVar('--orange'), cssVar('--accent')],
+    'circle-color':['case', ['any', sel, hl, ['==', ['get', 'g'], 'g']], cssVar('--orange'), cssVar('--accent')],
     'circle-radius':['case', ['any', sel, hl], 8.5, 7], 'circle-stroke-color':'#ffffff', 'circle-stroke-width':2 } }, under);
   // Ценник выбранного ЖК рисует zk-hot поверх; здесь он только прозрачный (состояние, без пересылки данных)
   gl.addLayer({ id:'zk-label', type:'symbol', source:'zk', minzoom:9, layout:{
-    ...BUB, 'icon-image':['concat', 'zkb||', ['get', 'l']], 'symbol-sort-key':['get', 'k'], 'icon-padding':4 },
+    ...BUB, 'icon-image':['concat', 'zkb|', ['get', 'g'], '|', ['get', 'l']], 'symbol-sort-key':['get', 'k'], 'icon-padding':4 },
     paint:{ 'icon-opacity':['case', sel, 0, 1] } }, under);
   gl.addLayer({ id:'zk-hot', type:'symbol', source:'zkh', layout:{
     ...BUB, 'icon-image':['concat', 'zkb|', ['get', 'v'], '|', ['get', 'l']], 'icon-allow-overlap':true, 'icon-ignore-placement':true } }, under);
@@ -279,7 +282,7 @@ function renderList(){
       '<div class="it-h"><div class="it-n">' + esc(it.n) + '</div><div class="it-p">' + (p === undefined ? '' : (p === 'q' ? 'по запросу' : 'от ' + fmtM(p))) + '</div></div>' +
       '<div class="it-m">' + esc(it.r) + (it.o && it.o !== it.r ? ' · ' + esc(it.o) : '') + '<br>' + esc(it.d) + ' · ' + esc(it.s) + (it.c ? ' · ' + esc(it.c) + ' кв. в продаже' : '') + '</div>' +
       '<div class="rp">' + roomsSummary(it) + '</div>' +
-      ((it.tag || it.ap || it.cls) ? '<div class="bdg">' + (it.cls ? '<span class="badge cl">' + esc(it.cls) + '</span>' : '') + (it.tag ? '<span class="badge">' + esc(it.tag) + '</span>' : '') + (it.ap ? '<span class="badge ap">Апартаменты</span>' : '') + '</div>' : '') +
+      ((it.hot || it.tag || it.ap || it.cls) ? '<div class="bdg">' + (it.hot ? '<span class="badge hot">Выгодно</span>' : '') + (it.cls ? '<span class="badge cl">' + esc(it.cls) + '</span>' : '') + (it.tag ? '<span class="badge">' + esc(it.tag) + '</span>' : '') + (it.ap ? '<span class="badge ap">Апартаменты</span>' : '') + '</div>' : '') +
       '</div></div>';
   }).join('') + (arr.length > shown ? '<button class="btn more" id="moreBtn" type="button">Показать ещё ' + Math.min(60, arr.length - shown) + ' из ' + (arr.length - shown) + '</button>' : '');
   const mb = $('moreBtn'); if (mb) mb.onclick = () => { shown += 60; renderList(); };
@@ -309,6 +312,7 @@ function renderCounts(){
   $('fbPrice').querySelector('.v').textContent = pv; $('fbPrice').classList.toggle('on', F.pmin !== null || F.pmax !== null);
   $('fbSrok').querySelector('.v').textContent = F.srok === 'any' ? 'Срок сдачи' : 'Сдача: ' + SROKSHORT[F.srok]; $('fbSrok').classList.toggle('on', F.srok !== 'any');
   $('modeSale').setAttribute('aria-pressed', String(!annMode)); $('modeAnn').setAttribute('aria-pressed', String(annMode));
+  $('modeHot').setAttribute('aria-pressed', String(hotOnly));
 }
 function hlList(i, on){ const el = document.querySelector('.it[data-i="' + i + '"]'); if (el) el.classList.toggle('hl', on); }
 function hlMarker(i, on){
@@ -328,6 +332,7 @@ function describe(it){
   return s.join(' ');
 }
 function shortDesc(it){
+  if (it.edit && it.edit.about) return it.edit.about;
   const d = it.t && it.t.desc;
   if (!d) return describe(it);
   const first = d.split(/\n+/)[0];
@@ -647,6 +652,7 @@ $('listBtn').onclick = () => { if (!isOpen($('side'))) openList(false); else set
 $('sideX').onclick = () => { setSideOpen(false); if (annMode){ annMode = false; renderCounts(); } };
 $('modeSale').onclick = () => { annMode = false; renderList(); renderCounts(); if (narrow()) setSideOpen(false); };
 $('modeAnn').onclick = () => openList(true);
+$('modeHot').onclick = () => { hotOnly = !hotOnly; annMode = false; apply(); };
 const listEl = $('list');
 listEl.addEventListener('click', e => { const el = e.target.closest('.it'); if (el) select(BYID.get(+el.dataset.i), true); });
 listEl.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('it')) { e.preventDefault(); e.target.click(); } });

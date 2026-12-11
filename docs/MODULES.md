@@ -98,6 +98,13 @@
 - Следом: ctx.need/run/one/cipher/now → `presentations` (снимок лотов по белому списку полей, срок 90 дней).
 - Проверка: [presentations.test.js](../server/test/presentations.test.js); UI — подборка в карте, ссылка, PDF.
 
+### karta-edits
+
+[karta-edits.js](../server/src/modules/karta-edits.js) ← [editor.js карты](../app/modules/karta/README.md).
+- API: `GET /api/karta/edits` (раздел карты; `canEdit` — роль с seesAll, ей же `meta`: кто и когда правил — для списка правок), `PUT /api/karta/edits/:zk` (только «Разработчик»; пустая правка удаляется).
+- Следом: ctx.need/role/run/all/audit → `karta_edits` (пометка «Выгодно» и наши тексты поверх выгрузки; фиды не правятся).
+- Проверка: [karta-edits.test.js](../server/test/karta-edits.test.js); UI — ценник «Выгодно», кнопка режима, окно правки в карточке.
+
 ## Legacy
 
 Старые студии, КВ, контакты, статистика, сделки, аренда, дежурства, рейтинг,

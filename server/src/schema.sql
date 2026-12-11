@@ -154,3 +154,11 @@ CREATE TABLE IF NOT EXISTS presentations (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS presentations_exp ON presentations(expires_at);
+
+-- Правки карточек ЖК карты (modules/karta-edits.js): «Выгодно» и наши тексты поверх выгрузки; пишет только «Разработчик»
+CREATE TABLE IF NOT EXISTS karta_edits (
+  zk INTEGER PRIMARY KEY,                   -- номер ЖК it.i из karta.json
+  data TEXT NOT NULL,                       -- JSON: hot, about, desc, adv, tag, fee
+  updated_by TEXT,
+  updated_at INTEGER NOT NULL
+);
