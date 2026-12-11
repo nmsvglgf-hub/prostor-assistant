@@ -76,6 +76,35 @@ export function tourList(text, name = '', today = '') {
   };
 }
 
+// Менеджеры застройщиков — та же Google-таблица, что у раздела сборки «Контакты застройщиков» (лист «Контакты менеджеров
+// застройщиков»). main.js забирает её при запуске и раз в час (syncManagers), в базу не пишем — таблицу правят руками.
+export const MANAGERS_CSV = 'https://docs.google.com/spreadsheets/d/1fO9oYjMDoZGR5u5162Ry_w6ONnXjyuB3yCN89_TRl10/export?format=csv&gid=718847601';
+
+// Звёзды из графы «Оценка»: «5», «4/5», «★★★★». Пока там слова («хорошо», «плохо») — звёзд нет, null.
+export const stars = (v) => { const s = String(v || ''), d = /^\s*([1-5])(?:[.,]\d)?\b/.exec(s), n = (s.match(/★/g) || []).length; return d ? +d[1] : n ? Math.min(5, n) : null; };
+
+// Строки листа: шапка «Застройщик, ЖК, Имя менеджера, Номер телефона, Актуальность контакта на, Оценка, Комментарии»;
+// застройщик и ЖК пишутся один раз на группу строк — у следующих строк они те же. Строки без имени и телефона пропускаются.
+export function managerRows(text) {
+  const rows = csv(text), h = rows.findIndex((r) => /^застройщик$/i.test((r[0] || '').trim()));
+  if (h < 0) return [];
+  const col = (re) => rows[h].findIndex((c) => re.test(c));
+  const c = { project: col(/^\s*жк/i), name: col(/менеджер|^\s*имя/i), phone: col(/телефон/i), actual: col(/актуальн/i), rating: col(/оценк/i) };
+  let developer = '', project = '';
+  return rows.slice(h + 1).flatMap((r) => {
+    const v = (i) => (i < 0 ? '' : str(r[i], 200));
+    if (str(r[0], 200)) { developer = str(r[0], 200); project = ''; }
+    if (v(c.project)) project = v(c.project);
+    const name = v(c.name), phone = v(c.phone);
+    if (!name && !phone) return [];
+    const a = /(\d{2})\.(\d{2})\.(\d{4})/.exec(v(c.actual));
+    return [{ developer, project, name, phone: normalizePhone(phone) || phone, actual: a ? `${a[3]}-${a[2]}-${a[1]}` : '', rating: v(c.rating), stars: stars(v(c.rating)) }];
+  });
+}
+// Лучший менеджер: больше звёзд; без звёзд — «хорошо» выше пустой оценки, «плохо» ниже; дальше — с телефоном и свежее проверенный
+const mood = (m) => (/хорош|отлич/i.test(m.rating) ? 1 : /плох/i.test(m.rating) ? -1 : 0);
+export const byRank = (a, b) => (b.stars ?? 0) - (a.stars ?? 0) || mood(b) - mood(a) || !!b.phone - !!a.phone || b.actual.localeCompare(a.actual);
+
 // Телефон из листа «9375130001» / «8 937…» → «79375130001», как у сотрудников; не похоже на номер — как написано
 const tel = (v) => normalizePhone(v) || str(v, 30); // не похоже на телефон — оставляем как написано в листе
 const str = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
@@ -106,6 +135,18 @@ export default function tours(ctx) {
   // ЖК тура для ответа: номер и название с карты (по названию подписываются фото в каруселях)
   const zkOf = (t) => (t.zks ? t.zks.split(',').map(Number) : zkByName(t.project))
     .map((i) => ({ i, n: zks().find((z) => z.i === i)?.n || '' }));
+  // Менеджер застройщика для каждого ЖК тура: сначала менеджеры этого ЖК, нет — этого застройщика; из них лучший (byRank)
+  let managers = [];
+  const GENERIC = new Set(['гк', 'жк', 'москва', 'group', 'груп', 'групп', 'девелопмент', 'development', 'ооо', 'ао', 'пао', 'компания', 'застройщик']);
+  const key = (s) => words(s).filter((w) => w.length > 2 && !GENERIC.has(w));
+  const overlap = (a, b) => { const x = key(a), y = key(b); return x.length > 0 && y.length > 0 && (x.every((w) => y.includes(w)) || y.every((w) => x.includes(w))); };
+  const managerOf = (z) => {
+    const kz = zks().find((k) => k.i === z.i);
+    const pool = managers.filter((m) => m.name && overlap(m.project, z.n));
+    const list = pool.length ? pool : managers.filter((m) => m.name && kz?.d && words(m.developer).some((w) => key(kz.d).includes(w)));
+    const m = [...list].sort(byRank)[0];
+    return m ? { zk: z.i, developer: m.developer, project: m.project, name: m.name, phone: m.phone, rating: m.rating, stars: m.stars, actual: m.actual } : null;
+  };
   const staff = () => all("SELECT id, name, role, phone_enc FROM users WHERE blocked = 0 AND name != '' ORDER BY name")
     .filter((u) => u.role === 'consultant' || TOUR_RESPONSIBLE.some((n) => named(words(n), u.name)));
   const today = () => mskDay(ctx.now());
@@ -156,6 +197,7 @@ export default function tours(ctx) {
       // Список с листа тура: имена и явку видят все, телефоны, офис и «кто записал» — организаторы
       const sheet = all('SELECT * FROM tour_people ORDER BY sheet, n');
       const list = all('SELECT t.*, c.name AS author FROM tours t LEFT JOIN users c ON c.id = t.created_by ORDER BY t.date, t.time, t.created_at').map((t) => {
+        const zk = zkOf(t);
         const people = signups.filter((s) => s.tour_id === t.id).map((s) => ({
           id: s.user_id, name: s.name || 'Без имени', mine: s.user_id === u.id,
           ...(boss ? { phone: ctx.cipher.decrypt(s.phone_enc) || '', attended: s.attended === null ? null : !!s.attended } : {})
@@ -164,7 +206,7 @@ export default function tours(ctx) {
         const going = people.slice(0, limit), waiting = people.slice(limit);
         return {
           id: t.id, date: t.date, time: t.time, project: t.project, developer: t.developer, address: t.address, notes: t.notes,
-          seats: t.seats, responsible: t.responsible, resp: respOf(t), zk: zkOf(t), status: t.status, stage: t.stage, fromSheet: !!t.sheet_key, createdBy: t.author || '',
+          seats: t.seats, responsible: t.responsible, resp: respOf(t), zk, managers: [...new Map(zk.map(managerOf).filter(Boolean).map((m) => [m.name + m.phone, m])).values()], status: t.status, stage: t.stage, fromSheet: !!t.sheet_key, createdBy: t.author || '',
           going, waiting,
           sheet: sheet.filter((p) => p.tour_id === t.id).map((p) => ({ name: p.name, came: p.came === null ? null : !!p.came,
             ...(boss ? { phone: ctx.cipher.decrypt(p.phone_enc) || '', office: p.office, by: p.added_by, tg: p.tg === null ? null : !!p.tg, note: p.note } : {}) })),
@@ -186,6 +228,9 @@ export default function tours(ctx) {
       ctx.audit(u, 'tour.create', id, `${f.date} ${f.project}`);
       return { id };
     },
+
+    // Лист менеджеров застройщиков (вызывает main.js): пустой ответ таблицы известный список не стирает
+    syncManagers(text) { const next = managerRows(text); if (next.length) managers = next; return next.length; },
 
     // Синхронизация с Google-таблицей (вызывает main.js, не сотрудник): добавляются только строки, которых ещё не было.
     // Тур, уже пришедший из таблицы (тот же ключ) или заведённый вручную (та же дата и ЖК), не трогаем — правки в ассистенте главнее.

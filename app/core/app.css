@@ -234,3 +234,6 @@
 .tz-pick__card b{font-size:13px;overflow-wrap:anywhere}
 .tz-pick__card em{font-style:normal;font-size:12px;color:var(--fg-muted)}
 @media (prefers-reduced-motion:reduce){.tz-car__track{transition:none}}
+.tz-mgr{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.tz-mgr li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px}
+.tz-mgr__who{display:grid;gap:2px;flex:1 1 180px;min-width:0}

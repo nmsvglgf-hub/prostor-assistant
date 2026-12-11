@@ -135,6 +135,16 @@ function people(t, boss, today) {
     ${t.going.map((p) => row(p, false)).join('')}${t.waiting.map((p) => row(p, true)).join('')}</tbody></table></div>`;
 }
 
+// Менеджеры застройщика по ЖК тура — лучший по звёздам из «Контактов застройщиков» (сервер: managerRows/byRank).
+// Звёзд в таблице пока нет — показываем оценку словами
+const rate = (m) => m.stars ? `<span class="badge badge--ok" aria-label="${m.stars} из 5">${'★'.repeat(m.stars)}</span>` : m.rating ? `<span class="badge badge--${/плох/i.test(m.rating) ? 'bad' : 'ok'}">${esc(m.rating)}</span>` : '';
+function managers(t) {
+  if (!t.managers?.length) return '';
+  return `<h3 class="detail__h">${t.managers.length > 1 ? 'Менеджеры застройщиков' : 'Менеджер застройщика'}</h3><ul class="tz-mgr">${t.managers.map((m) => `<li>
+    <span class="tz-mgr__who"><b>${esc(m.name)}</b><span class="field__hint">${esc([m.developer, m.project].filter(Boolean).join(' · '))}${m.actual ? ` · контакт проверен ${esc(fmt(m.actual, { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}</span></span>
+    ${rate(m)}${m.phone ? `<a class="link-btn tnum" href="tel:${/^\d{11}$/.test(m.phone) ? '+' + esc(m.phone) : esc(m.phone)}">${/^\d{11}$/.test(m.phone) ? phone(m.phone) : esc(m.phone)}</a>` : ''}</li>`).join('')}</ul>`;
+}
+
 function detail(t, boss, today) {
   const who = t.resp?.name || t.responsible;
   const kv = [['Дата', t.date ? fmt(t.date, { weekday: 'long', day: 'numeric', month: 'long' }) : 'без даты — в проработке'], ['Время сбора', t.time], ['Застройщик', t.developer], ['Адрес сбора', t.address], ['Подробности', t.notes]].filter(([, v]) => v);
@@ -146,6 +156,7 @@ function detail(t, boss, today) {
         <span class="thero__meta">${[t.time && `<span>${I.clock} ${esc(t.time)}</span>`, t.date && `<span>${ago(t.date, today)}</span>`, t.developer && `<span>${esc(t.developer)}</span>`].filter(Boolean).join('')}</span></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${badge(t)}${mineBadge(t)}${t.seats ? `<span class="badge badge--muted">лимит ${t.seats} ${plural(t.seats, 'агента', 'агентов', 'агентов')}</span>` : ''}</div>
     ${t.resp ? `<button class="resp tz-resp-btn" type="button" data-resp="${esc(t.id)}" aria-label="Ответственный: ${esc(who)} — телефон">` : '<div class="resp">'}<span class="resp__ava" aria-hidden="true">${esc(initials(who))}</span><span><span class="resp__label">Ответственный от «Простора»</span><b>${who ? esc(who) : 'не назначен'}</b>${t.resp?.phone ? `<span class="resp__label tnum">${esc(phone(t.resp.phone))}</span>` : ''}</span>${t.resp ? '</button>' : '</div>'}
+    ${managers(t)}
     ${kv.length ? `<dl class="kv">${kv.map(([k, v]) => `<div><dt>${k}</dt><dd style="white-space:pre-line">${esc(v)}</dd></div>`).join('')}</dl>` : ''}
     <h3 class="detail__h">Запись</h3>
     ${signup ? `<p class="field__hint">${signup}</p>` : `<div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">${seats(t, false)}${action(t, today, '')}</div>`}

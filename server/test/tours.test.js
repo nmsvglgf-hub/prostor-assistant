@@ -7,6 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCore } from '../src/core.js';
+import { managerRows, stars } from '../src/modules/tours.js';
 
 async function setup(karta) {
   let t = Date.UTC(2026, 11, 8, 9, 0); // 8 декабря 2026, 12:00 МСК
@@ -216,4 +217,26 @@ test('тур привязан к ЖК карты и ответственному
   assert.deepEqual(sheet[1].zk, []); // в карте такого ЖК нет
   assert.deepEqual(sheet[2].zk.map((z) => z.i), [7, 8]); // поездка на два ЖК
   assert.equal(sheet[1].resp, null);
+});
+
+test('менеджер застройщика: строки листа «Контакты застройщиков», лучший по звёздам — к каждому ЖК тура', async () => {
+  const sheet = [',,Контакты менеджеров застройщиков', 'Застройщик,ЖК,Имя менеджера,Номер телефона,Актуальность контакта на,Оценка,Комментарии',
+    'ГК ФСК,Скай Гарден,Иван,8 900 111-22-33,давно,хорошо,', ',,Пётр,9001112244,10.09.2026,4,',
+    ',Сидней Сити,Анна,+7 900 111-22-55,01.10.2026,★★★★★,', 'MR Group,Сити Бэй,Ольга,,,плохо,', ',,Никто,,,,'].join('\n');
+  const rows = managerRows(sheet);
+  assert.equal(rows.length, 5);
+  assert.deepEqual(rows[1], { developer: 'ГК ФСК', project: 'Скай Гарден', name: 'Пётр', phone: '79001112244', actual: '2026-09-10', rating: '4', stars: 4 });
+  assert.equal(rows[2].developer, 'ГК ФСК'); // застройщик тянется вниз по группе строк
+  assert.deepEqual([stars('хорошо'), stars('5'), stars('★★★'), stars('')], [null, 5, 3, null]);
+
+  const dir = mkdtempSync(join(tmpdir(), 'tours-'));
+  mkdirSync(join(dir, 'data'));
+  writeFileSync(join(dir, 'data/karta.json'), JSON.stringify({ DATA: { items: [{ i: 7, n: 'ЖК Скай Гарден', d: 'ГК ФСК' }, { i: 9, n: 'Новый ЖК', d: 'ГК ФСК. Москва' }, { i: 5, n: 'Сити Бэй', d: 'MR Group' }] } }));
+  const { core, person } = await setup({ dir });
+  const aup = await person('aup@x.test', 'aup'), agent = await person('ag@x.test', 'agent');
+  assert.equal(core.syncManagers(sheet), 5);
+  assert.equal(core.syncManagers(''), 0); // пустой ответ таблицы список не стирает
+  const { id } = core.createTour(aup(), { date: '2026-12-10', project: 'Поездка', zk: [7, 9, 5], seats: 0 });
+  const m = tour(core, agent(), id).managers;
+  assert.deepEqual(m.map((x) => [x.zk, x.name]), [[7, 'Пётр'], [9, 'Анна'], [5, 'Никто']]); // 9 — нет в листе, лучший застройщика (5 звёзд); «плохо» ниже, чем без оценки
 });
