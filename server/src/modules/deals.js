@@ -25,6 +25,8 @@ export default (ctx, { dir = ASSETS } = {}) => {
     if (!name) return { list: [], fetchedAt: null };
     const key = name + ':' + statSync(dir + name).mtimeMs;
     if (cache?.key !== key) {
+      // shortcut: каждая новая версия файла остаётся в памяти процесса (модули не выгружаются); сборку обновляют редко —
+      // если начнут чаще раза в неделю, читать файл через readFile и разбирать данные, а не импортировать
       const m = await import(pathToFileURL(dir + name).href + '?v=' + encodeURIComponent(key));
       cache = { key, list: freshDeals(m.deals || [], m.statuses || []), fetchedAt: m.fetchedAt || null };
     }

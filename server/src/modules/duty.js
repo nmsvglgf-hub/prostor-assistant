@@ -2,6 +2,7 @@
 // Источник истины — Google-таблица «График дежурств» (её же показывает раздел сборки): main.js забирает её
 // при запуске и раз в 15 минут (syncDuty), здесь только разбор и выдача. В базу не пишем — таблицу правят руками.
 import { csv, mskDay, MSK_OFFSET_MS } from '../kit.js';
+import { normalizePhone } from '../crypto.js';
 
 export const DUTY_SHEET = 'https://docs.google.com/spreadsheets/d/1fO9oYjMDoZGR5u5162Ry_w6ONnXjyuB3yCN89_TRl10/edit#gid=1088614494';
 export const DUTY_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/1fO9oYjMDoZGR5u5162Ry_w6ONnXjyuB3yCN89_TRl10/export?format=csv&gid=1088614494';
@@ -17,10 +18,9 @@ export function dutyRows(text) {
     name = name.trim().replace(/\s+/g, ' ');
     if (!d || !name) return [];
     const t = time.match(/(\d{1,2})[:.](\d{2})\s*[-–—]\s*(\d{1,2})[:.](\d{2})/);
-    const digits = phone.replace(/\D/g, '');
     return [{
       date: `${d[3]}-${pad(d[2])}-${pad(d[1])}`, name,
-      phone: digits.length === 11 ? '7' + digits.slice(1) : digits.length === 10 ? '7' + digits : '',
+      phone: normalizePhone(phone) || '',
       from: t ? `${pad(t[1])}:${t[2]}` : '', to: t ? `${pad(t[3])}:${t[4]}` : ''
     }];
   }).sort((a, b) => (a.date + a.from).localeCompare(b.date + b.from));

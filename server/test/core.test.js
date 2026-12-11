@@ -257,6 +257,7 @@ test('HTTP: страницы по адресам, вход в два шага, �
     assert.equal((await fetch(base + '/legacy/assets/index-II-ftO6O.css')).status, 200);
     assert.equal((await fetch(base + '/stats')).status, 200);
     assert.equal((await fetch(base + '/%E0%A4%A')).status, 404);
+    assert.equal((await fetch(base + '/api/karta/p/%ZZ')).status, 404); // битая кодировка в параметре — 404, а не 500
     assert.equal((await fetch(base + '/api/auth/login', { method: 'POST', body: 'login=h@prostor.test' })).status, 415);
     // Защитные заголовки и понятный ответ на слишком большое тело (а не оборванное соединение)
     assert.match((await fetch(base + '/')).headers.get('content-security-policy'), /object-src 'none'; base-uri 'self'; frame-ancestors 'self'/);

@@ -102,8 +102,12 @@ export function createApi(core, { staticDir = null, secureCookie = false, trustP
       'content-security-policy': "object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
       ...(secureCookie ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
     const send = (status, data) => {
-      res.writeHead(status, { ...headers, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-      res.end(JSON.stringify(data));
+      const h = { ...headers, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', vary: 'accept-encoding' };
+      let body = JSON.stringify(data) ?? '';
+      // Большие ответы (рейтинг ЕРЗ — сотни КБ) сжимаем, как статику; мелкие — нет смысла
+      if (body.length > 8192 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { body = gzipSync(body); h['content-encoding'] = 'gzip'; }
+      res.writeHead(status, h);
+      res.end(body);
     };
     try {
       const url = new URL(req.url, 'http://x');
@@ -173,6 +177,7 @@ export function createApi(core, { staticDir = null, secureCookie = false, trustP
         if (e.status === 413) res.setHeader('connection', 'close');
         return send(e.status, { error: e.code });
       }
+      if (e instanceof URIError) return send(404, { error: 'not_found' }); // битая %-кодировка в параметре адреса
       console.error(e);
       send(500, { error: 'server_error' });
     }
