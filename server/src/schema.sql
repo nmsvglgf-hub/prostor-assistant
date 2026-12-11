@@ -111,6 +111,8 @@ CREATE TABLE IF NOT EXISTS tours (
   status TEXT NOT NULL DEFAULT 'open',      -- open | cancelled
   stage TEXT NOT NULL DEFAULT '',           -- статус плана: '' | tbd (уточняем) | agreed (согласован) | done (состоялся)
   sheet_key TEXT,                           -- строка Google-таблицы «дата|ЖК», из которой тур пришёл: повторная синхронизация его не дублирует
+  zk INTEGER,                               -- ЖК карты новостроек (it.i в karta.json): откуда брать фото и данные
+  responsible_id TEXT,                      -- ответственный — сотрудник (TOUR_RESPONSIBLE в modules/tours.js); responsible — его имя или текст из плана
   created_by TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL

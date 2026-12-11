@@ -3,13 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createCore } from '../src/core.js';
 
-async function setup() {
+async function setup(karta) {
   let t = Date.UTC(2026, 11, 8, 9, 0); // 8 декабря 2026, 12:00 МСК
-  const core = createCore({ db: new DatabaseSync(':memory:'), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async () => {}, now: () => t });
-  const person = async (email, role, phone = '+7 900 111-22-33', owner = false) => {
-    await core.createUser({ email, name: email.split('@')[0], role, password: 'pass-' + email.padEnd(12, 'x') }, null, { sendMail: false });
+  const core = createCore({ db: new DatabaseSync(':memory:'), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async () => {}, now: () => t, karta });
+  const person = async (email, role, phone = '+7 900 111-22-33', owner = false, name = email.split('@')[0]) => {
+    await core.createUser({ email, name, role, password: 'pass-' + email.padEnd(12, 'x') }, null, { sendMail: false });
     const { token } = await core.login({ login: email, password: 'pass-' + email.padEnd(12, 'x') });
     if (owner) await core.makeOwner(email);
     if (phone) await core.requestPhone(core.session(token), { phone });
@@ -173,4 +176,40 @@ test('листы туров: участники в архиве на серве�
   // Лист опустел — архив остаётся
   core.syncTourLists([{ gid: '5', name: '06.08. Пэйв', text: head('Брокер-тур 06.08.2026 в ЖК Пэйв', 'пришел') }]);
   assert.equal(byDate(aup, '2026-08-06')[0].sheet.length, 2);
+});
+
+test('тур привязан к ЖК карты и ответственному: консультант или сотрудник из списка, телефон ответственного видят все', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tours-'));
+  mkdirSync(join(dir, 'data'));
+  writeFileSync(join(dir, 'data/karta.json'), JSON.stringify({ DATA: { items: [{ i: 7, n: 'ЖК Скай Гарден', d: 'Застройщик' }, { i: 8, n: 'Мой', d: 'Другой' }] } }));
+  const { core, person } = await setup({ dir });
+  const aup = await person('aup@x.test', 'aup'), agent = await person('ag@x.test', 'agent');
+  const cons = await person('cons@x.test', 'consultant', '+7 900 222-33-44');
+  const step = await person('st@x.test', 'rop', '+7 900 333-44-55', false, 'Евгений Стёпанов');
+  const rop = await person('rop@x.test', 'rop');
+  const staff = core.tours(aup()).staff.map((p) => p.id);
+  assert.deepEqual(staff.sort(), [cons().id, step().id].sort()); // РОП без имени из списка — нет
+  assert.deepEqual(core.tours(aup()).zks.map((z) => z.i), [7, 8]);
+  assert.equal(core.tours(agent()).staff, undefined);
+  assert.equal(core.tours(agent()).zks, undefined);
+
+  const { id } = core.createTour(aup(), { date: '2026-12-10', project: 'Скай Гарден', zk: 7, responsibleId: cons().id, seats: 0 });
+  assert.throws(() => core.createTour(aup(), { date: '2026-12-10', project: 'X', responsibleId: rop().id, seats: 0 }), { code: 'bad_request' });
+  assert.throws(() => core.createTour(aup(), { date: '2026-12-10', project: 'X', zk: 'abc', seats: 0 }), { code: 'bad_request' });
+  let t = tour(core, agent(), id);
+  assert.equal(t.zk, 7);
+  assert.equal(t.responsible, 'cons');
+  assert.deepEqual(t.resp, { id: cons().id, name: 'cons', phone: '79002223344' });
+  core.updateTour(aup(), id, { responsibleId: '' });
+  t = tour(core, agent(), id);
+  assert.equal(t.resp, null);
+  assert.equal(t.responsible, '');
+
+  // Тур из плана: ЖК — по названию, ответственный — по имени в графе «Сопровождающий»
+  core.syncTours('Дата,Время,Статус,ЖК,Застройщик,Лимит,Контакт,Сопровождающий\n12.12.2026,10:00,Согласован,ЖК Скай Гарден,Застройщик,10,,Степанов Евгений\n13.12.2026,10:00,,Новый Дом,,,,');
+  const sheet = core.tours(agent()).tours.filter((x) => x.fromSheet);
+  assert.equal(sheet[0].zk, 7);
+  assert.equal(sheet[0].resp.phone, '79003334455');
+  assert.equal(sheet[1].zk, null); // в карте такого ЖК нет
+  assert.equal(sheet[1].resp, null);
 });

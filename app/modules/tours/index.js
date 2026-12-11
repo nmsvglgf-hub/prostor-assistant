@@ -28,7 +28,8 @@ const I = {
   search: svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>', 16),
   ext: svg('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>', 13),
   x: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 18),
-  plus: svg('<path d="M5 12h14"/><path d="M12 5v14"/>', 15)
+  plus: svg('<path d="M5 12h14"/><path d="M12 5v14"/>', 15),
+  phone: svg('<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>', 16)
 };
 
 const ago = (d, today) => { const n = days(today, d); return n === 0 ? 'сегодня' : n === 1 ? 'завтра' : n > 0 ? `через ${n} ${plural(n, 'день', 'дня', 'дней')}` : `${-n} дн. назад`; };
@@ -37,6 +38,25 @@ const range = (from) => { const to = shift(from, 6), m1 = fmt(from, { month: 'lo
 const badge = (t) => t.status === 'cancelled' ? '<span class="badge badge--bad">Отменён</span>' : `<span class="badge badge--${STAGES[t.stage]?.[1] || 'mo'}">${STAGES[t.stage]?.[0] || 'Без статуса'}</span>`;
 const mineBadge = (t) => t.mine === 'going' ? '<span class="badge badge--ok">Вы едете</span>' : t.mine === 'wait' ? '<span class="badge badge--mo">Вы в листе ожидания</span>' : '';
 const open = (t, today) => t.status === 'open' && t.date && t.date >= today;
+// Обложка ЖК карты новостроек (tours.zk = it.i); нет на нашем сервере — сервер отправит на копию сборки
+const cover = (zk) => `/modules/karta/img/${encodeURIComponent(zk)}.jpg`;
+const initials = (name) => String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '—';
+
+// Карусель ЖК туров: фото с подписью, сама листает справа налево (mount → spin). Первый слайд повторён в конце,
+// чтобы после последнего лента ехала дальше влево, а не отматывалась назад.
+function carousel(tours, label) {
+  if (!tours.length) return `<span class="ig__sub">Фото появятся, когда у туров будет выбран ЖК с карты</span>`;
+  const slide = (t, i, clone) => `<button class="tz-car__slide" type="button" data-tour="${esc(t.id)}" tabindex="-1"${clone ? ' aria-hidden="true"' : ` aria-label="${esc(`${t.project}, ${t.date ? fmt(t.date, { day: 'numeric', month: 'long' }) : 'без даты'}`)}"`}>
+      <span class="tz-car__img"><img src="${cover(t.zk)}" alt="" decoding="async"></span>
+      <span class="tz-car__cap"><b>${esc(t.project)}</b>${t.date ? `<em class="tnum">${fmt(t.date, { day: 'numeric', month: 'short' }).replace('.', '')}</em>` : ''}</span></button>`;
+  return `<div class="tz-car" data-car role="group" aria-roledescription="карусель" aria-label="${esc(label)}">
+    <div class="tz-car__win"><div class="tz-car__track">${tours.map((t, i) => slide(t, i)).join('')}${tours.length > 1 ? slide(tours[0], 1, true) : ''}</div></div>
+    ${tours.length > 1 ? `<div class="tz-car__nav"><button class="tz-car__pause" type="button" data-pause aria-label="Остановить листание">${svg('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>', 12)}</button>
+      ${tours.map((t, i) => `<button class="tz-car__dot" type="button" data-dot="${i}" aria-label="${esc(t.project)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div>` : ''}
+  </div>`;
+}
+// ЖК туров без повторов: у одного ЖК бывает несколько туров — в карусели он один раз (ближайший/последний)
+const byZk = (list) => [...new Map(list.filter((t) => t.zk).map((t) => [t.zk, t])).values()].slice(0, 12);
 
 function seats(t, compact = true) {
   if (!t.seats) return '';
@@ -65,29 +85,30 @@ function tcard(t, today) {
   </div></li>`;
 }
 
-// Инфографика над списком: ближайший тур, туры года по месяцам, места на ближайших турах, к кому чаще ездим
+// Ответственный за ближайший тур: по клику — окно с фото и телефоном (respDialog)
+function respTile(t) {
+  const name = t?.resp?.name || t?.responsible || '';
+  const body = `<span class="ig__label">${icon('control', 15)}Ответственный за тур</span>
+    <div class="tz-resp"><span class="tz-resp__ava" aria-hidden="true">${esc(initials(name))}</span>
+      <span class="tz-resp__who"><b>${name ? esc(name) : 'Не назначен'}</b><span class="ig__sub">${t ? `${esc(t.project)}, ${fmt(t.date, { day: 'numeric', month: 'long' })}` : 'предстоящих туров нет'}</span></span></div>
+    ${t?.resp ? '<span class="ig__sub tz-resp__hint">Нажмите — телефон для связи</span>' : ''}`;
+  return t?.resp ? `<button class="ig__tile tz-resp-tile" type="button" data-resp="${esc(t.id)}">${body}</button>` : `<div class="ig__tile">${body}</div>`;
+}
+
+// Инфографика над списком: ближайший тур, карусели ЖК ближайших и прошедших туров, ответственный
 function infographic(tours, today) {
   const live = tours.filter((t) => t.status !== 'cancelled' && t.date);
   const next = live.find((t) => t.date >= today);
-  const year = today.slice(0, 4), thisYear = live.filter((t) => t.date.startsWith(year));
-  const months = Array.from({ length: 12 }, (_, i) => thisYear.filter((t) => +t.date.slice(5, 7) === i + 1).length);
-  const top = Math.max(1, ...months), month = +today.slice(5, 7) - 1;
-  const MN = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
-  const soon = live.filter((t) => t.date >= today && t.seats);
-  const total = soon.reduce((s, t) => s + t.seats, 0), taken = soon.reduce((s, t) => s + Math.min(t.going.length, t.seats), 0);
-  const pct = total ? Math.round((taken / total) * 100) : 0, C = 2 * Math.PI * 26;
-  const devs = {};
-  for (const t of live) for (const d of new Set(t.developer.split('/').map((x) => x.trim()).filter(Boolean))) devs[d] = (devs[d] || 0) + 1;
-  const rows = Object.entries(devs).sort((a, b) => b[1] - a[1]).slice(0, 4), max = rows[0]?.[1] || 1;
+  const soonAll = live.filter((t) => t.date >= today), past = live.filter((t) => t.date < today).reverse();
   return `<section class="ig" aria-label="Брокер-туры в цифрах">
     <div class="ig__tile"><span class="ig__label">${icon('duty', 15)}Ближайший тур</span>${next
       ? `<b class="ig__value tnum">${ago(next.date, today)}</b><span class="ig__sub">${fmt(next.date, { day: 'numeric', month: 'long' })}${next.time ? ', ' + esc(next.time) : ''}</span><div class="ig__viz"><span class="ig__plaque">${esc(next.project)}</span></div>`
       : '<b class="ig__value">—</b><span class="ig__sub">предстоящих туров нет</span>'}</div>
-    <div class="ig__tile"><span class="ig__label">${I.range}Туров в ${year} году</span><b class="ig__value tnum">${thisYear.length}</b><span class="ig__sub">по месяцам, текущий выделен</span>
-      <div class="ig__viz"><div class="ig-bars" role="img" aria-label="${months.map((n, i) => `${MN[i][0]}: ${n}`).join(', ')}">${months.map((n, i) => `<span class="ig-bars__col${i === month ? ' is-on' : ''}" title="${MN[i]} ${year}: ${n} ${plural(n, 'тур', 'тура', 'туров')}"><i style="height:${(n / top) * 100}%"></i><em>${MN[i][0]}</em></span>`).join('')}</div></div></div>
-    <div class="ig__tile"><span class="ig__label">${I.ticket}Места на ближайших турах</span><span class="ig__sub">${total ? `${total - taken} свободно из ${total} · ${soon.length} ${plural(soon.length, 'тур', 'тура', 'туров')} с лимитом` : 'лимит мест пока не задан'}</span>
-      <div class="ig__viz"><div class="ig__ring-row"><svg class="ig-ring" viewBox="0 0 64 64" role="img" aria-label="Занято мест: ${taken} из ${total}"><circle cx="32" cy="32" r="26" class="ig-ring__bg"></circle><circle cx="32" cy="32" r="26" class="ig-ring__fg" stroke-dasharray="${(pct / 100) * C} ${C}" transform="rotate(-90 32 32)"></circle><text x="32" y="37" text-anchor="middle" class="ig-ring__n">${pct}%</text></svg><span class="ig__sub">занято ${taken} ${plural(taken, 'место', 'места', 'мест')}</span></div></div></div>
-    <div class="ig__tile"><span class="ig__label">${I.building}Чаще всего ездим к</span><div class="ig__viz"><ul class="ig-rows">${rows.map(([n, c]) => `<li title="${esc(n)}: ${c} ${plural(c, 'тур', 'тура', 'туров')}"><span class="ig-rows__name">${esc(n)}</span><span class="ig-rows__bar"><i style="width:${(c / max) * 100}%"></i></span><span class="ig-rows__val tnum">${c}</span></li>`).join('')}</ul></div></div>
+    <div class="ig__tile"><span class="ig__label">${I.building}ЖК ближайших туров</span>
+      <div class="ig__viz">${carousel(byZk(soonAll), 'ЖК ближайших туров')}</div></div>
+    <div class="ig__tile"><span class="ig__label">${I.range}Где уже были</span>
+      <div class="ig__viz">${carousel(byZk(past), 'ЖК прошедших туров')}</div></div>
+    ${respTile(next)}
   </section>`;
 }
 
@@ -114,15 +135,16 @@ function people(t, boss, today) {
 }
 
 function detail(t, boss, today) {
-  const initials = t.responsible.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const who = t.resp?.name || t.responsible;
   const kv = [['Дата', t.date ? fmt(t.date, { weekday: 'long', day: 'numeric', month: 'long' }) : 'без даты — в проработке'], ['Время сбора', t.time], ['Застройщик', t.developer], ['Адрес сбора', t.address], ['Подробности', t.notes]].filter(([, v]) => v);
   const signup = !t.date ? 'Запись откроется, когда у тура появится дата.' : t.status === 'cancelled' ? 'Тур отменён.' : t.date < today ? 'Тур уже прошёл.' : '';
   return `<div class="detail" data-id="${esc(t.id)}">
+    ${t.zk ? `<span class="tz-cover"><img src="${cover(t.zk)}" alt="" decoding="async"></span>` : ''}
     <div class="thero"><div class="thero__date">${t.date ? `<b class="tnum">${fmt(t.date, { day: 'numeric' })}</b><span>${fmt(t.date, { month: 'short' }).replace('.', '')} · ${fmt(t.date, { weekday: 'short' })}</span>` : '<span>Без даты</span>'}</div>
       <div class="thero__main"><span class="thero__eyebrow">${t.fromSheet ? 'Из плана туров' : 'Создан в ассистенте'}</span><b class="thero__title">${esc(t.project)}</b>
         <span class="thero__meta">${[t.time && `<span>${I.clock} ${esc(t.time)}</span>`, t.date && `<span>${ago(t.date, today)}</span>`, t.developer && `<span>${esc(t.developer)}</span>`].filter(Boolean).join('')}</span></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${badge(t)}${mineBadge(t)}${t.seats ? `<span class="badge badge--muted">лимит ${t.seats} ${plural(t.seats, 'агента', 'агентов', 'агентов')}</span>` : ''}</div>
-    <div class="resp"><span class="resp__ava" aria-hidden="true">${esc(initials || '—')}</span><span><span class="resp__label">Ответственный от «Простора»</span><b>${t.responsible ? esc(t.responsible) : 'не назначен'}</b></span></div>
+    ${t.resp ? `<button class="resp tz-resp-btn" type="button" data-resp="${esc(t.id)}" aria-label="Ответственный: ${esc(who)} — телефон">` : '<div class="resp">'}<span class="resp__ava" aria-hidden="true">${esc(initials(who))}</span><span><span class="resp__label">Ответственный от «Простора»</span><b>${who ? esc(who) : 'не назначен'}</b>${t.resp?.phone ? `<span class="resp__label tnum">${esc(phone(t.resp.phone))}</span>` : ''}</span>${t.resp ? '</button>' : '</div>'}
     ${kv.length ? `<dl class="kv">${kv.map(([k, v]) => `<div><dt>${k}</dt><dd style="white-space:pre-line">${esc(v)}</dd></div>`).join('')}</dl>` : ''}
     <h3 class="detail__h">Запись</h3>
     ${signup ? `<p class="field__hint">${signup}</p>` : `<div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">${seats(t, false)}${action(t, today, '')}</div>`}
@@ -134,7 +156,22 @@ function detail(t, boss, today) {
   </div>`;
 }
 
-const form = (t = {}) => `<form class="stack" data-form="${esc(t.id || '')}">
+// Выбор ЖК из карты новостроек: поиск и лента карточек с обложкой; выбранный ЖК — первым. zks — из /api/tours (организаторам)
+function zkCards(zks, q, sel) {
+  const find = q.toLowerCase().replace(/ё/g, 'е');
+  const hit = zks.filter((z) => z.i !== sel && (!find || (z.n + ' ' + z.d).toLowerCase().replace(/ё/g, 'е').includes(find)));
+  const cur = zks.find((z) => z.i === sel);
+  const card = (z) => `<label class="tz-pick__card"><input type="radio" name="zk" value="${z.i}"${z.i === sel ? ' checked' : ''}>
+    <span class="tz-pick__img"><img src="${cover(z.i)}" alt="" loading="lazy" decoding="async"></span><b>${esc(z.n)}</b><em>${esc(z.d)}</em></label>`;
+  // shortcut: показываем первые 40 совпадений — уточняйте поиском; если ЖК в карте станет тысячи, нужна подгрузка
+  return `<label class="tz-pick__card tz-pick__none"><input type="radio" name="zk" value=""${sel ? '' : ' checked'}><b>Без привязки</b><em>ЖК нет на карте</em></label>${cur ? card(cur) : ''}${hit.slice(0, 40).map(card).join('')}`;
+}
+
+const form = (t = {}, zks = [], staff = []) => `<form class="stack" data-form="${esc(t.id || '')}" data-resp-was="${esc(t.resp?.id || '')}">
+  <fieldset class="field tz-pick"><legend class="field__label">ЖК с карты новостроек</legend>
+    <label class="search"><span class="sr-only">Поиск ЖК</span>${I.search}<input class="input" data-zkq placeholder="Название ЖК или застройщик"></label>
+    <div class="tz-pick__row" data-zk-cards>${zkCards(zks, '', t.zk || null)}</div>
+    <span class="field__hint">Из карты берутся фото тура и название</span></fieldset>
   <div class="cols" style="margin:0">
     <label class="field"><span class="field__label">Дата</span><input class="input" type="date" name="date" value="${esc(t.date || '')}"><span class="field__hint">Пусто — тур «в проработке»</span></label>
     <label class="field"><span class="field__label">Время сбора</span><input class="input" name="time" maxlength="17" pattern="\\d{1,2}:\\d{2}(\\s*/\\s*\\d{1,2}:\\d{2}){0,2}" placeholder="10:00 или 10:00/12:00" value="${esc(t.time || '')}"></label>
@@ -146,7 +183,10 @@ const form = (t = {}) => `<form class="stack" data-form="${esc(t.id || '')}">
   <label class="field"><span class="field__label">Жилой комплекс</span><input class="input" name="project" maxlength="200" required value="${esc(t.project || '')}" placeholder="Несколько — через « + »"></label>
   <div class="cols" style="margin:0">
     <label class="field"><span class="field__label">Застройщик</span><input class="input" name="developer" maxlength="120" value="${esc(t.developer || '')}"></label>
-    <label class="field"><span class="field__label">Ответственный от «Простора»</span><input class="input" name="responsible" maxlength="120" value="${esc(t.responsible || '')}"></label>
+    <label class="field"><span class="field__label">Ответственный от «Простора»</span><select class="select" name="responsibleId">
+      <option value="">${!t.resp && t.responsible ? esc(t.responsible) + ' — нет в списке' : 'Не назначен'}</option>
+      ${staff.map((p) => `<option value="${esc(p.id)}"${t.resp?.id === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+      <span class="field__hint">Консультанты и сотрудники, назначенные ответственными</span></label>
   </div>
   <label class="field"><span class="field__label">Адрес сбора</span><input class="input" name="address" maxlength="300" value="${esc(t.address || '')}"></label>
   <label class="field"><span class="field__label">Подробности</span><textarea class="input" name="notes" maxlength="2000" rows="3">${esc(t.notes || '')}</textarea></label>
@@ -198,6 +238,7 @@ export default {
       $('[data-create]').hidden = !canManage;
       if (canManage) $('[data-lead]').textContent = 'Туры из Google-плана подтягиваются сами. Создавайте и правьте туры здесь — агенты увидят их и запишутся. В карточке тура — телефоны записавшихся и отметка явки.';
       $('[data-ig]').innerHTML = infographic(tours, today);
+      spin();
       root.querySelectorAll('[data-tab]').forEach((b) => {
         const n = ['upcoming', 'past', 'ideas'].includes(b.dataset.tab) ? sets[b.dataset.tab].length : 0;
         b.setAttribute('aria-pressed', b.dataset.tab === tab);
@@ -230,7 +271,7 @@ export default {
         <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="transform:none;z-index:61">
           <header class="drawer__head"><div style="min-width:0;flex:1"><span class="eyebrow">Брокер-тур</span><h2 class="drawer__title">${esc(title)}</h2></div>
             <button class="btn btn--ghost btn--icon" type="button" data-close aria-label="Закрыть">${I.x}</button></header>
-          <div class="drawer__body">${shown === 'new' ? form() : edit ? form(edit) : detail(t, data.canManage, data.today)}</div></aside>`;
+          <div class="drawer__body">${shown === 'new' ? form({}, data.zks, data.staff) : edit ? form(edit, data.zks, data.staff) : detail(t, data.canManage, data.today)}</div></aside>`;
       if (opening && !calm()) {
         // Панель выезжает справа с затуханием фона, движутся только transform и opacity
         box.querySelector('[data-scrim]').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: EASE });
@@ -261,13 +302,69 @@ export default {
         .finished.then(() => { if (box.dataset.closing) { delete box.dataset.closing; box.innerHTML = ''; } }, () => {});
     }
     const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Карусели: шаг влево раз в 4 с; стоят под курсором, в фокусе, после «паузы» и при reduced-motion
+    let timer = null;
+    function go(car, i, smooth = true) {
+      const track = car.querySelector('.tz-car__track'), dots = car.querySelectorAll('[data-dot]'), n = dots.length;
+      car.dataset.i = i;
+      track.style.transition = smooth && !calm() ? '' : 'none';
+      track.style.transform = `translateX(${-i * 100}%)`;
+      dots.forEach((d, k) => d.toggleAttribute('aria-current', k === i % n));
+      if (i === n) track.addEventListener('transitionend', () => go(car, 0, false), { once: true }); // доехали до копии первого — тихо на настоящий первый
+    }
+    function spin() {
+      clearInterval(timer);
+      if (calm()) return;
+      timer = setInterval(() => {
+        if (!root.isConnected) return clearInterval(timer);
+        for (const car of root.querySelectorAll('[data-car]')) {
+          const n = car.querySelectorAll('[data-dot]').length;
+          if (n > 1 && !car.dataset.paused && !car.matches(':hover, :focus-within') && !document.hidden) go(car, (+car.dataset.i || 0) % n + 1);
+        }
+      }, 4000);
+    }
+    // Фото ЖК не нашлось — вместо битой картинки фон плитки
+    root.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.hidden = true; }, true);
+
+    // Окно ответственного: фото (пока инициалы — фото придут из контактов менеджеров), имя, телефон
+    function respDialog(t) {
+      const r = t.resp, dlg = document.createElement('dialog'), back = document.activeElement;
+      dlg.className = 'pa-ask tz-resp-dlg';
+      dlg.setAttribute('aria-label', 'Ответственный за тур');
+      dlg.innerHTML = `<div class="pa-ask__in"><div class="tz-resp"><span class="tz-resp__ava tz-resp__ava--lg" aria-hidden="true">${esc(initials(r.name))}</span>
+        <span class="tz-resp__who"><span class="ig__sub">Ответственный за тур</span><b>${esc(r.name)}</b><span class="ig__sub">${esc(t.project)}${t.date ? ', ' + fmt(t.date, { day: 'numeric', month: 'long' }) : ''}</span></span></div>
+        ${r.phone ? `<a class="btn btn--primary" href="tel:+${esc(r.phone)}">${I.phone} <span class="tnum">${esc(phone(r.phone))}</span></a>` : '<p class="field__hint">Телефон не указан в профиле</p>'}
+        <div class="pa-ask__acts"><button type="button" class="btn btn--ghost" data-x>Закрыть</button></div></div>`;
+      document.body.append(dlg);
+      const close = () => { dlg.close(); dlg.remove(); back?.focus?.({ preventScroll: true }); };
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+      dlg.addEventListener('keydown', (e) => e.stopPropagation()); // Esc не должен закрыть и панель тура под окном
+      dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-x]')) close(); });
+      dlg.showModal();
+      dlg.querySelector('a, [data-x]').focus();
+    }
     const show = (id) => { shown = id; drawer(); };
 
     const load = async () => { data = await api('/api/tours'); draw(); };
     const fail = (e) => msg(e);
     const tourOf = (el) => data.tours.find((t) => t.id === el.closest('[data-id]')?.dataset.id);
 
-    root.addEventListener('input', (e) => { if (e.target.matches('[data-q]')) { q = e.target.value.trim(); draw(); } });
+    root.addEventListener('input', (e) => {
+      if (e.target.matches('[data-q]')) { q = e.target.value.trim(); draw(); }
+      if (e.target.matches('[data-zkq]')) {
+        const box = e.target.closest('form').querySelector('[data-zk-cards]'), sel = +box.querySelector('[name=zk]:checked')?.value || null;
+        box.innerHTML = zkCards(data.zks || [], e.target.value.trim(), sel);
+      }
+    });
+    // Выбрали ЖК — название и застройщик подставляются, если их не вписали вручную
+    root.addEventListener('change', (e) => {
+      if (!e.target.matches('[name=zk]')) return;
+      const f = e.target.form, z = (data.zks || []).find((x) => x.i === +e.target.value), prev = f.dataset.auto ? JSON.parse(f.dataset.auto) : {};
+      if (!z) return;
+      for (const [k, v] of [['project', z.n], ['developer', z.d]]) if (!f[k].value || f[k].value === prev[k]) f[k].value = v;
+      f.dataset.auto = JSON.stringify({ project: z.n, developer: z.d });
+    });
     root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && shown) return show(null);
     });
@@ -275,6 +372,16 @@ export default {
     root.addEventListener('click', async (e) => {
       if (e.target.matches('[data-scrim]')) return show(null);
       const el = e.target.closest('button');
+      if (el?.dataset.tour) return show(el.dataset.tour);
+      if (el?.dataset.resp) return respDialog(data.tours.find((t) => t.id === el.dataset.resp));
+      if (el?.dataset.dot) return go(el.closest('[data-car]'), +el.dataset.dot);
+      if (el?.matches('[data-pause]')) {
+        const car = el.closest('[data-car]'), on = !car.dataset.paused;
+        if (on) car.dataset.paused = '1'; else delete car.dataset.paused;
+        el.setAttribute('aria-label', on ? 'Продолжить листание' : 'Остановить листание');
+        el.innerHTML = on ? svg('<polygon points="7 4 19 12 7 20 7 4"/>', 12) : svg('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>', 12);
+        return;
+      }
       if (!el || el.matches('[data-open]')) { const c = e.target.closest('.tcard'); if (c) show(c.dataset.id); return; }
       $('[data-msg]').hidden = true;
       if (el.dataset.tab) { tab = el.dataset.tab; return draw(); }
@@ -317,6 +424,7 @@ export default {
       $('[data-msg]').hidden = true;
       const body = Object.fromEntries(new FormData(f));
       body.seats = Number(body.seats || 0);
+      if (f.dataset.form && body.responsibleId === f.dataset.respWas) delete body.responsibleId; // не трогали — текст из плана остаётся
       const id = f.dataset.form;
       try {
         await busy(f.querySelector('[type=submit]'), () => id

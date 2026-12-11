@@ -4,10 +4,18 @@
 import { randomUUID } from 'node:crypto';
 import { CoreError, mskDay, csv } from '../kit.js';
 import { normalizePhone } from '../crypto.js';
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { KARTA_DIR } from '../dev-feeds.js';
 
 // Роли, которые создают туры и видят телефоны записавшихся (решение владельца 2026-12-08)
 export const TOUR_MANAGERS = ['aup', 'consultant', 'developer'];
 const MAX_SEATS = 500;
+// Ответственный за тур — консультант или один из этих сотрудников (решение владельца 2026-12-11). Ищутся по имени в users:
+// все слова имени должны быть в имени сотрудника. Позже список заменит график ответственных из режима АУП.
+export const TOUR_RESPONSIBLE = ['Саяпина Александрина', 'Степанов Евгений', 'Мищенков Никита'];
+const words = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').match(/[a-zа-я0-9]+/g) || [];
+const named = (want, name) => { const have = words(name); return want.length > 0 && want.every((w) => have.includes(w)); };
 const STAGES = ['', 'tbd', 'agreed', 'done'];
 // План в Google-таблице: сервер сам забирает его при запуске и раз в час (main.js) и добавляет только новые строки
 export const TOUR_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/1L9WhfNccurYFQLSk2pkwr8vkIKsmjNGZ-HaJ8LFbrkY/export?format=csv&gid=1095435533';
@@ -74,6 +82,26 @@ const isDate = (d) => d === '' || /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN
 
 export default function tours(ctx) {
   const { one, all, run } = ctx;
+  // ЖК карты [{ i, n, d }] из data/karta.json; файл перечитывается, только когда его обновил karta-sync
+  const kartaFile = join(ctx.karta?.dir || KARTA_DIR, 'data/karta.json');
+  let karta = { at: -1, list: [] };
+  const zks = () => {
+    let at = 0;
+    try { at = statSync(kartaFile).mtimeMs; } catch { return []; }
+    if (at !== karta.at) {
+      let items = [];
+      try { items = JSON.parse(readFileSync(kartaFile, 'utf8'))?.DATA?.items || []; } catch {}
+      karta = { at, list: items.filter((it) => /^\d+$/.test(String(it.i)) && it.n).map((it) => ({ i: +it.i, n: String(it.n), d: String(it.d || '') })) };
+    }
+    return karta.list;
+  };
+  // Туры из Google-плана без привязки — ЖК карты ищется по названию («ЖК Скай Гарден» ↔ «Скай Гарден»)
+  const zkByName = (project) => {
+    const want = words(project).filter((w) => w !== 'жк');
+    return zks().find((z) => { const n = words(z.n).filter((w) => w !== 'жк'); return n.length && n.every((w) => want.includes(w)); })?.i ?? null;
+  };
+  const staff = () => all("SELECT id, name, role, phone_enc FROM users WHERE blocked = 0 AND name != '' ORDER BY name")
+    .filter((u) => u.role === 'consultant' || TOUR_RESPONSIBLE.some((n) => named(words(n), u.name)));
   const today = () => mskDay(ctx.now());
   const canManage = (u) => TOUR_MANAGERS.includes(u.role);
   const manager = (u) => { ctx.need(u, 'tours'); if (!canManage(u)) throw new CoreError('forbidden', 403); };
@@ -90,6 +118,13 @@ export default function tours(ctx) {
     if (has('seats')) { f.seats = Number(b.seats ?? 0); if (!Number.isInteger(f.seats) || f.seats < 0 || f.seats > MAX_SEATS) throw new CoreError('bad_request'); }
     if (has('stage')) { f.stage = str(b.stage, 10); if (!STAGES.includes(f.stage)) throw new CoreError('bad_request'); }
     for (const [k, max] of [['developer', 120], ['address', 300], ['notes', 2000], ['responsible', 120]]) if (has(k)) f[k] = str(b[k], max);
+    if (has('zk')) { f.zk = b.zk === '' || b.zk == null ? null : Number(b.zk); if (f.zk !== null && !(Number.isInteger(f.zk) && f.zk > 0)) throw new CoreError('bad_request'); }
+    if (b.responsibleId !== undefined) {
+      // Ответственный — только из списка; имя записывается и в responsible, чтобы его видели и там, где читают текст
+      const r = b.responsibleId ? staff().find((u) => u.id === String(b.responsibleId)) : null;
+      if (b.responsibleId && !r) throw new CoreError('bad_request');
+      f.responsible_id = r?.id ?? null; f.responsible = r?.name ?? '';
+    }
     if (partial && b.status !== undefined) { if (!['open', 'cancelled'].includes(b.status)) throw new CoreError('bad_request'); f.status = b.status; }
     return f;
   }
@@ -99,6 +134,12 @@ export default function tours(ctx) {
     tours(u) {
       ctx.need(u, 'tours');
       const boss = canManage(u);
+      // Ответственный: по привязке, а у туров из плана — по имени из графы «Сопровождающий». Телефон видят все — чтобы связаться
+      const team = staff();
+      const respOf = (t) => {
+        const r = (t.responsible_id && team.find((p) => p.id === t.responsible_id)) || (t.responsible && team.find((p) => named(words(t.responsible), p.name)));
+        return r ? { id: r.id, name: r.name, phone: ctx.cipher.decrypt(r.phone_enc) || '' } : null;
+      };
       const signups = all(`SELECT s.tour_id, s.user_id, s.attended, u.name, u.phone_enc FROM tour_signups s JOIN users u ON u.id = s.user_id
         ORDER BY s.at, s.rowid`);
       // Список с листа тура: имена и явку видят все, телефоны, офис и «кто записал» — организаторы
@@ -112,7 +153,7 @@ export default function tours(ctx) {
         const going = people.slice(0, limit), waiting = people.slice(limit);
         return {
           id: t.id, date: t.date, time: t.time, project: t.project, developer: t.developer, address: t.address, notes: t.notes,
-          seats: t.seats, responsible: t.responsible, status: t.status, stage: t.stage, fromSheet: !!t.sheet_key, createdBy: t.author || '',
+          seats: t.seats, responsible: t.responsible, resp: respOf(t), zk: t.zk ?? zkByName(t.project), status: t.status, stage: t.stage, fromSheet: !!t.sheet_key, createdBy: t.author || '',
           going, waiting,
           sheet: sheet.filter((p) => p.tour_id === t.id).map((p) => ({ name: p.name, came: p.came === null ? null : !!p.came,
             ...(boss ? { phone: ctx.cipher.decrypt(p.phone_enc) || '', office: p.office, by: p.added_by, tg: p.tg === null ? null : !!p.tg, note: p.note } : {}) })),
@@ -120,7 +161,8 @@ export default function tours(ctx) {
           mine: going.some((p) => p.mine) ? 'going' : waiting.some((p) => p.mine) ? 'wait' : null
         };
       });
-      return { today: today(), canManage: boss, tours: list };
+      // Организаторам — для формы: ЖК карты и кого можно назначить ответственным
+      return { today: today(), canManage: boss, tours: list, ...(boss ? { zks: zks(), staff: team.map((p) => ({ id: p.id, name: p.name })) } : {}) };
     },
 
     createTour(u, body) {
@@ -128,8 +170,8 @@ export default function tours(ctx) {
       const f = fields(body);
       if (f.date && f.date < today()) throw new CoreError('tour_past');
       const id = 't-' + randomUUID().slice(0, 8), at = ctx.now();
-      run(`INSERT INTO tours (id, date, time, project, developer, address, notes, seats, responsible, status, stage, created_by, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`, id, f.date, f.time, f.project, f.developer, f.address, f.notes, f.seats, f.responsible, f.stage, u.id, at, at);
+      run(`INSERT INTO tours (id, date, time, project, developer, address, notes, seats, responsible, responsible_id, zk, status, stage, created_by, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`, id, f.date, f.time, f.project, f.developer, f.address, f.notes, f.seats, f.responsible ?? '', f.responsible_id ?? null, f.zk ?? null, f.stage, u.id, at, at);
       ctx.audit(u, 'tour.create', id, `${f.date} ${f.project}`);
       return { id };
     },

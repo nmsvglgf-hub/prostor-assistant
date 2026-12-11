@@ -80,7 +80,13 @@ export const MIGRATIONS = [
   },
 
   // 12. Разработчик смотрит платформу глазами другой роли: роль просмотра хранится в сессии
-  (db) => { if (!hasColumn(db, 'sessions', 'view_as')) db.exec('ALTER TABLE sessions ADD COLUMN view_as TEXT'); }
+  (db) => { if (!hasColumn(db, 'sessions', 'view_as')) db.exec('ALTER TABLE sessions ADD COLUMN view_as TEXT'); },
+
+  // 13. Брокер-тур привязан к ЖК карты (фото и данные) и к ответственному-сотруднику
+  (db) => {
+    if (!hasColumn(db, 'tours', 'zk')) db.exec('ALTER TABLE tours ADD COLUMN zk INTEGER');
+    if (!hasColumn(db, 'tours', 'responsible_id')) db.exec('ALTER TABLE tours ADD COLUMN responsible_id TEXT');
+  }
 ];
 
 export function migrate(db) {

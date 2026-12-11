@@ -155,7 +155,8 @@ export function createApi(core, { staticDir = null, secureCookie = false, trustP
       }
       // Данные своего раздела (modules/<id>/data, у карты ещё фото и фиды) — только тем, у кого раздел открыт
       const own = low.match(/^modules\/([^/]+)\/(data|img|gal|feeds|media)\//);
-      if (own && !core.me(me(req)).modules.includes(own[1])) return send(403, { error: 'forbidden' });
+      // Обложки ЖК (img/<номер>.jpg) показывает и раздел брокер-туров — у АУП и консультанта карты может не быть
+      if (own && !core.me(me(req)).modules.some((m) => m === own[1] || (own[1] === 'karta' && own[2] === 'img' && m === 'tours'))) return send(403, { error: 'forbidden' });
       const file = await files(rel);
       if (!file && own?.[1] === 'karta' && ['img', 'feeds'].includes(own[2])) {
         res.writeHead(302, { location: KARTA_ORIGIN + 'karta/' + rel.slice('modules/karta/'.length) + url.search });
