@@ -22,6 +22,10 @@
 /* Имя в шапке — ссылка на профиль, но без подчёркивания */
 .topbar__user{text-decoration:none}
 .topbar__user:hover b{color:var(--accent)}
+/* «Смотреть как» у разработчика (main.js): видна в любой роли просмотра */
+.topbar__as{display:flex;align-items:center;gap:var(--s3);font-size:var(--fs-cap);color:var(--fg-muted)}
+.topbar__as .select{width:auto;min-width:0}
+@media (max-width:600px){.topbar__as span{display:none}}
 /* Один день в консоли — не сплошная заливка на всю ширину */
 .daybars i{max-width:28px}
 

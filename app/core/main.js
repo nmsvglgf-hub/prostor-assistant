@@ -3,7 +3,7 @@
 // Тяжёлые разделы во встроенных окнах (сборка ПРОСТОРа, карта) живут всё время сеанса и только прячутся;
 // лёгкие свои экраны (профиль, консоль, центр управления) рисуются заново при каждом открытии.
 // Оболочка повторяет разметку сборки ПРОСТОРа (классы .shell, .nav, .topbar, .content) и берёт её стили.
-import { MODULES, CONTROL_ID, OWNER_ONLY, PAGES, legacyRole } from './catalog.js';
+import { MODULES, CONTROL_ID, OWNER_ONLY, PAGES, ROLES, legacyRole } from './catalog.js';
 import { track, watchClicks } from './track.js';
 import { api, esc, toggleTheme, passwordEyes, claimDevice } from './ui.js';
 import { icon } from './icons.js';
@@ -87,6 +87,9 @@ async function start(me) {
         <button class="btn btn--ghost btn--icon topbar__menu" type="button" aria-label="Открыть меню" data-menu>${icon('menu')}</button>
         <a class="topbar__logo" href="/${first}" aria-label="ПРОСТОР недвижимость — на главную"><img src="${MARK}" alt="ПРОСТОР" width="32" height="32"></a>
         <div class="topbar__spacer"></div>
+        ${ROLES[me.realRole]?.seesAll ? `<label class="topbar__as" title="Смотреть платформу глазами роли"><span>Вид</span><select class="select" aria-label="Смотреть платформу как" data-view-as>
+          <option value="">${esc(ROLES[me.realRole].title)} (свой)</option>${me.roles.filter((r) => !ROLES[r.id]?.seesAll).map((r) => `<option value="${esc(r.id)}"${r.id === me.role && me.realRole !== me.role ? ' selected' : ''}>${esc(r.title)}</option>`).join('')}
+        </select></label>` : ''}
         <a class="topbar__user" href="/profile"><span class="avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(me.name || me.email)}</b><br>${esc(me.roleTitle)}${me.isOwner ? ' · владелец' : ''}</div></a>
         <button class="btn btn--ghost btn--icon" type="button" aria-label="Сменить тему" data-theme>${icon('sun', 17, 'theme-light')}${icon('moon', 17, 'theme-dark')}</button>
       </header>
@@ -127,6 +130,12 @@ async function start(me) {
   scrim.onclick = () => { setMenu(false); if (focus && desk() && !shell.classList.contains('is-collapsed')) collapseBtn.click(); };
   root.querySelector('[data-menu]').onclick = () => setMenu(true);
   root.querySelector('[data-theme]').onclick = toggleTheme;
+  // «Смотреть как»: роль меняется на сервере (сессия), страница перезагружается — меню, разделы и права уже другой роли
+  root.querySelector('[data-view-as]')?.addEventListener('change', async (e) => {
+    e.target.disabled = true;
+    try { await api('/api/me/view-as', { method: 'POST', body: { role: e.target.value } }); location.assign('/'); }
+    catch { e.target.disabled = false; alert('Не удалось сменить вид. Попробуйте ещё раз.'); }
+  });
   collapseBtn.onclick = () => {
     if (!desk()) return setMenu(false); // телефон: «☰» в открытой шторке закрывает её (стоит там же, где «☰» шапки)
     const c = !shell.classList.contains('is-collapsed');

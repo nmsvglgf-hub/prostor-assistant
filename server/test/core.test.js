@@ -398,3 +398,24 @@ test('роли: АУП есть сразу; добавить, переимено
   assert.throws(() => core.setUser(own, yu.id, { role: id }), { code: 'bad_role' });
   assert.ok(core.access(own).log.some((l) => l.action === 'role.delete' && l.detail === 'Юристы'));
 });
+
+test('разработчик смотрит платформу глазами другой роли и возвращается к своей', async () => {
+  const { core, passwordFor } = setup({ emailCodes: false });
+  await core.makeOwner('dev@prostor.test');
+  const { token } = await core.login({ login: 'dev@prostor.test', password: passwordFor('dev@prostor.test') });
+  const own = core.me(core.session(token));
+  assert.ok(own.modules.includes('control'));
+  const asAgent = core.viewAs(token, { role: 'agent' });
+  assert.equal(asAgent.role, 'agent');
+  assert.equal(asAgent.realRole, 'developer');
+  assert.equal(asAgent.isOwner, false);
+  assert.ok(!asAgent.modules.includes('control') && !asAgent.modules.includes('dev-console'));
+  await assert.rejects(async () => core.devFeeds(core.session(token)), { code: 'forbidden' }); // права API — тоже агента, не владельца
+  assert.equal(core.viewAs(token, { role: 'fixer' }).role, 'fixer'); // из любой роли — в другую
+  assert.throws(() => core.viewAs(token, { role: 'nope' }), { code: 'bad_role' });
+  assert.deepEqual(core.viewAs(token, { role: '' }).modules, own.modules);
+  // обычный сотрудник переключателем не пользуется
+  await core.createUser({ email: 'ag@prostor.test' });
+  const t2 = (await core.login({ login: 'ag@prostor.test', password: passwordFor('ag@prostor.test') })).token;
+  assert.throws(() => core.viewAs(t2, { role: 'rop' }), { code: 'forbidden' });
+});

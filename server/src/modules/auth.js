@@ -96,10 +96,25 @@ export default function auth(ctx) {
       const u = one('SELECT * FROM users WHERE id = ?', s.user_id);
       if (!u || u.blocked) throw new CoreError('unauthorized', 401);
       if (!u.last_seen || now() - u.last_seen > SEEN_STEP_MS) run('UPDATE users SET last_seen = ? WHERE id = ?', now(), u.id);
-      return u;
+      // Разработчик в режиме «смотреть как»: всё ядро видит его с выбранной ролью и без прав владельца.
+      // view_from — настоящая роль, по ней доступен только сам переключатель (viewAs)
+      const as = s.view_as && ctx.role(u.role)?.seesAll && ctx.role(s.view_as);
+      return as && !as.seesAll ? { ...u, role: as.id, is_owner: 0, view_from: u.role } : u;
     },
 
-    me: (u) => ({ ...ctx.publicUser(u), mustChange: !!u.must_change, phone: c.decrypt(u.phone_enc), modules: ctx.modulesOf(u), roles: ctx.roles().map(({ id, title, ownerGrants }) => ({ id, title, ownerGrants })) }),
+    me: (u) => ({ ...ctx.publicUser(u), mustChange: !!u.must_change, phone: c.decrypt(u.phone_enc), modules: ctx.modulesOf(u), roles: ctx.roles().map(({ id, title, ownerGrants }) => ({ id, title, ownerGrants })),
+      realRole: u.view_from || u.role }),
+
+    // Переключатель «смотреть как»: только для роли, которая видит всё. role '' или своя — вернуться к своему виду
+    viewAs(token, { role } = {}) {
+      const u = api.session(token);
+      if (!ctx.role(u.view_from || u.role)?.seesAll) throw new CoreError('forbidden', 403);
+      const r = role ? ctx.role(String(role)) : null;
+      if (role && !r) throw new CoreError('bad_role');
+      run('UPDATE sessions SET view_as = ? WHERE token_hash = ?', r && !r.seesAll ? r.id : null, sha256(String(token)));
+      ctx.audit(u, 'user.view_as', u.id, r && !r.seesAll ? r.id : '');
+      return api.me(api.session(token));
+    },
 
     logout(token) { run('DELETE FROM sessions WHERE token_hash = ?', sha256(String(token))); },
 
@@ -142,6 +157,7 @@ export default function auth(ctx) {
     { method: 'POST', path: '/api/auth/logout', session: 'clear', run: (r) => (api.logout(r.token), { ok: true }) },
     { method: 'POST', path: '/api/auth/password', session: 'clear', run: (r) => api.changePassword(r.user(), r.body) },
     { method: 'GET', path: '/api/me', run: (r) => api.me(r.user()) },
+    { method: 'POST', path: '/api/me/view-as', run: (r) => api.viewAs(r.token, r.body) },
     { method: 'POST', path: '/api/me/phone', run: (r) => api.requestPhone(r.user(), r.body) },
     { method: 'POST', path: '/api/me/phone/confirm', run: (r) => api.confirmPhone(r.user(), r.body) }
   ];

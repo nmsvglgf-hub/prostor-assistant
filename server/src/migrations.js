@@ -77,7 +77,10 @@ export const MIGRATIONS = [
     const grant = db.prepare('INSERT OR IGNORE INTO role_modules SELECT id, ? FROM roles WHERE id = ?');
     for (const r of ['agent', 'consultant', 'rop']) grant.run('fixation', r);
     DEFAULT_ACCESS.fixer.forEach((m) => grant.run(m, 'fixer'));
-  }
+  },
+
+  // 12. Разработчик смотрит платформу глазами другой роли: роль просмотра хранится в сессии
+  (db) => { if (!hasColumn(db, 'sessions', 'view_as')) db.exec('ALTER TABLE sessions ADD COLUMN view_as TEXT'); }
 ];
 
 export function migrate(db) {

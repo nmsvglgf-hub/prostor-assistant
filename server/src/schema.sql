@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS login_locks (
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,              -- храним sha256 токена, сам токен только в cookie
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  expires_at INTEGER NOT NULL
+  expires_at INTEGER NOT NULL,
+  view_as TEXT                              -- разработчик смотрит платформу глазами этой роли (NULL — своими)
 );
 CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires_at);
 
