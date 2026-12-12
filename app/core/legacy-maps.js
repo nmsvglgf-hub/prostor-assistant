@@ -8,7 +8,7 @@ const CSS = `
 .pa-gl{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:0;background:transparent}
 .pa-gl-on .leaflet-pane,.pa-gl-on .leaflet-control-container{pointer-events:none}
 .pa-gl-on .leaflet-marker-icon,.pa-gl-on .leaflet-popup,.pa-gl-on .leaflet-control,.pa-gl-on .leaflet-interactive{pointer-events:auto}
-.pa-gl-on .leaflet-control-zoom,.pa-gl-on .leaflet-control-attribution{display:none}`;
+.pa-gl-on .leaflet-control-zoom,.pa-gl-on .leaflet-control-attribution,.pa-gl-on .leaflet-base-pane{display:none}`;
 // Масштаб Leaflet (плитки 256 px) на единицу больше, чем у MapLibre (512 px)
 const Z = 1;
 
@@ -48,7 +48,8 @@ export function installMaps(d) {
       fromGl = true;
       try {
         if (!moving) { moving = true; z0 = map.getZoom(); map._stop?.(); map._moveStart(true, false); }
-        map._move(L.latLng(lat, lng), zoom + Z);
+        // pinch — как щипок Leaflet: событие zoom и при чистом сдвиге, по нему метки и окна встают на место
+        map._move(L.latLng(lat, lng), zoom + Z, { pinch: true });
         if (end) { moving = false; map._moveEnd(map.getZoom() !== z0); }
       } finally { fromGl = false; }
     };
@@ -85,9 +86,10 @@ export function installMaps(d) {
         Object.assign(v, { onView, onClick: () => map.closePopup() });
         v.limits(map.getMinZoom() - Z, map.getMaxZoom() - Z);
         el.classList.add('pa-gl-on');
-        // Жесты — у окна (свои жесты сборки над метками дублировали бы их); плитки сборки под ним не нужны
+        // Жесты — у окна (свои жесты сборки над метками дублировали бы их)
         ['dragging', 'scrollWheelZoom', 'doubleClickZoom', 'touchZoom', 'boxZoom'].forEach((k) => map[k]?.disable());
-        const noTiles = (l) => { if (l instanceof L.GridLayer) map.removeLayer(l); };
+        // Плитки и своя нарисованная подложка сборки (панель base: метро, дороги, парки) — иначе лежат поверх и не едут за окном
+        const noTiles = (l) => { if (l instanceof L.GridLayer || l.options?.pane === 'base') map.removeLayer(l); };
         map.eachLayer(noTiles);
         map.on('layeradd', (e) => noTiles(e.layer));
         theme(); sync();
