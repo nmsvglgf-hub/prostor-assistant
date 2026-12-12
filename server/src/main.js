@@ -6,6 +6,7 @@ import { scheduleBackups } from './backup.js';
 import { scheduleErz } from './erz-sync.js';
 import { TOUR_SHEET_CSV, TOUR_SHEET_INDEX, MANAGERS_CSV, sheetIndex, tourSheetCsv } from './modules/tours.js';
 import { DUTY_SHEET_CSV } from './modules/duty.js';
+import { KV_SHEET_CSV } from './modules/commission.js';
 
 const core = openCore();
 scheduleBackups(core, process.env.PA_BACKUP_DIR || fileURLToPath(new URL('../.data/backups/', import.meta.url)), +process.env.PA_BACKUP_KEEP || 14);
@@ -28,6 +29,12 @@ setInterval(syncTours, 60 * 60 * 1000).unref();
 // Менеджеры застройщиков для туров — лист «Контакты застройщиков», раз в час
 const syncManagers = () => get(MANAGERS_CSV).then((t) => core.syncManagers(t)).catch((e) => console.error('Менеджеры застройщиков, Google-таблица:', e.message));
 syncManagers();
+// КВ застройщиков: пока нет ссылки на Google-таблицу — цифры из server/kv.csv (commission.js); есть ссылка — раз в час
+if (KV_SHEET_CSV) {
+  const syncKv = () => get(KV_SHEET_CSV).then((t) => core.syncCommission(t)).catch((e) => console.error('КВ застройщиков, Google-таблица:', e.message));
+  syncKv();
+  setInterval(syncKv, 60 * 60 * 1000).unref();
+}
 setInterval(syncManagers, 60 * 60 * 1000).unref();
 // Дежурства для главной: таблицу правят руками перед субботой — сверяемся чаще, раз в 15 минут
 const syncDuty = () => get(DUTY_SHEET_CSV).then((t) => core.syncDuty(t)).catch((e) => console.error('Дежурства, Google-таблица:', e.message));

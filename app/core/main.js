@@ -245,6 +245,7 @@ async function start(me) {
     history[replace ? 'replaceState' : 'pushState']({ pa: (history.state?.pa || 0) + (replace ? 0 : 1) }, '', '/' + id);
     show(id);
   }
+  window.paGo = (id) => go(id); // переход из встроенных окон (карта → «КВ застройщиков»)
   let popAt = 0;
   addEventListener('popstate', () => { popAt = Date.now(); show(pathId()); });
   const kartaWin = () => fullViews.get('karta')?.el.querySelector('iframe')?.contentWindow;

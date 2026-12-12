@@ -9,6 +9,9 @@
   // Р-158: «Корпус 2», но названия корпусов словами (ЛСР: «ЗИЛАРТ СПАРК (Дом 21)») — без слова «Корпус»
   const bLbl = (b) => (/^\d/.test(String(b)) || b === '—' ? 'Корпус ' + b : String(b));
   // Р-129: список ЖК с фидами читается и при открытии — новые фиды появляются без пересборки карты.
+  // КВ застройщиков по ЖК ({ номер ЖК: «5%» }) — только тем, у кого открыт раздел КВ (иначе сервер ответит 403 → пусто)
+  let KV = {};
+  fetch('/api/commission/zk', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : {})).then((x) => { KV = x || {}; }).catch(() => {});
   fetch('feeds/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).then((a) => a.forEach((x) => IDS.add(x))).catch(() => {});
   if (typeof openPage !== 'function') return;
   // Р-128: в полноэкранном режиме ассистента (?fs=1) слева сверху — его кнопка «←»; сдвигаем шапку карты, чтобы не перекрыть логотип.
@@ -944,6 +947,7 @@
     '.nc-note{margin:0;font-size:12px;color:var(--muted)}',
     '.nc-terms{display:grid;gap:6px}.nc-term{background:var(--soft);border-radius:14px;padding:8px 11px;display:grid;gap:5px}.nc-term b{font-size:12px;color:var(--muted);font-weight:600}',
     '.nc-term div{display:flex;flex-wrap:wrap;gap:4px}.nc-term span{background:var(--panel);border-radius:8px;padding:2px 8px;font-size:13px}',
+    'a.nc-ag{text-decoration:none}a.nc-ag:hover{filter:brightness(.97)}',
     '.nc-ag{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--orange);background:var(--warn-soft);color:var(--warn);border-radius:14px;padding:8px 12px;font-weight:700;font-size:13.5px}',
     '.card.nc .card-foot{margin:6px 0 0;padding:12px 18px calc(16px + env(safe-area-inset-bottom,0px));display:flex;gap:8px}.card.nc .card-foot .pri{flex:1}.card.nc .card-foot a.btn{height:38px;text-decoration:none}',
     '@media (max-width:640px){.card.nc{width:auto;border-radius:22px 22px 0 0}}',
@@ -1069,7 +1073,9 @@
         + (rows.length ? '<ul class="nc-rooms">' + rows.map(([k, v, sub]) => '<li class="' + (act.has(k) ? 'on' : '') + '"><span>' + esc(label(k)) + '</span><b>' + price(v) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</li>').join('') + '</ul>'
           : '<p class="nc-note">Цены по комнатности не указаны.</p>') + '</section>'
       + (terms.length ? '<section class="nc-sec"><div class="nc-sh"><h3>Условия</h3></div><div class="nc-terms">' + terms.map(([k, v]) => '<div class="nc-term"><b>' + k + '</b><div>' + v + '</div></div>').join('') + '</div></section>' : '')
-      + (typeof showFee !== 'undefined' && showFee && it.fee ? '<div class="nc-ag"><span>Выгода агента</span><span>' + esc(it.fee) + '</span></div>' : '')
+      + (typeof showFee !== 'undefined' && showFee && (KV[it.i] || it.fee) ? (KV[it.i]
+        ? '<a class="nc-ag" href="/commission" data-kv="' + it.i + '"><span>КВ застройщика</span><span>' + esc(KV[it.i]) + ' · в таблицу →</span></a>'
+        : '<div class="nc-ag"><span>Выгода агента</span><span>' + esc(it.fee) + '</span></div>') : '')
       + '</div><div class="card-foot"><button class="btn pri wide" type="button" id="openPage">Страница ЖК →</button>'
       + (site ? '<a class="btn" href="' + esc(site) + '" target="_blank" rel="noopener">Сайт ↗</a>' : '') + '</div>';
     if (!same) c.scrollTop = 0;
@@ -1081,6 +1087,14 @@
     c.querySelector('.nc-full').onclick = (e) => { e.stopPropagation(); viewer(G.list.slice(), G.i); };
     c.querySelector('#cardX').onclick = closeCard;
     c.querySelector('#openPage').onclick = (e) => { e.stopPropagation(); openZkTab(it); };
+    // КВ → строка этого ЖК в разделе «КВ застройщиков» (commission/index.js читает 'pa.kv'); в оболочке — без перезагрузки
+    const kvA = c.querySelector('[data-kv]');
+    if (kvA) kvA.onclick = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      try { sessionStorage.setItem('pa.kv', kvA.dataset.kv); } catch (_) {}
+      try { if (window.top.paGo) return window.top.paGo('commission'); } catch (_) {}
+      window.top.location.assign('/commission');
+    };
     // Р-126: страница ЖК открывается нажатием на любое место карточки (кроме «×», кнопок и ссылок); Р-140 — в новой вкладке.
     c.onclick = (e) => { if (e.target.closest('#cardX, a, button:not(#openPage)')) return; if (getSelection && String(getSelection()).length) return; openZkTab(it); };
   }

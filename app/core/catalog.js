@@ -38,7 +38,7 @@ export const MODULES = [
   { id: 'fixation', title: 'Фиксация клиентов', group: 'main' },
   { id: 'fixation-desk', title: 'Заявки на фиксацию', group: 'main' },
   { id: 'calculator', title: 'Ипотечный калькулятор', group: 'main' }, // свой раздел: app/modules/calculator (расчёт — core/mortgage.js)
-  { id: 'commission', title: 'КВ застройщиков', group: 'main', legacy: 'commission' },
+  { id: 'commission', title: 'КВ застройщиков', group: 'main' }, // свой раздел: app/modules/commission (цифры — server/kv.csv, контакты — лист менеджеров)
   { id: 'dev-contacts', title: 'Контакты застройщиков', group: 'main', legacy: 'dev-contacts' },
   { id: 'stats', title: 'Статистика продаж', group: 'main', legacy: 'stats' },
   { id: 'deals', title: 'Подтверждённые сделки', group: 'main', legacy: 'deals' },
@@ -73,7 +73,7 @@ const AGENT = ['dashboard', 'studio', 'promo', 'tours', 'dev-contacts', 'stats',
 export const DEFAULT_ACCESS = {
   agent: [...AGENT, 'karta', 'fixation'], // карта новостроек агентам — решение владельца 2026-12-09
   consultant: [...AGENT, 'consult-dash', 'fixation'],
-  rop: [...MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id), 'calculator', 'erz', 'fixation'], // калькулятор и рейтинг были у РОПа разделами сборки
+  rop: [...MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id), 'calculator', 'erz', 'commission', 'fixation'], // калькулятор, рейтинг и КВ были у РОПа разделами сборки
   aup: ['dashboard', 'tours'],
   fixer: ['dashboard', 'fixation-desk']
 };

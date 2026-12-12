@@ -20,6 +20,7 @@
 | [Фиксация клиентов](../app/modules/fixation/index.js) | [fixations](#fixations) — заявка, свои заявки | Раздел `fixation`; застройщики и ЖК — из `karta/data/karta.json` | [fixations.test.js](../server/test/fixations.test.js); UI — окно заявки, плашка «Уникален до» |
 | [Заявки на фиксацию](../app/modules/fixation-desk/index.js) | [fixations](#fixations) — все заявки, ответ | Раздел `fixation-desk` (роль «Фиксатор») | [fixations.test.js](../server/test/fixations.test.js); UI — ответ, файл |
 | [Фиксация клиентов](../app/modules/fixation-control/index.js) — вкладка центра управления | [access](#access) — те же галочки `fixation` / `fixation-desk` | Владелец | [core.test.js](../server/test/core.test.js) |
+| [КВ застройщиков](../app/modules/commission/index.js) | [commission](#commission) — `/api/commission`; «Зафиксировать» → [фиксация](../app/modules/fixation/index.js) (`sessionStorage` `pa.fix`); карточка ЖК на карте → сюда (`pa.kv`, `window.paGo`) | Раздел `commission`; фото ЖК — `karta/img` и с этим разделом | [commission.test.js](../server/test/commission.test.js) |
 | [Брокер-туры](../app/modules/tours/index.js) | [Цепочка тура](../app/modules/tours/README.md) → [tours](#tours) | Организаторы создают; сотрудники записываются | [tours.test.js](../server/test/tours.test.js) |
 | [Ипотечный калькулятор](../app/modules/calculator/index.js) | [Формулы и связи](../app/modules/calculator/README.md) → расчёт [mortgage.js](../app/core/mortgage.js) в ядре | Без сервера; условия в localStorage браузера | [mortgage.test.js](../server/test/mortgage.test.js) — сверка с calcus.ru, правила семейной |
 | [Студия 3.0](../app/modules/studio/index.js) | [Карта студии](../app/modules/studio/README.md) → анкета/модель/движок | Проект в IndexedDB браузера, серверного сохранения нет | UI: сохранение, PNG, ZIP; [structure.test.js](../server/test/structure.test.js) проверяет подключение |
@@ -75,7 +76,7 @@
 
 [tours.js](../server/src/modules/tours.js) ← [экран и цепочка тура](../app/modules/tours/README.md).
 - API: `GET/POST /api/tours`, `PATCH /api/tours/:id`, `POST/DELETE /api/tours/:id/signup`, `PUT /api/tours/:id/attendance/:user`.
-- Следом: ctx.need/tx/audit/cipher/now → `tours`, `tour_signups`, чтение `users`. ЖК тура — `tours.zks` (номера ЖК карты через запятую, до 5 за поездку; у туров из плана — по названию каждой части «А + Б»), список ЖК читается из `karta/data/karta.json`; ответственный — `responsible_id`: консультант или имя из `TOUR_RESPONSIBLE`, его телефон видят все. Фото ЖК карты (`karta/img|gal|media/`) [http.js](../server/src/http.js) отдаёт и с доступом к турам. Google-план и листы туров (участники → `tour_people`) подтягивает [main.js](../server/src/main.js) → `syncTours`, `syncTourLists` при запуске и раз в час; там же `syncManagers` — лист «Контакты менеджеров застройщиков» (его читает раздел сборки «Контакты застройщиков»), в памяти процесса: к каждому ЖК тура в ответе `managers` — лучший менеджер по звёздам в графе «Оценка» (пока там слова), затем по оценке, телефону и свежести.
+- Следом: ctx.need/tx/audit/cipher/now → `tours`, `tour_signups`, чтение `users`. ЖК тура — `tours.zks` (номера ЖК карты через запятую, до 5 за поездку; у туров из плана — по названию каждой части «А + Б»), список ЖК читается из `karta/data/karta.json` (общий слой [developers.js](../server/src/developers.js)); ответственный — `responsible_id`: консультант или имя из `TOUR_RESPONSIBLE`, его телефон видят все. Фото ЖК карты (`karta/img|gal|media/`) [http.js](../server/src/http.js) отдаёт и с доступом к турам. Google-план и листы туров (участники → `tour_people`) подтягивает [main.js](../server/src/main.js) → `syncTours`, `syncTourLists` при запуске и раз в час; там же `syncManagers` — лист «Контакты менеджеров застройщиков» (его читает раздел сборки «Контакты застройщиков»), в памяти процесса (`ctx.managers`, разбор и подбор — developers.js, их же читает [commission](#commission)): к каждому ЖК тура в ответе `managers` — лучший менеджер по звёздам в графе «Оценка» (пока там слова), затем по оценке, телефону и свежести.
 - Связанные изменения: телефон из [профиля](../app/modules/profile/index.js); роль и галочки из [access](#access).
 - Обратная связь: ответ `/api/tours` читает и [главная](../app/modules/dashboard/index.js) (`going`, `sheet`, `mine`, `free`, `canManage`) — при смене полей проверить её.
 - Проверка: [tours.test.js](../server/test/tours.test.js); схема/миграции — также [structure.test.js](../server/test/structure.test.js).
@@ -126,9 +127,17 @@
 - Ответ пишет одна функция `settle` (`source`: `manual` | `api`) — точка подключения ответов застройщиков по API.
 - Проверка: [fixations.test.js](../server/test/fixations.test.js).
 
+### commission
+
+[commission.js](../server/src/modules/commission.js) ← [экран КВ](../app/modules/commission/index.js) и карточка ЖК карты ([feeds.js](../app/modules/karta/feeds.js) → `/api/commission/zk`).
+- API: `GET /api/commission` (застройщики → ЖК: КВ одной цифрой, условия, ЖК карты, до 3 менеджеров), `GET /api/commission/zk` ({ номер ЖК: КВ }); оба — раздел `commission`.
+- Следом: ctx.need, `ctx.managers` (лист менеджеров, обновляется раз в час — новые контакты появляются сами), ЖК карты — [developers.js](../server/src/developers.js). Цифры — [server/kv.csv](../server/kv.csv) (выгрузка таблицы ТрендАгента из сборки на 2026-12-01); появится Google-таблица — ссылку в `KV_SHEET_CSV`, [main.js](../server/src/main.js) заберёт её раз в час (`syncCommission`).
+- ЖК карты ищется по названию сначала у того же застройщика, у чужого — только точное совпадение.
+- Проверка: [commission.test.js](../server/test/commission.test.js).
+
 ## Legacy
 
-Старые студии, КВ, контакты, статистика, сделки, аренда, дежурства, рейтинг,
+Старые студии, контакты, статистика, сделки, аренда, дежурства, рейтинг,
 бриф, рассрочки, без ПВ, консультации и источники — строки `legacy` в [catalog.js](../app/core/catalog.js).
 Путь: каталог → [оболочка](../app/core/main.js) → [legacy.js](../app/core/legacy.js) → готовая сборка `app/legacy/`.
 Допуск: ядро + [http.js](../server/src/http.js); связи отдельных файлов данных с разделами — `LEGACY_DATA` в каталоге.

@@ -1,6 +1,7 @@
 // Фиксация клиентов — экран агента: окно «Отправить на фиксацию» (клиент, телефон, застройщик и ЖК из карты новостроек,
 // тип, бюджет, примечание) и свои заявки за всё время с ответом фиксатора: «Уникален до …», комментарий, файл.
 // Сервер — server/src/modules/fixations.js; фиксатор отвечает в разделе fixation-desk.
+// Из «КВ застройщиков» приходят с готовым ЖК: sessionStorage 'pa.fix' = { developer, zk } → окно заявки уже заполнено.
 import { api, esc, when, say, busy } from '../../core/ui.js';
 import { enterWhen } from '../../core/drops.js';
 
@@ -94,7 +95,7 @@ export default {
         : `<div class="empty">${list.length ? 'Ничего не нашлось.' : 'Заявок пока нет. Нажмите «Отправить на фиксацию».'}</div>`;
     }
 
-    async function openForm() {
+    async function openForm(pre) {
       options ||= await api('/api/fixations/options');
       const dlg = document.createElement('dialog');
       dlg.className = 'pa-ask fx-dlg';
@@ -112,6 +113,7 @@ export default {
       f.zk.addEventListener('change', () => {
         if (!f.developer.value) { const d = options.developers.find((x) => x.zk.includes(f.zk.value)); if (d) { f.developer.value = d.name; zks(); } }
       });
+      if (pre) { f.developer.value = pre.developer || ''; f.zk.value = pre.zk || ''; } // пришли из «КВ застройщиков» с ЖК
       zks();
       dlg.addEventListener('keydown', (e) => e.stopPropagation());
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
@@ -140,5 +142,9 @@ export default {
     });
     $('[data-q]').addEventListener('input', draw);
     enterWhen(root.firstElementChild, api('/api/fixations').then((l) => { list = l; draw(); }).catch((err) => say(msg, err)));
+    // «Зафиксировать» в КВ застройщиков: сразу окно заявки с этим застройщиком и ЖК (commission/index.js кладёт 'pa.fix')
+    let pre = null;
+    try { pre = JSON.parse(sessionStorage.getItem('pa.fix') || 'null'); sessionStorage.removeItem('pa.fix'); } catch {}
+    if (pre) openForm(pre).catch((err) => say(msg, err));
   }
 };
