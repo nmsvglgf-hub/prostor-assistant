@@ -200,6 +200,7 @@ export function installDevContacts(d) {
   const car = { i: 0, paused: false }; // карусель топа: слайд и пауза переживают перерисовку
   d.head.append(Object.assign(d.createElement('style'), { textContent: CSS }));
 
+  const isContacts = () => w.location.hash.slice(1).split(/[/?]/)[0] === 'dev-contacts';
   const load = () => (loading ||= api('/api/dev-contacts').then((v) => { data = v; at = Date.now(); }).finally(() => { loading = null; }));
   const draw = (box) => { box.innerHTML = tiles(data, open, car); };
   const calm = () => w.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -216,19 +217,27 @@ export function installDevContacts(d) {
   // Блоки встают прямо перед карточкой со списком контактов (.dc-groups); плитки сборки (section.ig перед ней —
   // у ролей, которым сборка их показывает) прячутся, когда свои загрузились
   const place = () => {
-    const card = d.querySelector('main.content .dc-groups')?.closest('main.content > div > *');
-    if (!card || off) return;
-    const prev = card.previousElementSibling, orig = prev?.matches('section.ig:not(.pa-dc)') ? prev : null;
-    let box = (orig || card).previousElementSibling?.classList.contains('pa-dc') ? (orig || card).previousElementSibling : null;
-    if (box && Date.now() - at < 60000) return;
+    // Только раздел «Контакты застройщиков»: класс списка .dc-groups сборка использует и в «Сделках», «Аренде», «Дежурствах»
+    const card = isContacts() ? d.querySelector('main.content .dc-groups')?.closest('main.content > div > *') : null;
+    const prev = card?.previousElementSibling, orig = prev?.matches('section.ig:not(.pa-dc)') ? prev : null;
+    const anchor = orig || card;
+    // Сборка открывает все разделы в одном окне и переиспользует обёртку страницы: свои блоки и пометку плиток
+    // вне «Контактов» убираем — иначе они остаются в «Сделках», «Дежурствах»…
+    d.querySelectorAll('section.pa-dc').forEach((b) => { if (!anchor || off || b.nextElementSibling !== anchor) b.remove(); });
+    d.querySelectorAll('.pa-dc-ok').forEach((s) => { if (s !== orig) s.classList.remove('pa-dc-ok'); });
+    if (!anchor || off) return;
+    let box = anchor.previousElementSibling?.classList.contains('pa-dc') ? anchor.previousElementSibling : null;
+    const fresh = Date.now() - at < 60000;
+    if (box && fresh) return;
     if (!box) {
       box = d.createElement('section');
       box.className = 'ig pa-dc';
       box.setAttribute('aria-label', 'Контакты: выгодно, мои фиксации, топ КВ');
-      (orig || card).before(box);
+      anchor.before(box);
     }
-    if (data) draw(box);
-    if (Date.now() - at >= 60000) load().then(() => { orig?.classList.add('pa-dc-ok'); draw(box); }, () => { off = true; box.remove(); });
+    if (data) { orig?.classList.add('pa-dc-ok'); draw(box); }
+    // Пока грузилось, могли уйти в другой раздел: блоки уже сняты — плитки чужой страницы не прячем
+    if (!fresh) load().then(() => { if (box.isConnected) { orig?.classList.add('pa-dc-ok'); draw(box); } }, () => { off = true; box.remove(); });
   };
 
   d.addEventListener('click', async (e) => {
@@ -249,7 +258,7 @@ export function installDevContacts(d) {
 
   // Сборка перерисовывает раздел сама (смена раздела, «Обновить») — ставим блоки заново
   let queued = false;
-  new w.MutationObserver(() => { if (!queued) { queued = true; w.requestAnimationFrame(() => { queued = false; place(); filterGroups(d); }); } }).observe(d.body, { childList: true, subtree: true });
+  new w.MutationObserver(() => { if (!queued) { queued = true; w.requestAnimationFrame(() => { queued = false; place(); if (isContacts()) filterGroups(d); else d.querySelectorAll('.pa-dc-off').forEach((g) => g.classList.remove('pa-dc-off')); }); } }).observe(d.body, { childList: true, subtree: true });
   // Нет фото ЖК — остаётся плашка с буквой
   d.addEventListener('error', (e) => { if (e.target.closest?.('.pa-car__img')) e.target.remove(); }, true);
   // Автолистание: только видимая карусель, не под мышью и не в фокусе, без паузы и без «уменьшения движения»
