@@ -6,6 +6,7 @@
 import { MODULES, REMOVED_LEGACY } from './catalog.js';
 import { watchClicks } from './track.js';
 import { installDrops } from './drops.js';
+import { installDevContacts } from './legacy-dev-contacts.js';
 
 // Своё меню и верхнюю панель сборки прячем: навигация, роль и профиль — в оболочке
 const HIDE = '.shell>.nav,.shell>.main>.topbar{display:none!important}.shell{display:block!important;grid-template-columns:1fr!important}.shell>.main{margin:0!important;padding-left:0!important;max-width:none!important}';
@@ -32,6 +33,7 @@ export function legacyFrame(role, route, active, go) {
     d.head.append(Object.assign(d.createElement('style'), { textContent: HIDE }));
     watchClicks(d, active);
     installDrops(d);
+    installDevContacts(d); // свои верхние блоки «Контактов застройщиков»
     // Переход по ссылке внутри сборки в другой раздел → маршрут оболочки (там проверка допуска).
     // Только после клика: свои перенаправления сборки и смену раздела оболочкой не трогаем.
     let clicked = 0;

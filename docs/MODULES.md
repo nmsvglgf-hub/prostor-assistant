@@ -139,7 +139,7 @@
 
 ### dev-contacts
 
-[dev-contacts.js](../server/src/modules/dev-contacts.js) — верхние блоки раздела «Контакты застройщиков» (сам раздел пока из [сборки](#legacy); экрана блоков ещё нет).
+[dev-contacts.js](../server/src/modules/dev-contacts.js) — верхние блоки раздела «Контакты застройщиков» (сам раздел из [сборки](#legacy)). Экран — [legacy-dev-contacts.js](../app/core/legacy-dev-contacts.js): [legacy.js](../app/core/legacy.js) ставит его в окно сборки, он прячет её плитки `section.ig` перед списком `.dc-groups` и рисует свои на их месте (без доступа или при ошибке остаются плитки сборки); ЖК → карта (`pa.karta.open`, `paGo`), «Зафиксировать» → `paGo('fixation')`.
 - API: `GET /api/dev-contacts` — `hot` (ЖК «Выгодно» из `karta_edits` с КВ и менеджерами), `fixations` (свои открытые заявки: new, work, unique до неистёкшей даты — с менеджером ЖК), `top` (топ КВ), `canEditTop`, редактору ещё `kvOptions`; `PUT /api/dev-contacts/top` `{ zks: [номера ЖК] }` — до 10, только владелец и роль с seesAll. Оба — раздел `dev-contacts`.
 - Следом: ctx.need/role/all/tx/audit, `ctx.managers`, `ctx.kvByZk` ([commission](#commission)), ЖК карты — [developers.js](../server/src/developers.js); пишет только `kv_top`, читает `karta_edits`, `fixations`.
 - Проверка: [dev-contacts.test.js](../server/test/dev-contacts.test.js).
