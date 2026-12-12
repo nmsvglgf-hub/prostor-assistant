@@ -38,7 +38,14 @@
   gl.on('movestart', (e) => { if (e.originalEvent) driving = true; });
   gl.on('move', () => { if (driving) send(false); });
   gl.on('moveend', () => { if (driving) { driving = false; send(true); } });
-  m.on('click', () => window.onClick?.());
+  // Метки сборки лежат над картой, но указатель пропускают: клик и наведение — по точке (legacy-maps.js ищет под ней метку)
+  gl.on('click', (e) => window.onClick?.(e.point.x, e.point.y));
+  let hoverQ = null;
+  gl.on('mousemove', (e) => {
+    if (!hoverQ) requestAnimationFrame(() => { const p = hoverQ; hoverQ = null; if (p) gl.getCanvas().style.cursor = window.onHover?.(p.x, p.y) ? 'pointer' : ''; });
+    hoverQ = e.point;
+  });
+  gl.getCanvas().addEventListener('mouseleave', () => { hoverQ = null; window.onHover?.(null); });
   // Анимированный переход: кнопки ± (как zoomBy карты) и приближение, начатое картой сборки
   const ease = (to) => { driving = true; gl.easeTo({ ...to, duration: 650, easing: easeOut }); };
   document.querySelector('.zoomb').onclick = (e) => { const b = e.target.closest('button'); if (b) ease({ zoom: Math.round(gl.getZoom()) + +b.dataset.z }); };

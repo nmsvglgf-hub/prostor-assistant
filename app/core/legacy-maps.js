@@ -3,11 +3,12 @@
 // Метки, группы и всплывающие окна — сборки (точек ЖК «Карты новостроек» здесь нет): карта сборки каждый кадр встаёт в вид окна.
 // Подключает legacy.js.
 const ROUTES = ['deals', 'rental'];
-// Пустое место карты сборки пропускает указатель к окну; метки и всплывающие окна — сборки; её кнопки ± заменяют кнопки окна
+// Все жесты (мышь, колесо, палец, щипок) — сразу окну: метки сборки указатель пропускают, клик и наведение на них
+// окно передаёт точкой (pick). Всплывающие окна — сборки; её кнопки ± заменяют кнопки окна
 const CSS = `
 .pa-gl{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:0;background:transparent}
-.pa-gl-on .leaflet-pane,.pa-gl-on .leaflet-control-container{pointer-events:none}
-.pa-gl-on .leaflet-marker-icon,.pa-gl-on .leaflet-popup,.pa-gl-on .leaflet-control,.pa-gl-on .leaflet-interactive{pointer-events:auto}
+.pa-gl-on .leaflet-pane,.pa-gl-on .leaflet-control-container,.pa-gl-on .leaflet-marker-icon,.pa-gl-on .leaflet-interactive{pointer-events:none}
+.pa-gl-on .leaflet-popup,.pa-gl-on .leaflet-control,.pa-gl-on.pa-gl-pick .leaflet-marker-icon{pointer-events:auto}
 .pa-gl-on .leaflet-control-zoom,.pa-gl-on .leaflet-control-attribution,.pa-gl-on .leaflet-base-pane{display:none}`;
 // Масштаб Leaflet (плитки 256 px) на единицу больше, чем у MapLibre (512 px)
 const Z = 1;
@@ -54,39 +55,33 @@ export function installMaps(d) {
       } finally { fromGl = false; }
     };
 
-    // Колесо и перетаскивание, начатые над меткой, достаются карте, а не пропадают
-    // shortcut: касание пальцем над меткой карту не двигает (только мышь и колесо); если будут жалобы с телефонов — пересылать и touch
-    const fwd = (type, e, target) => {
-      const r = f.getBoundingClientRect(), V = f.contentWindow;
-      const init = { bubbles: true, cancelable: true, clientX: e.clientX - r.left, clientY: e.clientY - r.top, screenX: e.screenX, screenY: e.screenY,
-        button: 0, buttons: e.buttons, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey };
-      target.dispatchEvent(type === 'wheel' ? new V.WheelEvent('wheel', { ...init, deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode }) : new V.MouseEvent(type, init));
+    // Метка сборки под точкой окна: на миг возвращаем меткам указатель и спрашиваем документ
+    const pick = (x, y) => {
+      const r = f.getBoundingClientRect(), X = r.left + x, Y = r.top + y;
+      el.classList.add('pa-gl-pick');
+      const t = d.elementFromPoint(X, Y)?.closest('.leaflet-marker-icon');
+      el.classList.remove('pa-gl-pick');
+      return t && { t, X, Y };
     };
-    const canvas = () => f.contentDocument?.querySelector('canvas');
-    let drag = null;
-    el.addEventListener('wheel', (e) => { const c = canvas(); if (c && gl() && e.target.closest('.leaflet-marker-icon')) { e.preventDefault(); fwd('wheel', e, c); } }, { passive: false });
-    el.addEventListener('mousedown', (e) => {
-      const c = canvas();
-      if (!c || !gl() || e.button !== 0 || !e.target.closest('.leaflet-marker-icon')) return;
-      drag = { x: e.clientX, y: e.clientY, moved: false };
-      fwd('mousedown', e, c);
-    });
-    d.addEventListener('mousemove', (e) => {
-      if (!drag) return;
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 3) drag.moved = true;
-      fwd('mousemove', e, f.contentDocument);
-    });
-    d.addEventListener('mouseup', (e) => { if (drag) { fwd('mouseup', e, f.contentDocument); if (!drag.moved) drag = null; } });
-    // Метку тащили — это не клик по ней
-    d.addEventListener('click', (e) => { if (drag) { if (drag.moved) { e.stopPropagation(); e.preventDefault(); } drag = null; } }, true);
+    const fire = (type, h) => h.t.dispatchEvent(new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: h.X, clientY: h.Y, view: w }));
+    // Клик: по метке — её действие в сборке (окно ЖК, приближение к группе), по пустому месту — закрыть окно
+    const onClick = (x, y) => { const h = pick(x, y); if (h) fire('click', h); else map.closePopup(); };
+    // Наведение: подсказка метки сборки; true — под указателем метка (окно ставит курсор-руку)
+    let hover = null;
+    const onHover = (x, y) => {
+      const h = x == null ? null : pick(x, y);
+      if (h?.t !== hover?.t) { if (hover) fire('mouseout', hover); if (h) fire('mouseover', h); }
+      hover = h;
+      return !!h;
+    };
 
     f.addEventListener('load', () => {
       const go = () => {
         const v = gl();
-        Object.assign(v, { onView, onClick: () => map.closePopup() });
+        Object.assign(v, { onView, onClick, onHover });
         v.limits(map.getMinZoom() - Z, map.getMaxZoom() - Z);
         el.classList.add('pa-gl-on');
-        // Жесты — у окна (свои жесты сборки над метками дублировали бы их)
+        // Жесты — у окна
         ['dragging', 'scrollWheelZoom', 'doubleClickZoom', 'touchZoom', 'boxZoom'].forEach((k) => map[k]?.disable());
         // Плитки и своя нарисованная подложка сборки (панель base: метро, дороги, парки) — иначе лежат поверх и не едут за окном
         const noTiles = (l) => { if (l instanceof L.GridLayer || l.options?.pane === 'base') map.removeLayer(l); };
