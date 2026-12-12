@@ -7,6 +7,8 @@ import { api, esc, errText } from './ui.js';
 
 const CSS = `
 main.content section.ig.pa-dc-ok:not(.pa-dc){display:none!important}
+main.content>div:has(.pa-dc) .page-head .lead{display:none}
+main.content>div:has(.pa-dc) .page-head{margin-bottom:16px}
 .pa-dc.ig{grid-template-columns:repeat(2,minmax(0,1fr))}
 .pa-dc .ig__tile{gap:6px}
 .pa-dc .ig__tile--wide{grid-column:1/-1}
