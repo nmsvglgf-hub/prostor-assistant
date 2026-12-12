@@ -1,11 +1,16 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Подложка карты</title>
-<!-- Карта «Карты новостроек» (karta/basemap.js: стиль, палитра, метро, тема, плавность жестов) под картами разделов сборки —
-     «Подтверждённые сделки», «Аналитика аренды». Жесты принимает это окно, метки сборки legacy-maps.js двигает вслед.
+<title>Карта</title>
+<!-- Карта «Карты новостроек» для разделов сборки «Подтверждённые сделки» и «Аналитика аренды»:
+     karta/basemap.js (стиль, палитра, метро, тема, плавность жестов), стили karta/style.css, кнопки ± и «Метро» —
+     как в app.js/tools.js карты. Точек ЖК карты здесь нет: метки — сборки (legacy-maps.js двигает их вслед).
      Отдельное окно — чтобы скрипты и data-theme карты не смешались со сборкой. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/modules/karta/maplibre-gl.css">
-<style>html,body,#map{margin:0;height:100%;overflow:hidden;background:#f3f1ec}html[data-theme=dark],html[data-theme=dark] body{background:#1b2028}</style>
+<link rel="stylesheet" href="/modules/karta/style.css">
+<style>body{background:transparent}.mapwrap{position:absolute;inset:0}</style>
 <script>
 (function () {
   const h = document.documentElement;
@@ -14,14 +19,18 @@
 </script>
 </head>
 <body>
-<div id="map"></div>
+<div class="mapwrap">
+  <div id="map"></div>
+  <div class="tools" role="group" aria-label="Инструменты"><button type="button" class="tm" id="metroBtn" aria-label="Метро"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 8.5 6l3.5 8 3.5-8L20 18"/><path d="M2.5 18h4M17.5 18h4"/></svg><span>Метро</span></button></div>
+  <div class="zoomb"><button type="button" data-z="1" aria-label="Приблизить" title="Приблизить">+</button><button type="button" data-z="-1" aria-label="Отдалить" title="Отдалить">−</button></div>
+</div>
 <script src="/modules/karta/maplibre-gl.js"></script>
 <script src="/modules/karta/metro-new.js"></script>
 <script src="/modules/karta/basemap.js"></script>
 <script>
 (function () {
   // Жесты (колесо, тачпад, перетаскивание с инерцией, щипок, двойной клик) — настройки kmap из «Карты новостроек».
-  // Окно ведёт: каждый кадр движения отдаёт вид в onView (legacy-maps.js двигает за ним карту сборки с метками).
+  // Окно ведёт: каждый кадр движения отдаёт вид в onView (legacy-maps.js двигает за ним карту сборки с её метками).
   const m = kmap(document.getElementById('map'), { center: [55.74, 37.62], zoom: 9, min: 0, max: 20 });
   const gl = m.gl, easeOut = (t) => 1 - (1 - t) ** 4;
   let driving = false;
@@ -29,11 +38,22 @@
   gl.on('movestart', (e) => { if (e.originalEvent) driving = true; });
   gl.on('move', () => { if (driving) send(false); });
   gl.on('moveend', () => { if (driving) { driving = false; send(true); } });
-  gl.on('click', () => { if (!m.tool) window.onClick?.(); });
+  m.on('click', () => window.onClick?.());
+  // Анимированный переход: кнопки ± (как zoomBy карты) и приближение, начатое картой сборки
+  const ease = (to) => { driving = true; gl.easeTo({ ...to, duration: 650, easing: easeOut }); };
+  document.querySelector('.zoomb').onclick = (e) => { const b = e.target.closest('button'); if (b) ease({ zoom: Math.round(gl.getZoom()) + +b.dataset.z }); };
+  const metroBtn = document.getElementById('metroBtn');
+  const syncMetro = () => {
+    const on = kartaMetroOn();
+    metroBtn.setAttribute('aria-pressed', String(on));
+    metroBtn.title = on ? 'Метро и новые станции на карте — нажмите, чтобы скрыть' : 'Метро скрыто — нажмите, чтобы показать';
+  };
+  metroBtn.onclick = () => { kartaMetro(!kartaMetroOn()); syncMetro(); };
+  syncMetro();
+
   // Вид от карты сборки (фильтры, начальная рамка): без анимации и без отклика обратно
   window.view = (lat, lng, zoom) => { if (!driving) gl.jumpTo({ center: [lng, lat], zoom }); };
-  // Анимированный переход, который начала карта сборки (кнопки ±, клик по группе меток): ведёт окно, как zoomBy карты
-  window.ease = (lat, lng, zoom) => { driving = true; gl.easeTo({ center: [lng, lat], zoom, duration: 650, easing: easeOut }); };
+  window.ease = (lat, lng, zoom) => ease({ center: [lng, lat], zoom });
   window.limits = (min, max) => { gl.setMinZoom(min); gl.setMaxZoom(max); };
   window.theme = (v) => { const t = v === 'dark' ? 'dark' : 'light'; if (document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t; };
   window.basemapReady = true;

@@ -1,23 +1,23 @@
 // Карты разделов сборки «Подтверждённые сделки» и «Аналитика аренды» — карта «Карты новостроек»:
-// под картой Leaflet сборки — окно basemap.html (karta/basemap.js). Жесты и плавность — его (как в «Карте новостроек»),
-// карта сборки с метками, группами и всплывающими окнами каждый кадр встаёт в тот же вид. Подключает legacy.js.
+// под картой Leaflet сборки — окно basemap.html (karta/basemap.js, karta/style.css): подложка, жесты и плавность, кнопки ± и «Метро».
+// Метки, группы и всплывающие окна — сборки (точек ЖК «Карты новостроек» здесь нет): карта сборки каждый кадр встаёт в вид окна.
+// Подключает legacy.js.
 const ROUTES = ['deals', 'rental'];
-// Пустое место карты сборки пропускает указатель к окну подложки; метки, окна и кнопки остаются сборки
+// Пустое место карты сборки пропускает указатель к окну; метки и всплывающие окна — сборки; её кнопки ± заменяют кнопки окна
 const CSS = `
 .pa-gl{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:0;background:transparent}
 .pa-gl-on .leaflet-pane,.pa-gl-on .leaflet-control-container{pointer-events:none}
 .pa-gl-on .leaflet-marker-icon,.pa-gl-on .leaflet-popup,.pa-gl-on .leaflet-control,.pa-gl-on .leaflet-interactive{pointer-events:auto}
-.pa-gl-on .leaflet-control-attribution{display:none}`;
+.pa-gl-on .leaflet-control-zoom,.pa-gl-on .leaflet-control-attribution{display:none}`;
 // Масштаб Leaflet (плитки 256 px) на единицу больше, чем у MapLibre (512 px)
 const Z = 1;
 
 const route = (w) => w.location.hash.slice(1).split(/[/?]/)[0];
-
 export function installMaps(d) {
   const w = d.defaultView;
   d.head.append(Object.assign(d.createElement('style'), { textContent: CSS }));
   const frames = new Set();
-  // Тема сборки (data-pa-theme ставит оболочка) → окна подложки
+  // Тема сборки (data-pa-theme ставит оболочка) → окна карты
   const theme = () => frames.forEach((f) => { try { f.contentWindow.theme?.(d.documentElement.dataset.paTheme); } catch {} });
   new w.MutationObserver(theme).observe(d.documentElement, { attributes: true, attributeFilter: ['data-pa-theme'] });
 
@@ -29,11 +29,11 @@ export function installMaps(d) {
     const gl = () => { try { return f.contentWindow.basemapReady ? f.contentWindow : null; } catch { return null; } };
     map.options.zoomSnap = 0; // промежуточный масштаб — чтобы метки шли за плавным приближением
 
-    // Карта сборки → окно (фильтры, начальная рамка, своя анимация сдвига)
+    // Карта сборки → окно (фильтры, начальная рамка, сдвиг под всплывающее окно)
     let fromGl = false;
     const sync = () => { const v = gl(); if (!v || fromGl) return; const c = map.getCenter(); v.view(c.lat, c.lng, map.getZoom() - Z); };
     map.on('move resize viewreset', sync);
-    // Анимированное приближение сборки (кнопки ±, клик по группе меток, рамка) ведёт окно — с плавностью «Карты новостроек»
+    // Анимированное приближение сборки ведёт окно — с плавностью «Карты новостроек»
     const tryZoom = map._tryAnimatedZoom;
     map._tryAnimatedZoom = function (center, zoom, opt) {
       const v = gl();
@@ -41,7 +41,7 @@ export function installMaps(d) {
       v.ease(center.lat, center.lng, zoom - Z);
       return true;
     };
-    // Окно → карта сборки: каждый кадр движения, в конце — moveend/zoomend (по нему сборка пересобирает группы меток)
+    // Окно → карта сборки: каждый кадр движения, в конце — moveend/zoomend
     // shortcut: _move/_moveStart/_moveEnd — внутренние вызовы Leaflet 1.9 (ими же он ведёт щипок); при обновлении Leaflet в сборке проверить
     let moving = false, z0 = 0;
     const onView = (lat, lng, zoom, end) => {
@@ -82,13 +82,11 @@ export function installMaps(d) {
     f.addEventListener('load', () => {
       const go = () => {
         const v = gl();
-        v.onView = onView;
-        v.onClick = () => map.closePopup();
+        Object.assign(v, { onView, onClick: () => map.closePopup() });
         v.limits(map.getMinZoom() - Z, map.getMaxZoom() - Z);
         el.classList.add('pa-gl-on');
-        // Жесты — у окна; свои жесты сборки над метками дублировали бы их
+        // Жесты — у окна (свои жесты сборки над метками дублировали бы их); плитки сборки под ним не нужны
         ['dragging', 'scrollWheelZoom', 'doubleClickZoom', 'touchZoom', 'boxZoom'].forEach((k) => map[k]?.disable());
-        // Свои плитки сборке больше не нужны: под ней своя карта (до готовности окна — видны её плитки)
         const noTiles = (l) => { if (l instanceof L.GridLayer) map.removeLayer(l); };
         map.eachLayer(noTiles);
         map.on('layeradd', (e) => noTiles(e.layer));
