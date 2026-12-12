@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Подложка карты</title>
-<!-- Подложка «Карты новостроек» (karta/basemap.js: стиль, палитра, метро, тема) под картами разделов сборки —
-     «Подтверждённые сделки», «Аналитика аренды». Окно без своих действий: двигает его legacy-maps.js вслед за картой
-     сборки (view), тему задаёт он же (theme). Отдельное окно — чтобы скрипты и data-theme карты не смешались со сборкой. -->
+<!-- Карта «Карты новостроек» (karta/basemap.js: стиль, палитра, метро, тема, плавность жестов) под картами разделов сборки —
+     «Подтверждённые сделки», «Аналитика аренды». Жесты принимает это окно, метки сборки legacy-maps.js двигает вслед.
+     Отдельное окно — чтобы скрипты и data-theme карты не смешались со сборкой. -->
 <link rel="stylesheet" href="/modules/karta/maplibre-gl.css">
 <style>html,body,#map{margin:0;height:100%;overflow:hidden;background:#f3f1ec}html[data-theme=dark],html[data-theme=dark] body{background:#1b2028}</style>
 <script>
@@ -20,16 +20,21 @@
 <script src="/modules/karta/basemap.js"></script>
 <script>
 (function () {
-  const m = kmap(document.getElementById('map'), { center: [55.74, 37.62], zoom: 9, min: 0, max: 20, wheel: false });
-  const gl = m.gl;
-  // Двигает только карта сборки: свои жесты выключены, границы — как у неё
-  gl.setMaxBounds(null);
-  ['dragPan', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'keyboard', 'touchZoomRotate'].forEach((k) => gl[k].disable());
-  // Масштаб Leaflet (плитки 256 px) на единицу больше, чем у MapLibre (512 px) — пересчёт в legacy-maps.js
-  window.view = (lat, lng, zoom, duration) => {
-    const to = { center: [lng, lat], zoom };
-    if (duration) gl.easeTo({ ...to, duration, easing: (t) => 1 - (1 - t) ** 3 }); else gl.jumpTo(to);
-  };
+  // Жесты (колесо, тачпад, перетаскивание с инерцией, щипок, двойной клик) — настройки kmap из «Карты новостроек».
+  // Окно ведёт: каждый кадр движения отдаёт вид в onView (legacy-maps.js двигает за ним карту сборки с метками).
+  const m = kmap(document.getElementById('map'), { center: [55.74, 37.62], zoom: 9, min: 0, max: 20 });
+  const gl = m.gl, easeOut = (t) => 1 - (1 - t) ** 4;
+  let driving = false;
+  const send = (end) => { const c = gl.getCenter(); window.onView?.(c.lat, c.lng, gl.getZoom(), end); };
+  gl.on('movestart', (e) => { if (e.originalEvent) driving = true; });
+  gl.on('move', () => { if (driving) send(false); });
+  gl.on('moveend', () => { if (driving) { driving = false; send(true); } });
+  gl.on('click', () => { if (!m.tool) window.onClick?.(); });
+  // Вид от карты сборки (фильтры, начальная рамка): без анимации и без отклика обратно
+  window.view = (lat, lng, zoom) => { if (!driving) gl.jumpTo({ center: [lng, lat], zoom }); };
+  // Анимированный переход, который начала карта сборки (кнопки ±, клик по группе меток): ведёт окно, как zoomBy карты
+  window.ease = (lat, lng, zoom) => { driving = true; gl.easeTo({ center: [lng, lat], zoom, duration: 650, easing: easeOut }); };
+  window.limits = (min, max) => { gl.setMinZoom(min); gl.setMaxZoom(max); };
   window.theme = (v) => { const t = v === 'dark' ? 'dark' : 'light'; if (document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t; };
   window.basemapReady = true;
   dispatchEvent(new Event('basemap-ready'));
