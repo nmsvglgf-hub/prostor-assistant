@@ -15,7 +15,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const STYLE = `<style>
 .kv-list{display:grid;gap:16px}
-.kv-dev{display:grid;grid-template-columns:minmax(200px,280px) 1fr;gap:20px;padding:16px}
+.kv-dev{display:grid;grid-template-columns:minmax(200px,240px) 1fr;gap:20px;padding:16px}
 .kv-dev h2{margin:0;font-size:18px;font-weight:600;overflow-wrap:anywhere}
 .kv-pay{font-size:var(--fs-cap);color:var(--fg-muted)}
 .kv-noimg{display:grid;place-items:center;aspect-ratio:16/10;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-size:28px;font-weight:600}
@@ -30,13 +30,14 @@ const STYLE = `<style>
 .kv-zk details p{margin:6px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 .kv-zk[data-slide]{margin:0 -8px;padding-inline:8px}
 .kv-zk[data-slide]:hover,.kv-zk[data-slide]:focus-within{background:color-mix(in srgb,var(--accent-soft) 55%,transparent)}
-.kv-mgr{grid-column:1/-1;display:grid;gap:4px;justify-self:start;max-width:100%;padding:8px 12px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:14px}
-.kv-mgr__h{font-size:var(--fs-cap);font-weight:600}
-.kv-mgr__list{display:grid;gap:2px;color:var(--fg)}
+.kv-mgr{grid-column:1/-1;display:flex;align-items:baseline;gap:2px 14px;justify-self:start;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding:5px 10px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:13px}
+.kv-mgr__h{font-size:var(--fs-cap);font-weight:600;white-space:nowrap}
+.kv-mgr__list{display:contents;color:var(--fg)}
+.kv-mgr__list>span:not(.kv-mgr__none){color:var(--fg);white-space:nowrap}
 .kv-mgr a{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .kv-mgr__none{color:var(--fg-muted)}
 .kv-zk__side{grid-row:span 3}
-@media (max-width:720px){.kv-dev{grid-template-columns:1fr}.kv-zk{grid-template-columns:1fr}.kv-zk__side{grid-row:auto}}
+@media (max-width:720px){.kv-mgr{flex-wrap:wrap}.kv-mgr__list>span:not(.kv-mgr__none){white-space:normal}.kv-dev{grid-template-columns:1fr}.kv-zk{grid-template-columns:1fr}.kv-zk__side{grid-row:auto}}
 </style>`;
 
 // Карусель фото ЖК застройщика (разметка и стили — как у брокер-туров, .tz-car в app.css); листает сама справа налево
@@ -60,8 +61,8 @@ function zkRow(dev, z, canFix, slide) {
     <span class="kv-zk__name"><b>${esc(z.n)}</b><span class="kv-val">${esc(z.kv)}</span>${z.scale ? '<span class="badge badge--mo">Шкала</span>' : ''}</span>
     <span class="kv-zk__side">${canFix ? `<a class="btn btn--ghost btn--sm" href="/fixation" data-fix="${esc(JSON.stringify(fix))}" aria-label="${esc(`Зафиксировать клиента: ${z.n}`)}">Зафиксировать</a>` : ''}</span>
     ${cond ? `<details><summary>Условия<span class="sr-only">: ${esc(z.n)}</span></summary><p>${esc(cond)}</p></details>` : ''}
-    <div class="kv-mgr"><span class="kv-mgr__h">${z.managers.length > 1 ? 'Менеджеры застройщика' : 'Менеджер застройщика'}</span>
-      <span class="kv-mgr__list">${z.managers.length ? z.managers.map((m) => `<span>${esc(m.name)}${m.phone ? ` · <a href="tel:+${esc(m.phone)}">${esc(phone(m.phone))}</a>` : ''}</span>`).join('')
+    <div class="kv-mgr"><span class="kv-mgr__h">${z.managers.length > 1 ? 'Менеджеры:' : 'Менеджер:'}</span>
+      <span class="kv-mgr__list">${z.managers.length ? z.managers.map((m) => `<span>${esc(m.name)}${m.phone ? ` <a href="tel:+${esc(m.phone)}">${esc(phone(m.phone))}</a>` : ''}</span>`).join('')
         : '<span class="kv-mgr__none">Пока нет — появятся из листа контактов менеджеров</span>'}</span></div>
   </li>`;
 }
