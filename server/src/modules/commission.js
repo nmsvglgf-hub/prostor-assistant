@@ -52,6 +52,10 @@ export default function commission(ctx) {
   };
   const contact = (m) => ({ name: m.name, phone: m.phone, project: m.project, rating: m.rating, stars: m.stars, actual: m.actual });
 
+  // { номер ЖК карты: КВ } — и для других разделов через ctx (топ КВ в «Контактах застройщиков»)
+  const kvByZk = () => { const out = {}; for (const r of rows) { const z = zkOf(r); if (z && !out[z.i]) out[z.i] = r.kv; } return out; };
+  ctx.kvByZk = kvByZk;
+
   const api = {
     // Таблица КВ (вызывает main.js): пустой или чужой ответ таблицы известные цифры не стирает
     syncCommission(text) { const next = commissionRows(text); if (next.length) rows = next; return next.length; },
@@ -72,9 +76,7 @@ export default function commission(ctx) {
     // Для карточки ЖК на карте: { номер ЖК карты: КВ }
     commissionByZk(u) {
       ctx.need(u, 'commission');
-      const out = {};
-      for (const r of rows) { const z = zkOf(r); if (z && !out[z.i]) out[z.i] = r.kv; }
-      return out;
+      return kvByZk();
     }
   };
   const routes = [

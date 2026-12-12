@@ -20,10 +20,11 @@ import erz from './modules/erz.js';
 import devFeeds from './modules/dev-feeds.js';
 import fixations from './modules/fixations.js';
 import commission from './modules/commission.js';
+import devContacts from './modules/dev-contacts.js';
 
 export * from './kit.js';
 
-const MODULES = [auth, users, access, activity, tours, presentations, kartaEdits, duty, deals, erz, devFeeds, fixations, commission];
+const MODULES = [auth, users, access, activity, tours, presentations, kartaEdits, duty, deals, erz, devFeeds, fixations, commission, devContacts];
 const CLEAN_STEP_MS = 60 * 60 * 1000;
 
 // emailCodes — подтверждение кодом на корпоративную почту: второй шаг входа и смена телефона.
@@ -64,6 +65,7 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
     managers: [], // менеджеры застройщиков из Google-листа (tours.syncManagers → developers.js); читают туры и КВ
     karta, // фиды застройщиков: { dir, fetch } — подмена папки карты и загрузки в тестах (по умолчанию app/modules/karta)
     kv, // КВ застройщиков: { file } — подмена server/kv.csv в тестах
+    kvByZk: () => ({}), // { номер ЖК карты: КВ } — ставит modules/commission.js, читает dev-contacts.js
     erz, // рейтинг застройщиков: { dir, sync } — подмена папки срезов и сборщика в тестах (по умолчанию erz-sync.js)
 
     // Корпоративная почта: проверка формата и домена

@@ -135,6 +135,14 @@
 - ЖК карты ищется по названию сначала у того же застройщика, у чужого — только точное совпадение.
 - Логотипы застройщиков — статика `app/modules/commission/logos/` (`index.json`: застройщик → сайт, файл, `dark`, `rejected`); собирает [tools/kv-logos.mjs](../tools/kv-logos.mjs) с официальных сайтов, вручную не правятся, кроме флагов после просмотра.
 - Проверка: [commission.test.js](../server/test/commission.test.js), [kv-logos.test.mjs](../tools/kv-logos.test.mjs).
+- `ctx.kvByZk()` — { номер ЖК карты: КВ } для других разделов (топ КВ в [dev-contacts](#dev-contacts)).
+
+### dev-contacts
+
+[dev-contacts.js](../server/src/modules/dev-contacts.js) — верхние блоки раздела «Контакты застройщиков» (сам раздел пока из [сборки](#legacy); экрана блоков ещё нет).
+- API: `GET /api/dev-contacts` — `hot` (ЖК «Выгодно» из `karta_edits` с КВ и менеджерами), `fixations` (свои открытые заявки: new, work, unique до неистёкшей даты — с менеджером ЖК), `top` (топ КВ), `canEditTop`, редактору ещё `kvOptions`; `PUT /api/dev-contacts/top` `{ zks: [номера ЖК] }` — до 10, только владелец и роль с seesAll. Оба — раздел `dev-contacts`.
+- Следом: ctx.need/role/all/tx/audit, `ctx.managers`, `ctx.kvByZk` ([commission](#commission)), ЖК карты — [developers.js](../server/src/developers.js); пишет только `kv_top`, читает `karta_edits`, `fixations`.
+- Проверка: [dev-contacts.test.js](../server/test/dev-contacts.test.js).
 
 ## Legacy
 

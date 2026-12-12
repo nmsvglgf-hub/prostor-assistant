@@ -203,3 +203,11 @@ CREATE TABLE IF NOT EXISTS fixations (
 );
 CREATE INDEX IF NOT EXISTS fixations_agent ON fixations(agent_id, created_at);
 CREATE INDEX IF NOT EXISTS fixations_created ON fixations(created_at);
+
+-- Топ ЖК по КВ в разделе «Контакты застройщиков» (modules/dev-contacts.js): порядок выставляют разработчик и владелец
+CREATE TABLE IF NOT EXISTS kv_top (
+  zk INTEGER PRIMARY KEY,                   -- номер ЖК it.i из karta.json
+  pos INTEGER NOT NULL,
+  updated_by TEXT,
+  updated_at INTEGER NOT NULL
+);
