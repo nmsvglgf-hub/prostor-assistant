@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Подложка карты</title>
+<!-- Подложка «Карты новостроек» (karta/basemap.js: стиль, палитра, метро, тема) под картами разделов сборки —
+     «Подтверждённые сделки», «Аналитика аренды». Окно без своих действий: двигает его legacy-maps.js вслед за картой
+     сборки (view), тему задаёт он же (theme). Отдельное окно — чтобы скрипты и data-theme карты не смешались со сборкой. -->
+<link rel="stylesheet" href="/modules/karta/maplibre-gl.css">
+<style>html,body,#map{margin:0;height:100%;overflow:hidden;background:#f3f1ec}html[data-theme=dark],html[data-theme=dark] body{background:#1b2028}</style>
+<script>
+(function () {
+  const h = document.documentElement;
+  try { h.dataset.theme = JSON.parse(localStorage.getItem('pa.theme')) === 'dark' ? 'dark' : 'light'; } catch { h.dataset.theme = 'light'; }
+})();
+</script>
+</head>
+<body>
+<div id="map"></div>
+<script src="/modules/karta/maplibre-gl.js"></script>
+<script src="/modules/karta/metro-new.js"></script>
+<script src="/modules/karta/basemap.js"></script>
+<script>
+(function () {
+  const m = kmap(document.getElementById('map'), { center: [55.74, 37.62], zoom: 9, min: 0, max: 20, wheel: false });
+  const gl = m.gl;
+  // Двигает только карта сборки: свои жесты выключены, границы — как у неё
+  gl.setMaxBounds(null);
+  ['dragPan', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'keyboard', 'touchZoomRotate'].forEach((k) => gl[k].disable());
+  // Масштаб Leaflet (плитки 256 px) на единицу больше, чем у MapLibre (512 px) — пересчёт в legacy-maps.js
+  window.view = (lat, lng, zoom, duration) => {
+    const to = { center: [lng, lat], zoom };
+    if (duration) gl.easeTo({ ...to, duration, easing: (t) => 1 - (1 - t) ** 3 }); else gl.jumpTo(to);
+  };
+  window.theme = (v) => { const t = v === 'dark' ? 'dark' : 'light'; if (document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t; };
+  window.basemapReady = true;
+  dispatchEvent(new Event('basemap-ready'));
+})();
+</script>
+</body></html>
