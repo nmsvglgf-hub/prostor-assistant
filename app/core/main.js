@@ -41,10 +41,12 @@ async function start(me) {
   claimDevice(me.id);
   const has = (id) => me.modules.includes(id);
   const of = (group) => MODULES.filter((m) => m.group === group && !m.hidden && has(m.id));
-  const work = of('main');
+  // Карта новостроек — отдельной заметной кнопкой над меню (решение владельца 2026-12-13)
+  const karta = of('main').find((m) => m.id === 'karta');
+  const work = of('main').filter((m) => m !== karta);
   const tools = of('tools');
   const admin = [...of('system'), ...(has(CONTROL_ID) ? [{ id: CONTROL_ID, title: 'Центр управления' }] : [])];
-  const first = [...work, ...tools, ...admin][0]?.id || 'profile';
+  const first = [...work, ...(karta ? [karta] : []), ...tools, ...admin][0]?.id || 'profile';
   const pathId = () => location.pathname.slice(1).replace(/\/$/, '');
   const asked = pathId();
   // Пароль выдан системой — сначала профиль со сменой пароля (по ссылкам внутри можно уйти, при новой загрузке спросим снова)
@@ -76,6 +78,7 @@ async function start(me) {
         </div>
         <div class="nav__product"><span class="nav__product-dot" aria-hidden="true"></span><div><b>Ассистент по новостройкам</b>Рабочее пространство</div></div>
       </div>
+      ${karta ? `<div class="nav__group nav__group--feature">${item(karta).replace('class="nav__item"', 'class="nav__item nav__item--feature"')}</div>` : ''}
       ${work.length ? `<div class="nav__group">${work.map(item).join('')}</div>` : ''}
       ${toolsBlock}
       ${adminBlock}
