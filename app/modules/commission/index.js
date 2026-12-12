@@ -8,6 +8,7 @@ const SEARCH = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" v
 const PAUSE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
 const PLAY = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 19 12 7 20 7 4"/></svg>';
 const MAX_SLIDES = 8;
+const slides = (dev) => dev.zks.filter((z) => z.zk).slice(0, MAX_SLIDES); // ЖК в карусели застройщика (с фото карты)
 const cover = (i) => `/modules/karta/img/${encodeURIComponent(i)}.jpg`;
 const phone = (p) => p?.length === 11 ? `+7 ${p.slice(1, 4)} ${p.slice(4, 7)}-${p.slice(7, 9)}-${p.slice(9)}` : p || '';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,15 +28,20 @@ const STYLE = `<style>
 .kv-zk details{font-size:14px;color:var(--fg-muted)}
 .kv-zk summary{cursor:pointer;width:max-content;max-width:100%}
 .kv-zk details p{margin:6px 0 0;white-space:pre-line;overflow-wrap:anywhere}
-.kv-mgr{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
-.kv-mgr a{color:var(--accent);font-variant-numeric:tabular-nums}
+.kv-zk[data-slide]{margin:0 -8px;padding-inline:8px}
+.kv-zk[data-slide]:hover,.kv-zk[data-slide]:focus-within{background:color-mix(in srgb,var(--accent-soft) 55%,transparent)}
+.kv-mgr{grid-column:1/-1;display:grid;gap:4px;justify-self:start;max-width:100%;padding:8px 12px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:14px}
+.kv-mgr__h{font-size:var(--fs-cap);font-weight:600}
+.kv-mgr__list{display:grid;gap:2px;color:var(--fg)}
+.kv-mgr a{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kv-mgr__none{color:var(--fg-muted)}
 .kv-zk__side{grid-row:span 3}
 @media (max-width:720px){.kv-dev{grid-template-columns:1fr}.kv-zk{grid-template-columns:1fr}.kv-zk__side{grid-row:auto}}
 </style>`;
 
 // Карусель фото ЖК застройщика (разметка и стили — как у брокер-туров, .tz-car в app.css); листает сама справа налево
 function carousel(dev) {
-  const list = dev.zks.filter((z) => z.zk).slice(0, MAX_SLIDES);
+  const list = slides(dev);
   if (!list.length) return `<div class="kv-noimg" aria-hidden="true">${esc(dev.name.trim()[0] || '—')}</div>`;
   const slide = (z, clone) => `<div class="tz-car__slide"${clone ? ' aria-hidden="true"' : ''}>
       <span class="tz-car__img"><img src="${esc(cover(z.zk.i))}" alt="${clone ? '' : esc(z.n)}" loading="lazy" decoding="async"></span>
@@ -47,15 +53,16 @@ function carousel(dev) {
   </div>`;
 }
 
-function zkRow(dev, z, canFix) {
+function zkRow(dev, z, canFix, slide) {
   const cond = [z.cond, z.higher && `Повышенная КВ: ${z.higher}`].filter(Boolean).join('\n');
   const fix = { developer: z.zk?.d || dev.name, zk: z.zk?.n || z.n };
-  return `<li class="kv-zk"${z.zk ? ` data-zk="${z.zk.i}"` : ''}>
+  return `<li class="kv-zk"${z.zk ? ` data-zk="${z.zk.i}"` : ''}${slide >= 0 ? ` data-slide="${slide}"` : ''}>
     <span class="kv-zk__name"><b>${esc(z.n)}</b><span class="kv-val">${esc(z.kv)}</span>${z.scale ? '<span class="badge badge--mo">Шкала</span>' : ''}</span>
     <span class="kv-zk__side">${canFix ? `<a class="btn btn--ghost btn--sm" href="/fixation" data-fix="${esc(JSON.stringify(fix))}" aria-label="${esc(`Зафиксировать клиента: ${z.n}`)}">Зафиксировать</a>` : ''}</span>
     ${cond ? `<details><summary>Условия<span class="sr-only">: ${esc(z.n)}</span></summary><p>${esc(cond)}</p></details>` : ''}
-    <span class="kv-mgr">${z.managers.length ? z.managers.map((m) => `<span>${esc(m.name)}${m.phone ? ` · <a href="tel:+${esc(m.phone)}">${esc(phone(m.phone))}</a>` : ''}</span>`).join('')
-      : '<span class="kv-pay">Контактов застройщика пока нет — появятся из листа менеджеров</span>'}</span>
+    <div class="kv-mgr"><span class="kv-mgr__h">${z.managers.length > 1 ? 'Менеджеры застройщика' : 'Менеджер застройщика'}</span>
+      <span class="kv-mgr__list">${z.managers.length ? z.managers.map((m) => `<span>${esc(m.name)}${m.phone ? ` · <a href="tel:+${esc(m.phone)}">${esc(phone(m.phone))}</a>` : ''}</span>`).join('')
+        : '<span class="kv-mgr__none">Пока нет — появятся из листа контактов менеджеров</span>'}</span></div>
   </li>`;
 }
 
@@ -76,7 +83,7 @@ export default {
       const shown = devs.map((d) => (!s || d.name.toLowerCase().includes(s) ? d : { ...d, zks: d.zks.filter((z) => z.n.toLowerCase().includes(s)) })).filter((d) => d.zks.length);
       list.innerHTML = shown.length ? shown.map((d) => `<article class="card kv-dev">${carousel(d)}<div>
           <h2>${esc(d.name)}</h2>${d.pay || d.due ? `<span class="kv-pay">${esc([d.pay, d.due].filter(Boolean).join(' · '))}</span>` : ''}
-          <ul class="kv-zks">${d.zks.map((z) => zkRow(d, z, canFix)).join('')}</ul></div></article>`).join('')
+          <ul class="kv-zks">${d.zks.map((z) => zkRow(d, z, canFix, slides(d).indexOf(z))).join('')}</ul></div></article>`).join('')
         : `<div class="empty">${devs.length ? 'Ничего не нашлось.' : 'Таблица КВ пока пуста.'}</div>`;
     }
     // Пришли из карточки ЖК на карте — показать строку этого ЖК
@@ -105,9 +112,29 @@ export default {
       if (calm() || document.hidden) return;
       for (const car of list.querySelectorAll('[data-car]')) {
         const n = car.querySelectorAll('[data-dot]').length, r = car.getBoundingClientRect();
-        if (n > 1 && !car.dataset.paused && r.bottom > 0 && r.top < innerHeight && !car.matches(':hover, :focus-within')) go(car, (+car.dataset.i || 0) % n + 1);
+        if (n > 1 && !car.dataset.paused && !car.dataset.hold && r.bottom > 0 && r.top < innerHeight && !car.matches(':hover, :focus-within')) go(car, (+car.dataset.i || 0) % n + 1);
       }
     }, 4000);
+
+    // Наведение (или фокус) на строку ЖК — в карусели застройщика этот ЖК; ушли со строки — карусель возвращается и листает дальше
+    let held = null;
+    function hold(row) {
+      if (row === held) return;
+      if (held) {
+        const car = held.closest('.kv-dev').querySelector('[data-car]');
+        if (car) { delete car.dataset.hold; go(car, +car.dataset.back || 0); }
+      }
+      held = row;
+      const car = row?.closest('.kv-dev').querySelector('[data-car]');
+      if (!car || car.querySelectorAll('[data-dot]').length < 2) return;
+      if (!car.dataset.hold) car.dataset.back = (+car.dataset.i || 0) % car.querySelectorAll('[data-dot]').length;
+      car.dataset.hold = '1';
+      go(car, +row.dataset.slide);
+    }
+    list.addEventListener('mouseover', (e) => hold(e.target.closest('[data-slide]')));
+    list.addEventListener('mouseleave', () => hold(null));
+    list.addEventListener('focusin', (e) => hold(e.target.closest('[data-slide]')));
+    list.addEventListener('focusout', (e) => { if (!e.relatedTarget?.closest?.('[data-slide]')) hold(null); });
 
     list.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.hidden = true; }, true); // фото нет — фон плитки
     list.addEventListener('click', (e) => {
