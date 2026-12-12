@@ -8,6 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCore } from '../src/core.js';
+import { devQuery } from '../../app/core/legacy-dev-contacts.js';
 
 const MANAGERS = 'Застройщик,ЖК,Имя менеджера,Номер телефона,Актуальность контакта на,Оценка\n'
   + 'КОЛДИ,Дом А,Заев,8 900 777-77-77,,\n' + 'ГК Альфа,Скай Гарден,Анна,8 900 111-22-33,01.12.2026,5\nБета,Северный,Борис,8 900 444-55-66,01.11.2026,\n';
@@ -69,4 +70,15 @@ test('Контакты застройщиков: «Выгодно», мои фи
   assert.deepEqual([v.topAuto, v.top.map((z) => [z.i, z.kv, z.managers[0]?.name])], [false, [[2, '7%', 'Борис'], [1, '5–9%', 'Анна']]]);
   core.saveKvTop(boss, { zks: [] }); // очистили — снова по умолчанию
   assert.deepEqual(core.devContacts(agent).top.map((z) => z.i), [1, 2]);
+});
+
+test('поиск контактов: запрос-застройщик совпадает только с его названием', () => {
+  assert.equal(devQuery('Самолет', 'Самолет/МИЦ'), true);
+  assert.equal(devQuery('самолёт', 'Самолет/МИЦ'), true);
+  assert.equal(devQuery('Само', 'Самолет/МИЦ'), true);
+  assert.equal(devQuery('Самолет', 'Forma / Форма'), false); // «от Самолёта» в комментарии — не застройщик
+  assert.equal(devQuery('форма', 'Forma / Форма'), true);
+  assert.equal(devQuery('Самолет Алхимово', 'Самолет/МИЦ'), false); // с ЖК — обычный поиск сборки
+  assert.equal(devQuery('Са', 'Самолет/МИЦ'), false); // слишком коротко
+  assert.equal(devQuery('олет', 'Самолет/МИЦ'), false); // середина слова
 });

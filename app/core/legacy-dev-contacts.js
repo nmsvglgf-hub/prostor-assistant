@@ -2,6 +2,7 @@
 // (широкий блок 1–2), мои открытые фиксации, топ КВ — карусель (по умолчанию 5 ЖК с самой высокой КВ, подборку и порядок
 // задают владелец и «Разработчик»).
 // Данные — GET /api/dev-contacts (server/src/modules/dev-contacts.js); поиск и список контактов ниже остаются сборки.
+// Поиск сборки по названию застройщика оставляет только его группы (devQuery).
 // Подключает legacy.js в окно сборки; без доступа или при ошибке остаются плитки сборки.
 import { api, esc, errText } from './ui.js';
 
@@ -9,6 +10,7 @@ const CSS = `
 main.content section.ig.pa-dc-ok:not(.pa-dc){display:none!important}
 main.content>div:has(.pa-dc) .page-head .lead{display:none}
 main.content>div:has(.pa-dc) .page-head{margin-bottom:16px}
+.dc-group.pa-dc-off{display:none!important}
 .pa-dc.ig{grid-template-columns:repeat(2,minmax(0,1fr))}
 .pa-dc .ig__tile{gap:6px}
 .pa-dc .ig__tile--wide{grid-column:1/-1}
@@ -176,6 +178,21 @@ function editTop(d, v, save) {
   $('[data-q]').focus();
 }
 
+// Поиск сборки ищет и по комментариям: «Самолет» находит менеджера Forma с пометкой «работал … от Самолёта».
+// Запрос — название застройщика (каждое слово — начало слова в названии, от 3 букв) → только группы этого застройщика.
+const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').match(/[a-zа-я0-9]+/g) || [];
+export function devQuery(q, title) {
+  const want = norm(q), have = norm(title);
+  return want.join('').length >= 3 && want.every((w) => have.some((h) => h.startsWith(w)));
+}
+function filterGroups(d) {
+  const q = d.querySelector('.st__filters .st__search input')?.value || '';
+  const groups = [...d.querySelectorAll('.dc-groups > .dc-group')];
+  const title = (g) => g.querySelector('.dc-group__head h2')?.textContent || '';
+  const dev = groups.some((g) => devQuery(q, title(g)));
+  groups.forEach((g) => g.classList.toggle('pa-dc-off', dev && !devQuery(q, title(g))));
+}
+
 export function installDevContacts(d) {
   const w = d.defaultView, top = w.parent;
   let data = null, at = 0, loading = null, off = false; // off — нет доступа или ошибка: остаются плитки сборки
@@ -232,7 +249,7 @@ export function installDevContacts(d) {
 
   // Сборка перерисовывает раздел сама (смена раздела, «Обновить») — ставим блоки заново
   let queued = false;
-  new w.MutationObserver(() => { if (!queued) { queued = true; w.requestAnimationFrame(() => { queued = false; place(); }); } }).observe(d.body, { childList: true, subtree: true });
+  new w.MutationObserver(() => { if (!queued) { queued = true; w.requestAnimationFrame(() => { queued = false; place(); filterGroups(d); }); } }).observe(d.body, { childList: true, subtree: true });
   // Нет фото ЖК — остаётся плашка с буквой
   d.addEventListener('error', (e) => { if (e.target.closest?.('.pa-car__img')) e.target.remove(); }, true);
   // Автолистание: только видимая карусель, не под мышью и не в фокусе, без паузы и без «уменьшения движения»
