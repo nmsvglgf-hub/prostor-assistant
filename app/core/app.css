@@ -248,6 +248,8 @@
 /* «К содержимому»: первая остановка Tab, видна только с клавиатуры */
 .skip-link{position:fixed;top:8px;left:8px;z-index:10000;padding:10px 16px;border-radius:var(--cube-radius-pill,999px);background:var(--surface,#fff);color:var(--fg,#1c1f24);box-shadow:var(--pa-sh-float,0 8px 24px rgba(0,0,0,.2));font-weight:600;text-decoration:none;translate:0 -200%}
 .skip-link:focus-visible{translate:none;outline:2px solid var(--accent);outline-offset:2px}
+/* Заголовок раздела получает фокус после перехода (main.js focusView) только для читалки — рамка не нужна */
+[tabindex="-1"]:focus{outline:none}
 
 /* Фиксация (modules/fixation и fixation-desk): окно заявки, список, ответ */
 .fx-dlg{width:min(600px,calc(100vw - 32px));max-height:calc(100dvh - 32px)}
