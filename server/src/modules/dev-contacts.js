@@ -1,5 +1,6 @@
 // «Контакты застройщиков», верхние блоки: менеджеры ЖК с пометкой «Выгодно» на карте (karta_edits.hot), свои открытые
-// заявки на фиксацию с менеджером застройщика и топ ЖК по КВ — его порядок выставляют разработчик и владелец (kv_top).
+// заявки на фиксацию с менеджером застройщика и топ ЖК по КВ — по умолчанию 5 ЖК с самой высокой КВ, свой список
+// и порядок выставляют разработчик и владелец (kv_top).
 // Менеджеры — лист «Контакты менеджеров» (ctx.managers, обновляется раз в час), КВ — ctx.kvByZk из commission.js:
 // всё подтягивается само, руками правится только топ.
 import { CoreError, mskDay } from '../kit.js';
@@ -7,6 +8,9 @@ import { KARTA_DIR } from '../dev-feeds.js';
 import { kartaZks, managersOf } from '../developers.js';
 
 export const TOP_MAX = 10;
+export const TOP_AUTO = 5; // топ не выставлен — столько ЖК с самой высокой КВ из «КВ застройщиков»
+// КВ для сравнения — верх диапазона: «6–8%» → 8
+export const kvNum = (s) => Math.max(0, ...(String(s).replace(/,/g, '.').match(/\d+(?:\.\d+)?/g) || []).map(Number));
 const MANAGERS_PER_ZK = 2;
 
 export default function devContacts(ctx) {
@@ -30,17 +34,16 @@ export default function devContacts(ctx) {
       const fixations = ctx.all("SELECT id, developer, zk, status, until, created_at FROM fixations WHERE agent_id = ? AND (status IN ('new', 'work') OR (status = 'unique' AND until >= ?)) ORDER BY created_at DESC", u.id, today)
         .map((f) => ({ id: f.id, developer: f.developer, zk: f.zk, status: f.status, until: f.until, createdAt: f.created_at, managers: managers(f.zk, f.developer) }));
 
-      const top = ctx.all('SELECT zk FROM kv_top ORDER BY pos').map((r) => byId.get(r.zk)).filter(Boolean).map(zk);
-      const out = { hot, fixations, top, canEditTop: canEditTop(u) };
-      // Редактору — ЖК карты с КВ для выбора в топ, по убыванию первой цифры КВ
-      if (out.canEditTop) {
-        const num = (s) => parseFloat(String(s).replace(',', '.')) || 0;
-        out.kvOptions = all.filter((z) => kv[z.i]).map((z) => ({ i: z.i, n: z.n, d: z.d, kv: kv[z.i] })).sort((a, b) => num(b.kv) - num(a.kv) || a.n.localeCompare(b.n, 'ru'));
-      }
+      // ЖК карты с КВ — по убыванию КВ: из них топ по умолчанию и выбор в «Настроить»
+      const byKv = all.filter((z) => kv[z.i]).sort((a, b) => kvNum(kv[b.i]) - kvNum(kv[a.i]) || a.n.localeCompare(b.n, 'ru'));
+      const set = ctx.all('SELECT zk FROM kv_top ORDER BY pos').map((r) => byId.get(r.zk)).filter(Boolean);
+      const topAuto = !set.length;
+      const out = { hot, fixations, top: (topAuto ? byKv.slice(0, TOP_AUTO) : set).map(zk), topAuto, canEditTop: canEditTop(u) };
+      if (out.canEditTop) out.kvOptions = byKv.map((z) => ({ i: z.i, n: z.n, d: z.d, kv: kv[z.i] }));
       return out;
     },
 
-    // Топ КВ целиком: номера ЖК карты по порядку
+    // Топ КВ целиком: номера ЖК карты по порядку; пустой — снова 5 ЖК с самой высокой КВ
     saveKvTop(u, body = {}) {
       ctx.need(u, 'dev-contacts');
       if (!canEditTop(u)) throw new CoreError('forbidden', 403);

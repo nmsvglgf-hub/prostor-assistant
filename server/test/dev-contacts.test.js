@@ -10,14 +10,14 @@ import { join } from 'node:path';
 import { createCore } from '../src/core.js';
 
 const MANAGERS = 'Застройщик,ЖК,Имя менеджера,Номер телефона,Актуальность контакта на,Оценка\n'
-  + 'ГК Альфа,Скай Гарден,Анна,8 900 111-22-33,01.12.2026,5\nБета,Северный,Борис,8 900 444-55-66,01.11.2026,\n';
+  + 'КОЛДИ,Дом А,Заев,8 900 777-77-77,,\n' + 'ГК Альфа,Скай Гарден,Анна,8 900 111-22-33,01.12.2026,5\nБета,Северный,Борис,8 900 444-55-66,01.11.2026,\n';
 
 test('Контакты застройщиков: «Выгодно», мои фиксации, топ КВ', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dc-'));
   mkdirSync(join(dir, 'data'));
-  writeFileSync(join(dir, 'data/karta.json'), JSON.stringify({ DATA: { items: [{ i: 1, n: 'ЖК Скай Гарден', d: 'ГК Альфа' }, { i: 2, n: 'Северный', d: 'Бета' }] } }));
+  writeFileSync(join(dir, 'data/karta.json'), JSON.stringify({ DATA: { items: [{ i: 1, n: 'ЖК Скай Гарден', d: 'ГК Альфа' }, { i: 2, n: 'Северный', d: 'Бета' }, { i: 3, n: 'Дом Чкалов', d: 'Ikon' }] } }));
   const file = join(dir, 'kv.csv');
-  writeFileSync(file, 'Застройщик,ЖК,КВ\nГК Альфа,Скай Гарден,5%\nБета,Северный,7%\n');
+  writeFileSync(file, 'Застройщик,ЖК,КВ\nГК Альфа,Скай Гарден,5–9%\nБета,Северный,7%\n');
   const db = new DatabaseSync(':memory:');
   const core = createCore({ db, dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async () => {}, karta: { dir }, kv: { file } });
   const pass = (e) => 'pass-' + e.padEnd(12, 'x');
@@ -35,7 +35,9 @@ test('Контакты застройщиков: «Выгодно», мои фи
 
   assert.throws(() => core.devContacts(fixer), { code: 'forbidden' });
   let v = core.devContacts(agent);
-  assert.deepEqual([v.hot, v.fixations, v.top, v.canEditTop, v.kvOptions], [[], [], [], false, undefined]);
+  assert.deepEqual([v.hot, v.fixations, v.canEditTop, v.kvOptions], [[], [], false, undefined]);
+  // Топ не выставлен — ЖК с самой высокой КВ (верх диапазона: 5–9% выше 7%)
+  assert.deepEqual([v.topAuto, v.top.map((z) => [z.i, z.kv])], [true, [[1, '5–9%'], [2, '7%']]]);
 
   // «Выгодно» на карте → менеджеры этого ЖК сразу в блоке
   const edit = db.prepare('INSERT INTO karta_edits (zk, data, updated_at) VALUES (?, ?, 1)'); // пишет только «Разработчик» в карте
@@ -43,6 +45,11 @@ test('Контакты застройщиков: «Выгодно», мои фи
   edit.run(1, '{"about":"без пометки"}');
   v = core.devContacts(agent);
   assert.deepEqual(v.hot.map((z) => [z.n, z.kv, z.managers.map((m) => m.name)]), [['Северный', '7%', ['Борис']]]);
+
+  // «Дом А» одного застройщика не цепляется к «Дом Чкалов» другого (общее слово «дом»)
+  edit.run(3, '{"hot":true}');
+  assert.deepEqual(core.devContacts(agent).hot.find((z) => z.i === 3).managers, []);
+  db.prepare('DELETE FROM karta_edits WHERE zk = 3').run();
 
   // Только свои открытые заявки, менеджер — по ЖК заявки
   const req = { client: 'Клиент', phone: '+7 900 000-00-00', developer: 'ГК Альфа', zk: 'Скай Гарден' };
@@ -56,9 +63,10 @@ test('Контакты застройщиков: «Выгодно», мои фи
   // Топ КВ: агенту нельзя; владельцу — порядок как задан, чужие и повторные номера отбрасываются
   assert.throws(() => core.saveKvTop(agent, { zks: [1] }), { code: 'forbidden' });
   assert.throws(() => core.saveKvTop(boss, { zks: ['1'] }), { code: 'bad_request' });
-  assert.deepEqual(core.devContacts(boss).kvOptions.map((z) => z.i), [2, 1]);
-  core.saveKvTop(boss, { zks: [1, 99, 2, 1] });
-  assert.deepEqual(core.devContacts(agent).top.map((z) => [z.i, z.kv, z.managers[0]?.name]), [[1, '5%', 'Анна'], [2, '7%', 'Борис']]);
-  core.saveKvTop(boss, { zks: [] });
-  assert.deepEqual(core.devContacts(agent).top, []);
+  assert.deepEqual(core.devContacts(boss).kvOptions.map((z) => z.i), [1, 2]);
+  core.saveKvTop(boss, { zks: [2, 99, 1, 2] });
+  v = core.devContacts(agent);
+  assert.deepEqual([v.topAuto, v.top.map((z) => [z.i, z.kv, z.managers[0]?.name])], [false, [[2, '7%', 'Борис'], [1, '5–9%', 'Анна']]]);
+  core.saveKvTop(boss, { zks: [] }); // очистили — снова по умолчанию
+  assert.deepEqual(core.devContacts(agent).top.map((z) => z.i), [1, 2]);
 });

@@ -59,7 +59,7 @@ const mood = (m) => (/хорош|отлич/i.test(m.rating) ? 1 : /плох/i.t
 export const byRank = (a, b) => (b.stars ?? 0) - (a.stars ?? 0) || mood(b) - mood(a) || !!b.phone - !!a.phone || b.actual.localeCompare(a.actual);
 
 // Менеджеры ЖК { n — название, d — застройщик }: сначала менеджеры этого ЖК, нет — этого застройщика; лучшие первыми
-const GENERIC = new Set(['гк', 'жк', 'москва', 'group', 'груп', 'групп', 'девелопмент', 'development', 'ооо', 'ао', 'пао', 'компания', 'застройщик']);
+const GENERIC = new Set(['гк', 'жк', 'дом', 'москва', 'group', 'груп', 'групп', 'девелопмент', 'development', 'ооо', 'ао', 'пао', 'компания', 'застройщик']);
 const key = (s) => words(s).filter((w) => w.length > 2 && !GENERIC.has(w));
 const overlap = (a, b) => { const x = key(a), y = key(b); return x.length > 0 && y.length > 0 && (x.every((w) => y.includes(w)) || y.every((w) => x.includes(w))); };
 export function managersOf(managers, z) {
