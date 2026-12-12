@@ -16,6 +16,12 @@
 /* Подсветка выбранного пункта меню (core/drops.js, flowPill) — плашка CRM с пружиной, вместо .nav__item-bg сборки */
 .nav__drop{position:absolute;top:0;left:0;z-index:0;pointer-events:none;background:var(--accent-soft);border-radius:var(--r-sm);transition:transform var(--cube-slow) var(--cube-spring),width var(--cube-normal) var(--cube-ease),height var(--cube-normal) var(--cube-ease)}
 .nav__item{z-index:1}
+/* Карта новостроек — отдельная кнопка над меню (main.js); на открытой карте фон уступает плашке .nav__drop */
+.shell .nav__item--feature{border:1px solid color-mix(in srgb,var(--brand-orange,#fe7101) 45%,transparent);background:color-mix(in srgb,var(--brand-orange,#fe7101) 12%,transparent);color:var(--pa-orange-ink);font-weight:600}
+.shell .nav__item--feature:hover{background:color-mix(in srgb,var(--brand-orange,#fe7101) 20%,transparent)}
+.shell .nav__item--feature>svg{color:var(--brand-orange,#fe7101)}
+.shell .nav__item--feature[aria-current=page]{background:transparent;border-color:transparent}
+.shell .nav__item--feature[aria-current=page]>svg{color:inherit}
 
 /* Сворачивание меню — без анимации ширины сетки (сдвиг рабочей области — main.js, setCollapsed) */
 .shell{transition:none}
