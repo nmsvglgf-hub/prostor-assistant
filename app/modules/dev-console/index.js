@@ -17,7 +17,7 @@ export default {
   render: () => `<div class="page-head">
       <div class="page-head__text"><span class="eyebrow">Разработчик</span><h1 class="h1">Консоль разработчика</h1>
         <p class="lead">Кто пользуется ассистентом, какие разделы открывают и на что нажимают. Здесь же — регистрация сотрудников и новые пароли.</p></div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="pa-row">
         <span class="field__hint" data-updated aria-live="polite"></span>
         <button class="btn btn--ghost btn--sm" type="button" data-refresh>Обновить</button>
         <div class="seg" role="group" aria-label="Период">${[7, 30, 90].map((d) => `<button class="seg__btn" type="button" data-days="${d}" aria-pressed="${d === 30}">${d} дней</button>`).join('')}</div>
@@ -28,20 +28,20 @@ export default {
       <section class="card card--pad"><h2 class="card__title">Разделы</h2><div class="table-scroll" data-modules></div></section>
       <section class="card card--pad"><h2 class="card__title">Активность по дням</h2><div data-daily></div></section>
     </div>
-    <section class="card card--pad" style="margin-bottom:16px"><h2 class="card__title">Сотрудники</h2><div class="table-scroll" data-users></div></section>
-    <section class="card card--pad" style="margin-bottom:16px" data-detail hidden></section>
-    <section class="card card--pad" style="margin-bottom:16px">
+    <section class="card card--pad pa-mb"><h2 class="card__title">Сотрудники</h2><div class="table-scroll" data-users></div></section>
+    <section class="card card--pad pa-mb" data-detail hidden></section>
+    <section class="card card--pad pa-mb">
       <h2 class="card__title">Новый сотрудник</h2>
       <form class="stack" data-add autocomplete="off">
-        <div class="cols" style="margin:0">
+        <div class="cols pa-m0">
           <label class="field"><span class="field__label">Корпоративная почта</span><input class="input" name="email" type="email" required></label>
           <label class="field"><span class="field__label">Имя и фамилия</span><input class="input" name="name"></label>
           <label class="field"><span class="field__label">Уровень допуска</span><select class="select" name="role" data-roles></select></label>
         </div>
         <label class="field"><span class="field__label">Пароль</span>
-          <div style="display:flex;gap:8px"><input class="input" name="password" type="password" autocomplete="new-password" minlength="10" placeholder="Пусто — система придумает сама" data-pass>
+          <div class="pa-row"><input class="input" name="password" type="password" autocomplete="new-password" minlength="10" placeholder="Пусто — система придумает сама" data-pass>
           <button class="btn btn--ghost" type="button" data-gen>Сгенерировать</button></div></label>
-        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="sendMail" checked> Отправить логин и пароль на почту</label>
+        <label class="pa-row"><input type="checkbox" name="sendMail" checked> Отправить логин и пароль на почту</label>
         <div><button class="btn btn--primary" type="submit">Добавить</button></div>
         <div class="stack" data-add-out></div>
       </form>
@@ -94,7 +94,7 @@ export default {
           return `<tr><td><b>${esc(u.name || '—')}</b><div class="muted">${esc(u.email)}</div></td>
             <td>${esc(u.roleTitle)}${u.isOwner ? '<div class="muted">владелец</div>' : ''}</td><td>${esc(when(u.lastLogin))}</td><td>${esc(when(a.lastAction || u.lastSeen))}</td>
             <td class="num tnum">${a.opens}</td><td class="num tnum">${a.clicks}</td><td>${status}</td>
-            <td><div style="display:flex;gap:6px"><button class="btn btn--ghost btn--sm" type="button" data-detail-id="${u.id}">Активность</button>
+            <td><div class="pa-row"><button class="btn btn--ghost btn--sm" type="button" data-detail-id="${u.id}">Активность</button>
             <button class="btn btn--ghost btn--sm" type="button" data-reset="${u.id}" data-email="${esc(u.email)}">Новый пароль</button></div></td></tr>`;
         }).join('')}</tbody></table>`;
       if (fKey) $(fKey[0] === 'd' ? `[data-detail-id="${CSS.escape(fKey.slice(1))}"]` : `[data-reset="${CSS.escape(fKey.slice(1))}"]`)?.focus({ preventScroll: true });
@@ -103,11 +103,11 @@ export default {
     async function detail(id) {
       const d = await api('/api/dev/users/' + encodeURIComponent(id));
       const box = $('[data-detail]');
-      const list = (head, items, empty) => `<div><h3 class="field__label" style="margin:0 0 8px">${head}</h3>${items.length ? `<table class="table table--compact"><tbody>${items.join('')}</tbody></table>` : `<div class="empty">${empty}</div>`}</div>`;
+      const list = (head, items, empty) => `<div><h3 class="field__label pa-m0 pa-mb-sm">${head}</h3>${items.length ? `<table class="table table--compact"><tbody>${items.join('')}</tbody></table>` : `<div class="empty">${empty}</div>`}</div>`;
       const opening = box.hidden;
       appear(box);
-      box.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><h2 class="card__title">${esc(d.user.name || d.user.email)}</h2><button class="btn btn--ghost btn--sm" type="button" data-close>Закрыть</button></div>
-        <div class="cols" style="margin:0">
+      box.innerHTML = `<div class="pa-row pa-row--wide pa-row--split"><h2 class="card__title">${esc(d.user.name || d.user.email)}</h2><button class="btn btn--ghost btn--sm" type="button" data-close>Закрыть</button></div>
+        <div class="cols pa-m0">
           ${list('По разделам', d.modules.map((m) => `<tr><td>${esc(title(m.module))}</td><td class="num tnum">${m.opens} откр.</td><td class="num tnum">${m.clicks} кл.</td><td class="muted">${esc(when(m.lastAction))}</td></tr>`), 'Нет действий')}
           ${list('Частые клики', d.top.map((t) => `<tr><td class="muted">${esc(title(t.module))}</td><td>${esc(t.label)}</td><td class="num tnum">${t.n}</td></tr>`), 'Нет кликов')}
           ${list('Последние действия', d.recent.slice(0, 15).map((r) => `<tr><td class="muted">${esc(when(r.at))}</td><td>${esc(title(r.module))}</td><td>${r.action === 'open' ? 'открыл раздел' : esc(r.label)}</td></tr>`), 'Пусто')}

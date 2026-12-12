@@ -14,7 +14,15 @@
   --cube-radius-sm:10px;--cube-radius:14px;--cube-radius-lg:20px;--cube-radius-panel:24px;--cube-radius-dialog:28px;--cube-radius-pill:999px;
   --cube-ease:cubic-bezier(.22,1,.36,1);--cube-ease-in:cubic-bezier(.4,0,1,1);--cube-ease-io:cubic-bezier(.65,0,.35,1);
   --cube-spring:cubic-bezier(.34,1.36,.64,1);
+  --cube-radius-xs:6px;
   --cube-fast:160ms;--cube-normal:260ms;--cube-slow:420ms;--cube-stagger:35ms;
+  /* Вход крупных блоков (карточки с сервера, полосы графиков) — заметнее обычного перехода */
+  --cube-enter:720ms;
+  /* Шкала текста: подписи 11–14, текст 15–16, заголовок блока 18, заголовок окна 20, цифры 24–32 */
+  --cube-fs-2xs:11px;--cube-fs-xs:12px;--cube-fs-sm:13px;--cube-fs-md:14px;--cube-fs-body:15px;--cube-fs-lg:16px;
+  --cube-fs-title:18px;--cube-fs-xl:20px;--cube-fs-num-sm:24px;--cube-fs-num:28px;--cube-fs-num-lg:32px;
+  /* Опасное действие (красная кнопка окна) */
+  --cube-danger:#d4380d;
   /* Подложка под окнами и панелями ассистента и карты — одна на всех */
   --cube-scrim:rgba(15,20,27,.35);
 }
@@ -40,8 +48,8 @@ body :is(.btn,.fb,.chip,.dc-btn,.dt-btn,.zk-nav a,.fd-laybtn,.fab,.pill,.tok){bo
 body :is(.btn--icon,.x,.fm-x,.pg-x,.call-dlg__x,.nav__burger,.topbar__menu){border-radius:50%}
 body :is(.input,.sel,.dd,.dd-q,.f-in,.search,.q,.fg input,.fld input,.price input,.sg-prompt textarea,.textarea){border-radius:var(--cube-radius)}
 body :is(.seg,.seg__btn,.seg__pill,.seg button,.nav__item,.nav__drop,.opt,.modes button){border-radius:var(--cube-radius-sm)}
-body :is(.card,.widget,.pcard,.dc-card,.dl-card,.rt-card,.tcard,.kpi,.panel,.step,.ti-b,details.blk,.it,.fd-card,.fd-lay,.zk-side,.zp-sum,.facts>div,.sg-preset,.sg-img-ctl){border-radius:var(--cube-radius-lg)}
-body :is(.side,.sbar,.pr-pan,.fd-rows,.pg-in>section,.gal .g0,.sg-prompt,.fd-pv){border-radius:var(--cube-radius-panel)}
+body :is(.widget,.pcard,.dc-card,.dl-card,.rt-card,.tcard,.kpi,.panel,.step,.ti-b,details.blk,.it,.fd-card,.fd-lay,.zk-side,.zp-sum,.facts>div,.sg-preset,.sg-img-ctl){border-radius:var(--cube-radius-lg)}
+body :is(.card,.side,.sbar,.pr-pan,.fd-rows,.pg-in>section,.gal .g0,.sg-prompt,.fd-pv){border-radius:var(--cube-radius-panel)}
 body :is(dialog,.drawer,.fm,.call-dlg,.sg-modal){border-radius:var(--cube-radius-dialog)}
 body .zc-hero{border-radius:var(--cube-radius-lg) var(--cube-radius-lg) 0 0}
 body .zc .card-foot{border-radius:0 0 var(--cube-radius-lg) var(--cube-radius-lg)}
@@ -65,10 +73,10 @@ body :is(dialog[open],.fm){animation:cube-pop var(--cube-slow) var(--cube-spring
 .pa-ask{padding:0;border:0;width:min(420px,calc(100vw - 32px));background:var(--surface,var(--panel,#fff));color:var(--fg,var(--ink,#1c1f24));box-shadow:0 24px 60px -12px rgba(15,20,27,.35);font-family:var(--cube-font)}
 .pa-ask::backdrop{background:var(--cube-scrim);animation:cube-fade var(--cube-normal) var(--cube-ease)}
 .pa-ask__in{padding:24px;display:grid;gap:20px}
-.pa-ask__text{margin:0;font-size:15px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.pa-ask__text{margin:0;font-size:var(--cube-fs-body);line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
 .pa-ask__acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .pa-ask__acts .btn{min-width:110px}
-body .pa-ask__danger{background:#d4380d;border-color:#d4380d;color:#fff}
+body .pa-ask__danger{background:var(--cube-danger);border-color:var(--cube-danger);color:#fff}
 @keyframes cube-fade{from{opacity:0}}
 /* Сообщения на экранах (ui.js → notice/say) проявляются, а не выпрыгивают */
 @keyframes cube-note{from{opacity:0;translate:0 -4px}}
@@ -82,7 +90,7 @@ body .notice:not([hidden]){animation:cube-note var(--cube-normal) var(--cube-eas
    возвращается. Тень опускается вместе с ней — ощущение глубины без заливки. Волна такие элементы пропускает. */
 [data-press=soft]{transition:transform var(--cube-slow) var(--cube-spring),box-shadow var(--cube-normal) var(--cube-ease),border-color var(--cube-normal) var(--cube-ease);-webkit-tap-highlight-color:transparent}
 [data-press=soft]:hover{transform:translateY(-1px)}
-[data-press=soft].is-pressed{transform:scale(.982);box-shadow:none;transition:transform 140ms var(--cube-ease),box-shadow 140ms var(--cube-ease)}
+[data-press=soft].is-pressed{transform:scale(.982);box-shadow:none;transition:transform var(--cube-fast) var(--cube-ease),box-shadow var(--cube-fast) var(--cube-ease)}
 
 /* Телефон: разделы сборки не выезжают за край экрана.
    Сетки с одной колонкой «auto» растягивались по самому широкому ряду фильтров (Статистика, КВ, Рейтинг);
@@ -107,7 +115,7 @@ body .notice:not([hidden]){animation:cube-note var(--cube-normal) var(--cube-eas
   --pa-page:#eef2f7;--pa-glow-blue:rgba(0,88,163,.11);--pa-glow-orange:rgba(254,113,1,.09);
   --pa-sh-card:0 1px 2px rgba(15,37,55,.04),0 14px 30px -24px rgba(15,37,55,.45);
   --pa-sh-float:0 2px 6px rgba(15,37,55,.06),0 26px 50px -26px rgba(15,37,55,.42);
-  --pa-out:cubic-bezier(.16,1,.3,1);--pa-r-card:24px;--pa-orange-ink:#b85000;
+  --pa-out:cubic-bezier(.16,1,.3,1);--pa-r-card:var(--cube-radius-panel);--pa-orange-ink:#b85000;
 }
 :root[data-pa-theme=dark]{
   --pa-page:#08121b;--pa-orange-ink:#ff8a2b;--pa-glow-blue:rgba(76,155,230,.13);--pa-glow-orange:rgba(254,113,1,.08);
@@ -122,7 +130,7 @@ body .notice:not([hidden]){animation:cube-note var(--cube-normal) var(--cube-eas
 .shell{isolation:isolate;background:var(--pa-page)}
 .shell::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(55% 45% at 22% 0%,var(--pa-glow-blue),transparent 72%),radial-gradient(45% 40% at 100% 4%,var(--pa-glow-orange),transparent 70%),radial-gradient(70% 60% at 50% 120%,var(--pa-glow-blue),transparent 70%);
-  animation:cube-fade .9s ease}
+  animation:cube-fade var(--cube-enter) var(--cube-ease)}
 .shell .topbar{background:color-mix(in srgb,var(--pa-page) 78%,transparent)}
 
 /* Меню: выбранный пункт — синяя «пилюля» с белым текстом (фирменный синий, контраст 7:1 в обеих темах) */
@@ -134,13 +142,13 @@ body .notice:not([hidden]){animation:cube-note var(--cube-normal) var(--cube-eas
 .shell .nav__item:active{scale:.96}
 
 /* Карточки своих экранов */
-.shell .content .card{border-radius:var(--pa-r-card);box-shadow:var(--pa-sh-card);transition:box-shadow .35s var(--cube-ease)}
+.shell .content .card{border-radius:var(--pa-r-card);box-shadow:var(--pa-sh-card);transition:box-shadow var(--cube-normal) var(--cube-ease)}
 .shell .content .card:hover{box-shadow:var(--pa-sh-float)}
 /* Плитки с цифрами (сводки разделов сборки и своих экранов) — как карточки, с подъёмом при наведении */
-.shell .content .ig__tile{border-radius:var(--pa-r-card);box-shadow:var(--pa-sh-card);transition:translate .3s var(--cube-spring),box-shadow .35s var(--cube-ease)}
+.shell .content .ig__tile{border-radius:var(--pa-r-card);box-shadow:var(--pa-sh-card);transition:translate var(--cube-normal) var(--cube-spring),box-shadow var(--cube-normal) var(--cube-ease)}
 .shell .content .ig__tile:hover{translate:0 -3px;box-shadow:var(--pa-sh-float)}
 .shell .content .ig__value{font-weight:700;letter-spacing:-.03em}
-.shell .topbar .btn--icon{transition:translate .3s var(--cube-spring),rotate .4s var(--cube-spring),background-color .2s}
+.shell .topbar .btn--icon{transition:translate var(--cube-normal) var(--cube-spring),rotate var(--cube-slow) var(--cube-spring),background-color var(--cube-fast)}
 .shell .topbar .btn--icon:hover{translate:0 -1px;rotate:-12deg}
 
 

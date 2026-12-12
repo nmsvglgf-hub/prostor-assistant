@@ -4,7 +4,7 @@
 // по нему же работают «Поднялись / Опустились / Новые».
 // Вид повторяет прежний экран сборки (его классы st__*, erz-*, ins, pd-info уже подключены в оболочке).
 // Поиск застройщика и карточка с историей — всплывающее окно <dialog> в стиле окон ассистента (.pa-ask).
-import { api, esc, when, say, busy, errText } from '../../core/ui.js';
+import { api, esc, when, say, busy, errText, shut } from '../../core/ui.js';
 import { icon } from '../../core/icons.js';
 import { compare, dropped, baseDate, monthsBack } from './compare.js';
 
@@ -23,17 +23,16 @@ const long = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('ru-RU', { day
 const fmt = (n, digits = 0) => n == null ? '—' : n.toLocaleString('ru-RU', { maximumFractionDigits: digits });
 const signed = (n, digits = 0, unit = '') => n == null ? '' : n === 0 ? `0${unit}` : `${n > 0 ? '+' : '−'}${fmt(Math.abs(n), digits)}${unit}`;
 const tone = (n) => (n > 0 ? 'rtg-up' : n < 0 ? 'rtg-down' : 'rtg-same');
-const svg = (d, size) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
-  up: svg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>', 11), down: svg('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>', 11), flat: svg('<path d="M5 12h14"/>', 11),
-  sortUp: svg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>', 13), sortDown: svg('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>', 13),
-  search: svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>', 17), x: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 18),
-  back: svg('<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', 16), ext: svg('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>', 14)
+  up: icon('arrow-up', 11), down: icon('arrow-down', 11), flat: icon('minus', 11),
+  sortUp: icon('arrow-up', 13), sortDown: icon('arrow-down', 13),
+  search: icon('search', 17), x: icon('x', 18),
+  back: icon('back', 16), ext: icon('ext', 14)
 };
 
 const STYLE = `<style>
 .rtg-up{color:var(--ok)}.rtg-down{color:var(--bad)}.rtg-same{color:var(--fg-subtle)}
-.rtg-sub{display:block;font-size:12px;font-weight:600;margin-top:2px}
+.rtg-sub{display:block;font-size:var(--cube-fs-xs);font-weight:600;margin-top:2px}
 .rtg-late{color:var(--bad);font-weight:700}
 .erz-table tbody tr[data-id]{cursor:pointer}
 .erz-table tbody tr[data-id]:hover td{background:var(--surface-2)}
@@ -41,21 +40,19 @@ const STYLE = `<style>
 .rtg-find:hover{border-color:var(--accent);color:var(--fg)}
 .rtg-more{display:flex;justify-content:center;padding:12px 0 4px}
 .rtg-dlg{width:min(640px,calc(100vw - 32px));max-height:min(86vh,760px)}
-.rtg-dlg[open]{display:flex;flex-direction:column;animation:rtg-in var(--cube-normal,.24s) var(--cube-ease,ease-out)}
-@keyframes rtg-in{from{opacity:0;scale:.97}}
-@media (prefers-reduced-motion:reduce){.rtg-dlg[open]{animation:none}}
+.rtg-dlg[open]{display:flex;flex-direction:column}
 .rtg-dlg__head{display:flex;gap:12px;align-items:flex-start;padding:20px 20px 12px}
-.rtg-dlg__head h2{margin:2px 0 0;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+.rtg-dlg__head h2{margin:2px 0 0;font-size:var(--cube-fs-xl);line-height:1.25;overflow-wrap:anywhere}
 .rtg-dlg__body{padding:0 20px 20px;overflow:auto}
 .rtg-dlg .search{display:flex;align-items:center;gap:8px}
 .rtg-dlg .search .input{flex:1}
 .rtg-hits{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:2px}
-.rtg-hits button{width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 8px;border:0;background:none;text-align:left;cursor:pointer;border-radius:10px;color:inherit;font:inherit}
+.rtg-hits button{width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 8px;border:0;background:none;text-align:left;cursor:pointer;border-radius:var(--cube-radius-sm);color:inherit;font:inherit}
 .rtg-hits button:hover,.rtg-hits button:focus-visible{background:var(--surface-2)}
 .rtg-hits b{display:block;font-weight:600}
 .rtg-hits small{color:var(--fg-muted)}
 .rtg-chart{width:100%;height:auto;display:block}
-.rtg-chart text{font-size:11px;fill:var(--fg-muted);font-variant-numeric:tabular-nums}
+.rtg-chart text{font-size:var(--cube-fs-2xs);fill:var(--fg-muted);font-variant-numeric:tabular-nums}
 </style>`;
 
 export default {
@@ -65,7 +62,7 @@ export default {
       <h1 class="h1">Рейтинг застройщиков</h1>
       <p class="lead" data-lead>ТОП застройщиков по объёму текущего строительства по данным ЕРЗ.РФ</p></div>
       <span class="src src--live" data-src hidden><span class="src__dot" aria-hidden="true"></span><span data-src-text></span></span></div>
-    <div class="notice" data-msg hidden role="status" style="margin-bottom:16px"></div>
+    <div class="notice pa-mb" data-msg hidden role="status"></div>
     <section class="card cmp-card">
       <header class="widget__head" style="flex-wrap:wrap"><h2 class="widget__title"><span class="widget__icon">${icon('erz', 18)}</span><span data-head>Рейтинг ЕРЗ</span></h2>
         <span class="widget__actions field__hint">рейтинг ЕРЗ по объёму текущего строительства · заголовок колонки — сортировка, строка — история</span></header>
@@ -85,11 +82,11 @@ export default {
         <div class="st__wrap"><table class="st__table erz-table"><thead><tr data-thead></tr></thead><tbody data-rows></tbody></table></div>
         <div class="rtg-more" data-more hidden><button class="btn btn--ghost" type="button" data-show-more></button></div>
       </div>
-      <div class="widget__foot"><span data-foot></span><span style="display:inline-flex;gap:12px;align-items:center"><span data-owner hidden><button class="btn btn--ghost" type="button" data-sync>Обновить сейчас</button></span><a class="link-btn" data-erz-link target="_blank" rel="noreferrer">erzrf.ru ${I.ext}</a></span></div>
+      <div class="widget__foot"><span data-foot></span><span class="pa-row pa-row--wide"><span data-owner hidden><button class="btn btn--ghost" type="button" data-sync>Обновить сейчас</button></span><a class="link-btn" data-erz-link target="_blank" rel="noreferrer">erzrf.ru ${I.ext}</a></span></div>
     </section>
     <dialog class="pa-ask rtg-dlg" data-dlg aria-labelledby="rtg-dlg-title">
       <header class="rtg-dlg__head"><button class="btn btn--ghost btn--icon" type="button" data-dlg-back aria-label="К поиску" hidden>${I.back}</button>
-        <div style="min-width:0;flex:1"><span class="eyebrow" data-dlg-eyebrow></span><h2 id="rtg-dlg-title" data-dlg-title></h2></div>
+        <div class="pa-grow"><span class="eyebrow" data-dlg-eyebrow></span><h2 id="rtg-dlg-title" data-dlg-title></h2></div>
         <button class="btn btn--ghost btn--icon" type="button" data-dlg-close aria-label="Закрыть">${I.x}</button></header>
       <div class="rtg-dlg__body" data-dlg-body></div>
     </dialog>`,
@@ -228,7 +225,7 @@ export default {
         return say(msg, 'Срезов ЕРЗ по этой территории ещё нет — они появятся после первого обновления.');
       }
       state.shown = PAGE;
-      if (dlg.open) dlg.close();
+      shut(dlg);
       fillSlices(); foot(); draw();
       // Владельцу — причина сбоя последнего обновления (сотрудникам — только отметка в подвале)
       if (me?.isOwner && data.status.failed) api('/api/control/erz').then((st) => st[state.terr]?.lastError && say(msg, 'Последнее обновление ЕРЗ: ' + st[state.terr].lastError, true), () => {});
@@ -292,11 +289,12 @@ export default {
         </dl>
         <h3 class="detail__h">Место в рейтинге по месяцам</h3>${chart(h.map((p) => ({ date: p.date, v: p.place })), { invert: true })}
         <h3 class="detail__h">Объём текущего строительства, м²</h3>${chart(h.map((p) => ({ date: p.date, v: p.m2 })))}
-        <p class="field__hint" style="margin-top:16px">Источник: ЕРЗ.РФ, срез ${long(state.slice)}.</p></div>`;
+        <p class="field__hint pa-mt">Источник: ЕРЗ.РФ, срез ${long(state.slice)}.</p></div>`;
       $('[data-dlg-body]').scrollTop = 0;
       openDlg();
       $('[data-dlg-close]').focus();
     }
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); shut(dlg); });
     dlg.addEventListener('close', () => back?.focus?.({ preventScroll: true }));
     // Esc и Enter в окне не доходят до оболочки (как в окнах ui.js); Enter в поиске открывает первого найденного
     dlg.addEventListener('keydown', (e) => {
@@ -306,7 +304,7 @@ export default {
     });
     dlg.addEventListener('input', (e) => { if (e.target.matches('[data-dlg-q]')) { query = e.target.value; hits(); } });
     dlg.addEventListener('click', (e) => {
-      if (e.target === dlg || e.target.closest('[data-dlg-close]')) return dlg.close();
+      if (e.target === dlg || e.target.closest('[data-dlg-close]')) return shut(dlg);
       if (e.target.closest('[data-dlg-back]')) return showSearch();
       const p = e.target.closest('[data-pick]');
       if (p) { e.preventDefault(); showCard(+p.dataset.pick, true); }

@@ -43,61 +43,58 @@ const STYLE = `<style>
 .mc-unit .input[readonly]{background:var(--accent-soft);border-color:transparent;font-weight:600}
 .mc-money{font-variant-numeric:tabular-nums}
 .mc-range{width:100%;margin:2px 0 0;accent-color:var(--accent);cursor:pointer}
-.mc-chips{display:flex;gap:6px;flex-wrap:wrap}
-.mc-chip{border:1px solid var(--line);background:none;color:var(--fg);border-radius:999px;min-height:32px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer;transition:background var(--cube-fast) var(--cube-ease),border-color var(--cube-fast) var(--cube-ease)}
-.mc-chip[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-.mc-chip:focus-visible,.mc-x:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mc-x:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .mc-family{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:var(--r);background:var(--accent-soft)}
-.mc-opt{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px}
-.mc-kids{display:flex;align-items:center;gap:8px;font-size:14px}
+.mc-opt{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:var(--cube-fs-md)}
+.mc-kids{display:flex;align-items:center;gap:8px;font-size:var(--cube-fs-md)}
 .mc-checks{display:flex;flex-wrap:wrap;gap:4px 12px}
 .mc-opt input{width:18px;height:18px;accent-color:var(--accent);flex:none;margin:0}
-.mc-note{font-size:12px;line-height:1.35;color:var(--fg-muted);margin:0}
+.mc-note{font-size:var(--cube-fs-xs);line-height:1.35;color:var(--fg-muted);margin:0}
 .mc-note b{color:var(--fg);font-weight:600}
 .mc-tranches{display:flex;flex-direction:column;gap:4px}
-.mc-tranche{display:grid;grid-template-columns:92px minmax(0,1fr) 96px 28px;gap:6px;align-items:center;font-size:13px}
+.mc-tranche{display:grid;grid-template-columns:92px minmax(0,1fr) 96px 28px;gap:6px;align-items:center;font-size:var(--cube-fs-sm)}
 .mc-tranche>b{font-variant-numeric:tabular-nums;padding-left:4px}
 .mc-tname{display:flex;flex-direction:column;line-height:1.25}
-.mc-tpay{color:var(--fg-muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mc-tpay{color:var(--fg-muted);font-size:var(--cube-fs-xs);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mc-tranche .input{height:32px}
-.mc-x{border:0;background:none;color:var(--fg-muted);font-size:20px;line-height:1;height:32px;cursor:pointer;border-radius:var(--r-sm)}
+.mc-x{border:0;background:none;color:var(--fg-muted);font-size:var(--cube-fs-xl);line-height:1;height:32px;cursor:pointer;border-radius:var(--r-sm)}
 .mc-x:hover{color:var(--fg);background:var(--surface)}
 .mc-calc{width:100%;justify-content:center}
 .mc-hero{padding:16px 20px;display:grid;grid-template-areas:'warn' 'main' 'grid' 'actions' 'foot'}
 .mc-warn{grid-area:warn}.mc-hero__main{grid-area:main;min-width:0}.mc-grid{grid-area:grid}.mc-actions{grid-area:actions}.mc-foot{grid-area:foot}
-.mc-hero__label{color:var(--fg-muted);font-size:14px;line-height:1.3}
+.mc-hero__label{color:var(--fg-muted);font-size:var(--cube-fs-md);line-height:1.3}
 .mc-hero__pay{display:block;font-size:clamp(26px,3vw,40px);font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:4px 0;white-space:nowrap;font-variant-numeric:tabular-nums}
-.mc-hero__sub{color:var(--fg-muted);font-size:13px;line-height:1.35;display:block}
+.mc-hero__sub{color:var(--fg-muted);font-size:var(--cube-fs-sm);line-height:1.35;display:block}
 .mc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 20px;margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)}
-.mc-stat dt{color:var(--fg-muted);font-size:13px;line-height:1.3;margin-bottom:2px}
-.mc-stat dd{margin:0;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
-.mc-stat dd small{display:block;font-size:12px;font-weight:400;color:var(--fg-muted)}
+.mc-stat dt{color:var(--fg-muted);font-size:var(--cube-fs-sm);line-height:1.3;margin-bottom:2px}
+.mc-stat dd{margin:0;font-size:var(--cube-fs-title);font-weight:600;font-variant-numeric:tabular-nums}
+.mc-stat dd small{display:block;font-size:var(--cube-fs-xs);font-weight:400;color:var(--fg-muted)}
 .mc-stat--tranche{padding-left:8px;border-left:3px solid var(--accent)}
 .mc-warn{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
-.mc-warn .notice{font-size:13px;padding:8px 12px}
+.mc-warn .notice{font-size:var(--cube-fs-sm);padding:8px 12px}
 .mc-actions{margin-top:12px;display:flex;gap:8px}
 .mc-actions .btn{white-space:nowrap}
-.mc-foot{color:var(--fg-muted);font-size:12px;margin:12px 0 0}
+.mc-foot{color:var(--fg-muted);font-size:var(--cube-fs-xs);margin:12px 0 0}
 @media (max-width:1180px){.mc{grid-template-columns:1fr 1fr}}
 @media (max-width:760px){.mc{grid-template-columns:1fr;grid-template-areas:'result' 'form' 'tr';grid-template-rows:auto}}
 @media (max-height:820px){.mc-range{display:none}} /* невысокий экран: ползунки дублируют поля — убираем, чтобы всё влезло без прокрутки */
 @media (max-width:600px){
   .mc-page .page-head,.mc-range,[data-years-chips],.mc-stat dd small,.mc-hero__sub,.mc-wide{display:none}
-  .mc-foot{font-size:11px;margin-top:6px} /* оговорку для клиента не прячем — только мельче */
+  .mc-foot{font-size:var(--cube-fs-2xs);margin-top:6px} /* оговорку для клиента не прячем — только мельче */
   .mc-actions .btn{min-height:40px;padding-block:4px}
   .content:has(>.mc-page){padding-bottom:8px}
   .mc-family{padding:8px 10px}
   .mc{gap:8px}
   .mc-form{padding:12px;gap:8px}
   .mc-pair{gap:8px}
-  .mc-opt,.mc-kids{font-size:13px}
-  .mc-chip{min-height:30px;padding:2px 10px}
+  .mc-opt,.mc-kids{font-size:var(--cube-fs-sm)}
+  .mc .pa-choice__opt{min-height:30px;padding:2px 10px}
   .mc-calc{min-height:40px}
   .mc-hero{padding:12px 14px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'warn warn' 'main actions' 'grid grid';column-gap:10px}
-  .mc-hero__pay{font-size:24px;margin:0}
+  .mc-hero__pay{font-size:var(--cube-fs-num-sm);margin:0}
   .mc-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px;padding-top:8px;gap:8px}
-  .mc-stat dt{font-size:12px}
-  .mc-stat dd{font-size:14px;white-space:nowrap}
+  .mc-stat dt{font-size:var(--cube-fs-xs)}
+  .mc-stat dd{font-size:var(--cube-fs-md);white-space:nowrap}
   .mc-grid:has(.mc-stat--tranche){grid-template-columns:repeat(2,minmax(0,1fr))} /* с траншами плашек больше — по две в ряд, чтобы суммы не переносились */
   .mc-actions{margin:0;flex-direction:column;justify-content:center;gap:6px}
   .mc-actions .btn{justify-content:center}
@@ -105,15 +102,14 @@ const STYLE = `<style>
   .mc-tranche{grid-template-columns:84px minmax(0,1fr) 68px 22px;gap:4px}
   .mc-tranche .input{padding-left:8px;padding-right:26px}
   .mc-tranche .mc-unit::after{right:8px}
-  .mc-tpay{font-size:11px}
+  .mc-tpay{font-size:var(--cube-fs-2xs)}
 }
-@media (prefers-reduced-motion:reduce){.mc-chip{transition:none}}
 </style>`;
 
 // Поле с единицей измерения внутри (₽, %, мес.)
 const unit = (name, u, attrs = '') => `<span class="mc-unit" data-unit="${u}"><input class="input mc-money" name="${name}" autocomplete="off" ${attrs}></span>`;
 const NUM = 'inputmode="numeric"', DEC = 'inputmode="decimal"';
-const chips = (label, attr, items) => `<div class="mc-chips" role="group" aria-label="${label}">${items.map(([v, t]) => `<button class="mc-chip" type="button" ${attr}="${v}">${t}</button>`).join('')}</div>`;
+const chips = (label, attr, items) => `<div class="pa-choice" role="group" aria-label="${label}">${items.map(([v, t]) => `<button class="pa-choice__opt" type="button" ${attr}="${v}">${t}</button>`).join('')}</div>`;
 
 const form = () => `<form class="mc" data-form novalidate><div class="card mc-form">
   ${chips('Программа', 'data-program', Object.entries(PROGRAMS).map(([id, p]) => [id, p.title]))}

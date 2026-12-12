@@ -189,37 +189,49 @@ export const ask = (text, { ok = 'Да', cancel = 'Отмена', danger = false
 export const tell = (text) => dialogBox(text, 'Понятно', '', false).then(() => {});
 
 const THEME = '/core/cube-theme.css';
-function dialogBox(text, ok, cancel, danger) {
+// Уход окна: затухание с лёгким сжатием, затем close(). Для окон, которые живут в разметке раздела (erz).
+export function shut(dlg) {
+  if (!dlg.open) return Promise.resolve();
+  const end = () => { if (dlg.open) dlg.close(); };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve(end());
+  const out = { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' };
+  try { dlg.animate([{ opacity: 1 }, { opacity: 0 }], { ...out, pseudoElement: '::backdrop' }); } catch {}
+  return dlg.animate([{ opacity: 1 }, { opacity: 0, scale: '.97' }], out).finished.then(end, end);
+}
+// Окно ассистента (.pa-ask): показ, Esc, возврат фокуса и уход с анимацией. Одно на все разделы — своих <dialog> не заводить.
+// onCancel — что делать по Esc (по умолчанию закрыть); форма с набранным может сначала спросить.
+// → { dlg, close }; close() → Promise, повторный вызов не закрывает дважды.
+export function openDialog(html, { label = '', className = '', onCancel } = {}) {
   const doc = document;
   // Вкладка карты без оболочки: тему окна подключаем сами
   if (!doc.querySelector(`link[href="${THEME}"]`)) doc.head.append(Object.assign(doc.createElement('link'), { rel: 'stylesheet', href: THEME }));
   const back = doc.activeElement;
   const dlg = doc.createElement('dialog');
-  dlg.className = 'pa-ask';
-  dlg.innerHTML = `<div class="pa-ask__in"><p class="pa-ask__text">${esc(text)}</p><div class="pa-ask__acts">`
-    + (cancel ? `<button type="button" class="btn btn--ghost ghost" value="no">${esc(cancel)}</button>` : '')
-    + `<button type="button" class="btn btn--primary pri${danger ? ' pa-ask__danger' : ''}" value="ok">${esc(ok)}</button></div></div>`;
+  dlg.className = `pa-ask ${className}`.trim();
+  if (label) dlg.setAttribute('aria-label', label);
+  dlg.innerHTML = `<div class="pa-ask__in">${html}</div>`;
   doc.body.append(dlg);
+  let closing = null;
+  const close = () => closing ||= shut(dlg).then(() => { dlg.remove(); if (back?.isConnected) back.focus({ preventScroll: true }); });
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); (onCancel || close)(); });
+  // Esc и Enter в окне не доходят до разделов: иначе тот же Esc закрыл бы и панель под окном
+  dlg.addEventListener('keydown', (e) => e.stopPropagation());
+  dlg.showModal();
+  return { dlg, close };
+}
+function dialogBox(text, ok, cancel, danger) {
   return new Promise((done) => {
     let answered = false;
-    const finish = (yes) => {
-      if (answered) return;
-      answered = true;
-      const end = () => { dlg.close(); dlg.remove(); back?.focus?.({ preventScroll: true }); done(yes); };
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
-      const out = { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' };
-      try { dlg.animate([{ opacity: 1 }, { opacity: 0 }], { ...out, pseudoElement: '::backdrop' }); } catch {}
-      dlg.animate([{ opacity: 1 }, { opacity: 0, scale: '.97' }], out).finished.then(end, end);
-    };
-    dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
-    // Esc и Enter в окне не доходят до разделов: иначе тот же Esc закрыл бы и панель под окном
-    dlg.addEventListener('keydown', (e) => e.stopPropagation());
+    const finish = (yes) => { if (answered) return; answered = true; close().then(() => done(yes)); };
+    const { dlg, close } = openDialog(`<p class="pa-ask__text">${esc(text)}</p><div class="pa-ask__acts">`
+      + (cancel ? `<button type="button" class="btn btn--ghost ghost" value="no">${esc(cancel)}</button>` : '')
+      + `<button type="button" class="btn btn--primary pri${danger ? ' pa-ask__danger' : ''}" value="ok">${esc(ok)}</button></div>`,
+      { onCancel: () => finish(false) });
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg) return finish(false);
       const b = e.target.closest('button');
       if (b) finish(b.value === 'ok');
     });
-    dlg.showModal();
     dlg.querySelector(danger && cancel ? '[value=no]' : '[value=ok]').focus();
   });
 }

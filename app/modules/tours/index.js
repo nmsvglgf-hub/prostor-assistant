@@ -2,7 +2,7 @@
 // новые АУП, консультант и разработчик создают и правят здесь, видят телефоны записавшихся и отмечают явку.
 // Остальные записываются сами: одна запись на сотрудника, при нехватке мест — лист ожидания, из которого сервер сам поднимает следующего.
 // Вид — как у прежнего раздела сборки ПРОСТОРа: классы ig/tcard/drawer берутся из её стилей, подключённых в app/index.html.
-import { api, esc, say, busy, ask } from '../../core/ui.js';
+import { api, esc, say, busy, ask, openDialog } from '../../core/ui.js';
 import { icon } from '../../core/icons.js';
 import { enterWhen, EASE, EASE_IN } from '../../core/drops.js';
 
@@ -18,18 +18,17 @@ const plural = (n, one, few, many) => { const a = n % 100, b = n % 10; return a 
 const phone = (p) => p && p.length === 11 ? `+7 ${p.slice(1, 4)} ${p.slice(4, 7)}-${p.slice(7, 9)}-${p.slice(9)}` : p ? '+' + p : '—';
 const STAGES = { '': ['Без статуса', 'mo'], tbd: ['Уточняем', 'mo'], agreed: ['Согласован', 'ok'], done: ['Состоялся', 'muted'] };
 
-// Значки lucide, которых нет в общем наборе icons.js
-const svg = (p, size = 15) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+// Значки раздела — из общего набора icons.js, здесь только размеры
 const I = {
-  clock: svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', 14),
-  range: svg('<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/>'),
-  ticket: svg('<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>'),
-  building: svg('<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>'),
-  search: svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>', 16),
-  ext: svg('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>', 13),
-  x: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 18),
-  plus: svg('<path d="M5 12h14"/><path d="M12 5v14"/>', 15),
-  phone: svg('<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>', 16)
+  clock: icon('clock', 14),
+  range: icon('calendar-range', 15),
+  ticket: icon('ticket', 15),
+  building: icon('building', 15),
+  search: icon('search', 16),
+  ext: icon('ext', 13),
+  x: icon('x', 18),
+  plus: icon('plus', 15),
+  phone: icon('phone', 16)
 };
 
 const ago = (d, today) => { const n = days(today, d); return n === 0 ? 'сегодня' : n === 1 ? 'завтра' : n > 0 ? `через ${n} ${plural(n, 'день', 'дня', 'дней')}` : `${-n} дн. назад`; };
@@ -76,13 +75,13 @@ function tcard(t, today) {
   const date = t.date ? `<b class="tnum">${fmt(t.date, { day: 'numeric' })}</b><span>${fmt(t.date, { month: 'short' }).replace('.', '')}</span><em>${fmt(t.date, { weekday: 'short' })}</em>` : '<span>Без даты</span>';
   const meta = [t.time && `<span>${I.clock} ${esc(t.time)}</span>`, t.date && `<span>${ago(t.date, today)}</span>`, t.developer && `<span>${esc(t.developer)}</span>`].filter(Boolean).join('');
   // Вся карточка открывается мышью; с клавиатуры и для читалки — кнопка-заголовок (кнопка в кнопке недопустима)
-  return `<li><div class="tcard" data-press="soft" data-id="${esc(t.id)}"${t.status === 'cancelled' ? ' style="opacity:.6"' : ''}>
+  return `<li><div class="tcard${t.status === 'cancelled' ? ' is-cancelled' : ''}" data-press="soft" data-id="${esc(t.id)}">
     <div class="tcard__date">${date}</div>
     <div class="tcard__main"><button class="tcard__title tcard__open" type="button" data-open>${esc(t.project)}</button>
       ${meta ? `<span class="row__meta">${meta}</span>` : ''}
       ${past && t.sheet.length ? `<span class="row__meta"><span>${icon('users', 13)} ${listCount(t)}</span></span>` : past || !t.date ? (t.seats ? `<span class="row__meta"><span>${icon('users', 13)} до ${t.seats} ${plural(t.seats, 'агента', 'агентов', 'агентов')}</span></span>` : '') : seats(t)}
       <span class="tcard__foot"><span class="tcard__resp${t.responsible ? '' : ' is-empty'}">${icon('control', 13)} ${t.responsible ? esc(t.responsible) : 'Ответственный не назначен'}</span></span></div>
-    <div class="row__side"><span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${mineBadge(t)}${badge(t)}</span>${action(t, today)}</div>
+    <div class="row__side"><span class="pa-row pa-row--end">${mineBadge(t)}${badge(t)}</span>${action(t, today)}</div>
   </div></li>`;
 }
 
@@ -168,15 +167,15 @@ function detail(t, boss, today) {
     <div class="thero"><div class="thero__date">${t.date ? `<b class="tnum">${fmt(t.date, { day: 'numeric' })}</b><span>${fmt(t.date, { month: 'short' }).replace('.', '')} · ${fmt(t.date, { weekday: 'short' })}</span>` : '<span>Без даты</span>'}</div>
       <div class="thero__main"><span class="thero__eyebrow">${t.fromSheet ? 'Из плана туров' : 'Создан в ассистенте'}</span><b class="thero__title">${esc(t.project)}</b>
         <span class="thero__meta">${[t.time && `<span>${I.clock} ${esc(t.time)}</span>`, t.date && `<span>${ago(t.date, today)}</span>`, t.developer && `<span>${esc(t.developer)}</span>`].filter(Boolean).join('')}</span></div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${badge(t)}${mineBadge(t)}${t.seats ? `<span class="badge badge--muted">лимит ${t.seats} ${plural(t.seats, 'агента', 'агентов', 'агентов')}</span>` : ''}</div>
+    <div class="pa-row">${badge(t)}${mineBadge(t)}${t.seats ? `<span class="badge badge--muted">лимит ${t.seats} ${plural(t.seats, 'агента', 'агентов', 'агентов')}</span>` : ''}</div>
     ${t.resp ? `<button class="resp tz-resp-btn" type="button" data-resp="${esc(t.id)}" aria-label="Ответственный: ${esc(who)} — телефон">` : '<div class="resp">'}<span class="resp__ava" aria-hidden="true">${esc(initials(who))}</span><span><span class="resp__label">Ответственный от «Простора»</span><b>${who ? esc(who) : 'не назначен'}</b>${t.resp?.phone ? `<span class="resp__label tnum">${esc(phone(t.resp.phone))}</span>` : ''}</span>${t.resp ? '</button>' : '</div>'}
     ${managers(t)}
     ${kv.length ? `<dl class="kv">${kv.map(([k, v]) => `<div><dt>${k}</dt><dd style="white-space:pre-line">${esc(v)}</dd></div>`).join('')}</dl>` : ''}
     <h3 class="detail__h">Запись</h3>
-    ${signup ? `<p class="field__hint">${signup}</p>` : `<div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">${seats(t, false)}${action(t, today, '')}</div>`}
+    ${signup ? `<p class="field__hint">${signup}</p>` : `<div class="pa-stack">${seats(t, false)}${action(t, today, '')}</div>`}
     ${people(t, boss, today)}
     ${sheetList(t, boss)}
-    ${boss ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn btn--ghost btn--sm" type="button" data-edit>Изменить</button>
+    ${boss ? `<div class="pa-row pa-mt-sm"><button class="btn btn--ghost btn--sm" type="button" data-edit>Изменить</button>
       <button class="btn btn--ghost btn--sm" type="button" data-status="${t.status === 'cancelled' ? 'open' : 'cancelled'}">${t.status === 'cancelled' ? 'Вернуть тур' : 'Отменить тур'}</button>
       ${t.createdBy ? `<span class="field__hint" style="align-self:center">Создал: ${esc(t.createdBy)}</span>` : ''}</div>` : ''}
   </div>`;
@@ -204,16 +203,16 @@ const form = (t = {}, zks = [], staff = []) => `<form class="stack" data-form="$
     <label class="search"><span class="sr-only">Поиск ЖК</span>${I.search}<input class="input" data-zkq placeholder="Название ЖК или застройщик"></label>
     <div class="tz-pick__row" data-zk-cards>${zkCards(zks, '', (t.zk || []).map((z) => z.i))}</div>
     <span class="field__hint" data-zk-note>${zkNote((t.zk || []).length)}</span></fieldset>
-  <div class="cols" style="margin:0">
+  <div class="cols pa-m0">
     <label class="field"><span class="field__label">Дата</span><input class="input" type="date" name="date" value="${esc(t.date || '')}"><span class="field__hint">Пусто — тур «в проработке»</span></label>
     <label class="field"><span class="field__label">Время сбора</span><input class="input" name="time" maxlength="17" pattern="\\d{1,2}:\\d{2}(\\s*/\\s*\\d{1,2}:\\d{2}){0,2}" placeholder="10:00 или 10:00/12:00" value="${esc(t.time || '')}"></label>
   </div>
-  <div class="cols" style="margin:0">
+  <div class="cols pa-m0">
     <label class="field"><span class="field__label">Мест для агентов</span><input class="input" type="number" name="seats" min="0" max="500" value="${esc(t.seats || '')}"><span class="field__hint">Пусто — без лимита</span></label>
     <label class="field"><span class="field__label">Статус</span><select class="select" name="stage">${Object.entries(STAGES).map(([v, [l]]) => `<option value="${v}" ${(t.stage || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   </div>
   <label class="field"><span class="field__label">Жилой комплекс</span><input class="input" name="project" maxlength="200" required value="${esc(t.project || '')}" placeholder="Несколько — через « + »"></label>
-  <div class="cols" style="margin:0">
+  <div class="cols pa-m0">
     <label class="field"><span class="field__label">Застройщик</span><input class="input" name="developer" maxlength="120" value="${esc(t.developer || '')}"></label>
     <label class="field"><span class="field__label">Ответственный от «Простора»</span><select class="select" name="responsibleId">
       <option value="">${!t.resp && t.responsible ? esc(t.responsible) + ' — нет в списке' : 'Не назначен'}</option>
@@ -222,7 +221,7 @@ const form = (t = {}, zks = [], staff = []) => `<form class="stack" data-form="$
   </div>
   <label class="field"><span class="field__label">Адрес сбора</span><input class="input" name="address" maxlength="300" value="${esc(t.address || '')}"></label>
   <label class="field"><span class="field__label">Подробности</span><textarea class="input" name="notes" maxlength="2000" rows="3">${esc(t.notes || '')}</textarea></label>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn--primary" type="submit">${t.id ? 'Сохранить' : 'Создать тур'}</button><button class="btn btn--ghost" type="button" data-close>Отмена</button></div>
+  <div class="pa-row"><button class="btn btn--primary" type="submit">${t.id ? 'Сохранить' : 'Создать тур'}</button><button class="btn btn--ghost" type="button" data-close>Отмена</button></div>
 </form>`;
 
 const TABS = [['upcoming', 'Предстоящие'], ['week', 'Эта неделя'], ['next', 'Следующая'], ['past', 'Прошедшие'], ['ideas', 'В проработке']];
@@ -239,7 +238,7 @@ export default {
       <label class="search"><span class="sr-only">Поиск</span>${I.search}<input class="input" data-q placeholder="ЖК, застройщик, сопровождающий"></label>
       <button class="btn btn--primary" type="button" data-create hidden>${I.plus} Создать тур</button>
     </div>
-    <div class="notice" data-msg hidden role="status" style="margin-bottom:16px"></div>
+    <div class="notice pa-mb" data-msg hidden role="status"></div>
     <div class="card"><div class="widget__body" style="padding-top:4px" data-list></div>
       <div class="widget__foot"><span>Источник: План брокер-туров ${new Date().getFullYear()} · новые строки подтягиваются сами</span>
         <a class="link-btn" href="${SHEET}" target="_blank" rel="noreferrer">Открыть ${I.ext}</a></div></div>
@@ -300,9 +299,9 @@ export default {
       const opening = !box.querySelector('.drawer') || box.dataset.closing;
       box.getAnimations({ subtree: true }).forEach((a) => a.cancel());
       delete box.dataset.closing;
-      box.innerHTML = `<div data-scrim style="position:fixed;inset:0;background:var(--cube-scrim);z-index:60"></div>
-        <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="transform:none;z-index:61">
-          <header class="drawer__head"><div style="min-width:0;flex:1"><span class="eyebrow">Брокер-тур</span><h2 class="drawer__title">${esc(title)}</h2></div>
+      box.innerHTML = `<div class="tz-scrim" data-scrim></div>
+        <aside class="drawer tz-drawer" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+          <header class="drawer__head"><div class="pa-grow"><span class="eyebrow">Брокер-тур</span><h2 class="drawer__title">${esc(title)}</h2></div>
             <button class="btn btn--ghost btn--icon" type="button" data-close aria-label="Закрыть">${I.x}</button></header>
           <div class="drawer__body">${shown === 'new' ? form({}, data.zks, data.staff) : edit ? form(edit, data.zks, data.staff) : detail(t, data.canManage, data.today)}</div></aside>`;
       if (opening && !calm()) {
@@ -376,19 +375,12 @@ export default {
 
     // Окно ответственного: фото (пока инициалы — фото придут из контактов менеджеров), имя, телефон
     function respDialog(t) {
-      const r = t.resp, dlg = document.createElement('dialog'), back = document.activeElement;
-      dlg.className = 'pa-ask tz-resp-dlg';
-      dlg.setAttribute('aria-label', 'Ответственный за тур');
-      dlg.innerHTML = `<div class="pa-ask__in"><div class="tz-resp"><span class="tz-resp__ava tz-resp__ava--lg" aria-hidden="true">${esc(initials(r.name))}</span>
+      const r = t.resp;
+      const { dlg, close } = openDialog(`<div class="tz-resp"><span class="tz-resp__ava tz-resp__ava--lg" aria-hidden="true">${esc(initials(r.name))}</span>
         <span class="tz-resp__who"><span class="ig__sub">Ответственный за тур</span><b>${esc(r.name)}</b><span class="ig__sub">${esc(t.project)}${t.date ? ', ' + fmt(t.date, { day: 'numeric', month: 'long' }) : ''}</span></span></div>
         ${r.phone ? `<a class="btn btn--primary" href="tel:+${esc(r.phone)}">${I.phone} <span class="tnum">${esc(phone(r.phone))}</span></a>` : '<p class="field__hint">Телефон не указан в профиле</p>'}
-        <div class="pa-ask__acts"><button type="button" class="btn btn--ghost" data-x>Закрыть</button></div></div>`;
-      document.body.append(dlg);
-      const close = () => { dlg.close(); dlg.remove(); back?.focus?.({ preventScroll: true }); };
-      dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
-      dlg.addEventListener('keydown', (e) => e.stopPropagation()); // Esc не должен закрыть и панель тура под окном
+        <div class="pa-ask__acts"><button type="button" class="btn btn--ghost" data-x>Закрыть</button></div>`, { label: 'Ответственный за тур', className: 'tz-resp-dlg' });
       dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-x]')) close(); });
-      dlg.showModal();
       dlg.querySelector('a, [data-x]').focus();
     }
     const show = (id) => { shown = id; drawer(); };

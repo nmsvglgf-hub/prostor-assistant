@@ -2,11 +2,12 @@
 // тип, бюджет, примечание) и свои заявки за всё время с ответом фиксатора: «Уникален до …», комментарий, файл.
 // Сервер — server/src/modules/fixations.js; фиксатор отвечает в разделе fixation-desk.
 // Из «КВ застройщиков» приходят с готовым ЖК: sessionStorage 'pa.fix' = { developer, zk } → окно заявки уже заполнено.
-import { api, esc, when, say, busy, ask } from '../../core/ui.js';
+import { api, esc, when, say, busy, ask, openDialog } from '../../core/ui.js';
+import { icon } from '../../core/icons.js';
 import { enterWhen } from '../../core/drops.js';
 
 const MSK = { timeZone: 'Europe/Moscow' };
-const SEARCH = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
+const SEARCH = icon('search', 16);
 const today = () => new Date().toLocaleDateString('sv-SE', MSK);
 const day = (d) => new Date(d + 'T12:00:00+03:00').toLocaleDateString('ru-RU', { ...MSK, day: 'numeric', month: 'long', year: 'numeric' });
 const phone = (p) => p?.length === 11 ? `+7 ${p.slice(1, 4)} ${p.slice(4, 7)}-${p.slice(7, 9)}-${p.slice(9)}` : p || '';
@@ -17,30 +18,18 @@ const badge = (f) => f.status === 'unique'
 const FILTERS = [['all', 'Все'], ['wait', 'Ждут ответа'], ['unique', 'Уникальны'], ['not_unique', 'Не уникальны']];
 const pick = (f, k) => k === 'all' || (k === 'wait' ? ['new', 'work'].includes(f.status) : f.status === k);
 
-const STYLE = `<style>
-.fx-dlg{width:min(600px,calc(100vw - 32px));max-height:calc(100dvh - 32px)}
-.fx-dlg .pa-ask__in{gap:16px}
-.fx-dlg h2{margin:0;font-size:19px;font-weight:600}
-.fx-list{display:grid;gap:12px}
-.fx-item{padding:16px 20px;display:grid;gap:6px}
-.fx-head{display:flex;gap:8px 12px;align-items:baseline;flex-wrap:wrap}
-.fx-head h3{margin:0;font-size:16px;font-weight:600;overflow-wrap:anywhere}
-.fx-meta{font-size:14px;color:var(--fg-muted);overflow-wrap:anywhere}
-.fx-answer{font-size:14px;white-space:pre-line;overflow-wrap:anywhere;border-left:3px solid var(--line);padding-left:10px}
-.fx-file{justify-self:start}
-</style>`;
 
 const form = (o) => `<form class="stack" data-form method="dialog">
   <h2>Заявка на фиксацию</h2>
-  <div class="cols" style="margin:0">
+  <div class="cols pa-m0">
     <label class="field"><span class="field__label">Имя клиента</span><input class="input" name="client" required maxlength="120" autocomplete="off"></label>
     <label class="field"><span class="field__label">Телефон клиента</span><input class="input" name="phone" type="tel" required inputmode="tel" placeholder="+7 900 000-00-00" autocomplete="off"></label>
   </div>
-  <div class="cols" style="margin:0">
+  <div class="cols pa-m0">
     <label class="field"><span class="field__label">Застройщик</span><input class="input" name="developer" required maxlength="200" list="fx-devs" autocomplete="off"></label>
     <label class="field"><span class="field__label">Жилой комплекс</span><input class="input" name="zk" required maxlength="200" list="fx-zks" autocomplete="off"><span class="field__hint">Список — из карты новостроек; нет в списке — впишите</span></label>
   </div>
-  <div class="cols" style="margin:0">
+  <div class="cols pa-m0">
     <label class="field"><span class="field__label">Тип недвижимости</span><select class="select" name="kind">${o.kinds.map((k) => `<option>${esc(k)}</option>`).join('')}</select></label>
     <label class="field"><span class="field__label">Бюджет</span><input class="input" name="budget" maxlength="60" placeholder="Например, 15 млн ₽"></label>
   </div>
@@ -62,14 +51,14 @@ async function download(id) {
 export default {
   id: 'fixation',
   title: 'Фиксация клиентов',
-  render: () => `${STYLE}<div class="page-head"><div class="page-head__text"><span class="eyebrow">Фиксация</span><h1 class="h1">Фиксация клиентов</h1>
+  render: () => `<div class="page-head"><div class="page-head__text"><span class="eyebrow">Фиксация</span><h1 class="h1">Фиксация клиентов</h1>
       <p class="lead">Отправьте заявку — фиксатор закрепит клиента за вами у застройщика и ответит здесь. Видны все ваши заявки за всё время.</p></div>
       <button class="btn btn--primary" type="button" data-new>Отправить на фиксацию</button></div>
     <div class="toolbar">
       <div class="seg" role="group" aria-label="Показать">${FILTERS.map(([id, t], i) => `<button class="seg__btn" type="button" data-f="${id}" aria-pressed="${i === 0}">${t}</button>`).join('')}</div>
       <label class="search"><span class="sr-only">Поиск</span>${SEARCH}<input class="input" type="search" data-q placeholder="Клиент, телефон, ЖК"></label>
     </div>
-    <div class="notice" data-msg hidden role="status" style="margin-bottom:16px"></div>
+    <div class="notice pa-mb" data-msg hidden role="status"></div>
     <div class="fx-list" data-list aria-live="polite"></div>`,
 
   mount(root) {
@@ -97,13 +86,11 @@ export default {
 
     async function openForm(pre) {
       options ||= await api('/api/fixations/options');
-      const dlg = document.createElement('dialog');
-      dlg.className = 'pa-ask fx-dlg';
-      dlg.setAttribute('aria-label', 'Заявка на фиксацию');
-      dlg.innerHTML = `<div class="pa-ask__in">${form(options)}</div>`;
-      document.body.append(dlg);
-      const f = dlg.querySelector('form'), back = document.activeElement;
-      const close = () => { dlg.close(); dlg.remove(); back?.focus?.({ preventScroll: true }); };
+      // Escape по ошибке не стирает набранное: с заполненными полями — сначала вопрос
+      const typed = () => ['client', 'phone', 'notes', 'budget'].some((n) => f[n]?.value.trim());
+      const { dlg, close } = openDialog(form(options), { label: 'Заявка на фиксацию', className: 'fx-dlg',
+        onCancel: async () => { if (!typed() || await ask('Закрыть заявку? Введённое не сохранится.', { ok: 'Закрыть', cancel: 'Продолжить' })) close(); } });
+      const f = dlg.querySelector('form');
       // ЖК — по выбранному застройщику; выбрали ЖК без застройщика — подставляем его
       const zks = () => {
         const d = options.developers.find((x) => x.name === f.developer.value);
@@ -115,10 +102,6 @@ export default {
       });
       if (pre) { f.developer.value = pre.developer || ''; f.zk.value = pre.zk || ''; } // пришли из «КВ застройщиков» с ЖК
       zks();
-      dlg.addEventListener('keydown', (e) => e.stopPropagation());
-      // Escape по ошибке не стирает набранное: с заполненными полями — сначала вопрос
-      const typed = () => ['client', 'phone', 'notes', 'budget'].some((n) => f[n]?.value.trim());
-      dlg.addEventListener('cancel', async (e) => { e.preventDefault(); if (!typed() || await ask('Закрыть заявку? Введённое не сохранится.', { ok: 'Закрыть', cancel: 'Продолжить' })) close(); });
       dlg.querySelector('[data-close]').onclick = close;
       f.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -131,7 +114,6 @@ export default {
           } catch (err) { say(dlg.querySelector('[data-form-msg]'), err); }
         });
       });
-      dlg.showModal();
       f.client.focus();
     }
 

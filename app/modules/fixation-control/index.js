@@ -7,7 +7,7 @@ import { enterWhen } from '../../core/drops.js';
 
 const COLS = [['fixation', 'Отправляет на фиксацию', 'Форма заявки и свои заявки за всё время'],
   ['fixation-desk', 'Фиксирует', 'Видит заявки всех агентов и отвечает']];
-const tabs = `<nav class="seg" aria-label="Центр управления" style="margin-bottom:16px">${CONTROL_TABS.map((t) =>
+const tabs = `<nav class="seg pa-mb" aria-label="Центр управления">${CONTROL_TABS.map((t) =>
   `<a class="seg__btn" href="/${t.id}"${t.id === 'fixation-control' ? ' aria-current="page" aria-pressed="true"' : ''}>${esc(t.title)}</a>`).join('')}</nav>`;
 
 export default {
@@ -16,7 +16,7 @@ export default {
   render: () => `<div class="page-head"><div class="page-head__text"><span class="eyebrow">Управление</span><h1 class="h1">Центр управления</h1>
       <p class="lead">Кто может отправить клиента на фиксацию и кто фиксирует. Сотрудника делают фиксатором, выдав ему роль «Фиксатор» во вкладке «Доступ и роли».</p></div></div>
     ${tabs}
-    <div class="notice" data-msg hidden role="status" style="margin-bottom:16px"></div>
+    <div class="notice pa-mb" data-msg hidden role="status"></div>
     <section class="card card--pad"><h2 class="card__title">Права на фиксацию по ролям</h2><div class="table-scroll" data-grid></div></section>`,
 
   mount(root) {

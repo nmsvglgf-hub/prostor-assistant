@@ -3,10 +3,11 @@
 // Сервер — server/src/modules/commission.js. Связи: карточка ЖК на карте ведёт сюда (sessionStorage 'pa.kv' = номер ЖК),
 // «Зафиксировать» открывает окно фиксации с этим ЖК (sessionStorage 'pa.fix' = { developer, zk }, читает fixation/index.js).
 import { api, esc, errText } from '../../core/ui.js';
+import { icon } from '../../core/icons.js';
 
-const SEARCH = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
-const PAUSE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
-const PLAY = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 19 12 7 20 7 4"/></svg>';
+const SEARCH = icon('search', 16);
+const PAUSE = icon('pause', 12);
+const PLAY = icon('play', 12);
 const MAX_SLIDES = 8;
 const slides = (dev) => dev.zks.filter((z) => z.zk).slice(0, MAX_SLIDES); // ЖК в карусели застройщика (с фото карты)
 const cover = (i) => `/modules/karta/img/${encodeURIComponent(i)}.jpg`;
@@ -16,25 +17,25 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STYLE = `<style>
 .kv-list{display:grid;gap:16px}
 .kv-dev{display:grid;grid-template-columns:minmax(200px,240px) 1fr;gap:20px;padding:16px}
-.kv-dev h2{margin:0;font-size:18px;font-weight:600;overflow-wrap:anywhere}
+.kv-dev h2{margin:0;font-size:var(--cube-fs-title);font-weight:600;overflow-wrap:anywhere}
 .kv-pay{font-size:var(--fs-cap);color:var(--fg-muted)}
 .kv-viz{position:relative;min-width:0}
-.kv-logo{position:absolute;top:8px;left:8px;z-index:1;display:grid;place-items:center;height:40px;max-width:calc(100% - 16px);padding:6px 10px;border-radius:10px;background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.18);pointer-events:none}
+.kv-logo{position:absolute;top:8px;left:8px;z-index:1;display:grid;place-items:center;height:40px;max-width:calc(100% - 16px);padding:6px 10px;border-radius:var(--cube-radius-sm);background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.18);pointer-events:none}
 .kv-logo--dark{background:#1d2633}
 .kv-logo img{display:block;height:100%;max-width:140px;object-fit:contain}
-.kv-noimg{display:grid;place-items:center;aspect-ratio:16/10;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-size:28px;font-weight:600}
+.kv-noimg{display:grid;place-items:center;aspect-ratio:16/10;border-radius:var(--cube-radius);background:var(--accent-soft);color:var(--accent);font-size:var(--cube-fs-num);font-weight:600}
 .kv-zks{list-style:none;margin:10px 0 0;padding:0;display:grid}
-.kv-zk{display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:start;padding:12px 0;border-top:1px solid var(--line);border-radius:8px;transition:background-color .6s}
+.kv-zk{display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:start;padding:12px 0;border-top:1px solid var(--line);border-radius:var(--cube-radius-xs);transition:background-color var(--cube-enter)}
 .kv-zk.is-flash{background:var(--accent-soft)}
 .kv-zk__name{display:flex;gap:8px 12px;align-items:baseline;flex-wrap:wrap}
-.kv-zk__name b{font-size:15px;font-weight:600;overflow-wrap:anywhere}
-.kv-val{font-size:18px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
-.kv-zk details{font-size:14px;color:var(--fg-muted)}
+.kv-zk__name b{font-size:var(--cube-fs-body);font-weight:600;overflow-wrap:anywhere}
+.kv-val{font-size:var(--cube-fs-title);font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.kv-zk details{font-size:var(--cube-fs-md);color:var(--fg-muted)}
 .kv-zk summary{cursor:pointer;width:max-content;max-width:100%}
 .kv-zk details p{margin:6px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 .kv-zk[data-slide]{margin:0 -8px;padding-inline:8px}
 .kv-zk[data-slide]:hover,.kv-zk[data-slide]:focus-within{background:color-mix(in srgb,var(--accent-soft) 55%,transparent)}
-.kv-mgr{grid-column:1/-1;display:flex;align-items:baseline;gap:2px 14px;justify-self:start;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding:5px 10px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:13px}
+.kv-mgr{grid-column:1/-1;display:flex;align-items:baseline;gap:2px 14px;justify-self:start;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding:5px 10px;border-radius:var(--cube-radius-sm);background:var(--accent-soft);color:var(--accent);font-size:var(--cube-fs-sm)}
 .kv-mgr__h{font-size:var(--fs-cap);font-weight:600;white-space:nowrap}
 .kv-mgr__list{display:contents;color:var(--fg)}
 .kv-mgr__list>span:not(.kv-mgr__none){color:var(--fg);white-space:nowrap}
