@@ -2,9 +2,9 @@
 // Только владельцам. Разбор и запись файлов карты — dev-feeds.js; ссылки и итог последней загрузки — таблица developer_feeds.
 // Обновляются сами раз в 6 часов (main.js → syncDevFeeds), после сохранения ссылки — сразу.
 import { CoreError } from '../kit.js';
-import { KARTA_DIR, kartaDevelopers, feedState, fetchFeed, applyDeveloperFeed, dropDeveloperFeed } from '../dev-feeds.js';
+import { KARTA_DIR, kartaDevelopers, feedState, fetchFeed, privateHost, applyDeveloperFeed, dropDeveloperFeed } from '../dev-feeds.js';
 
-const okUrl = (s) => { try { const u = new URL(s); return /^https?:$/.test(u.protocol) && !u.username && !u.password; } catch { return false; } };
+const okUrl = (s) => { try { const u = new URL(s); return /^https?:$/.test(u.protocol) && !u.username && !u.password && !privateHost(s); } catch { return false; } };
 
 export default (ctx) => {
   const dir = ctx.karta?.dir || KARTA_DIR;
@@ -49,7 +49,7 @@ export default (ctx) => {
       ctx.owner(user);
       const developer = typeof body.developer === 'string' ? body.developer : '';
       const url = typeof body.url === 'string' ? body.url.trim() : '';
-      if (!(developer in (await kartaDevelopers(dir)))) throw new CoreError('not_found', 404);
+      if (!Object.hasOwn(await kartaDevelopers(dir), developer)) throw new CoreError('not_found', 404);
       if (url && (url.length > 2000 || !okUrl(url))) throw new CoreError('bad_url');
       if (!url) {
         ctx.run('DELETE FROM developer_feeds WHERE developer = ?', developer);

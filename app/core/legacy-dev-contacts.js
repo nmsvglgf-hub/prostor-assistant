@@ -34,8 +34,8 @@ main.content>div:has(.pa-dc) .page-head{margin-bottom:16px}
 .pa-dc__btn{font:inherit;font-size:13px;font-weight:600;color:var(--accent);background:none;border:0;padding:4px 0;cursor:pointer;min-height:24px}
 .pa-dc__btn:hover{text-decoration:underline}
 .pa-dc__more{align-self:flex-start;margin-top:2px}
-.pa-dc-dlg{border:0;border-radius:20px;padding:0;width:min(560px,calc(100vw - 32px));max-height:min(640px,calc(100vh - 32px));background:var(--surface);color:var(--fg);box-shadow:0 24px 60px -20px rgba(0,0,0,.45)}
-.pa-dc-dlg::backdrop{background:rgba(10,20,30,.4)}
+.pa-dc-dlg{border:0;border-radius:var(--cube-radius-dialog,28px);padding:0;width:min(560px,calc(100vw - 32px));max-height:min(640px,calc(100vh - 32px));background:var(--surface);color:var(--fg);box-shadow:0 24px 60px -20px rgba(0,0,0,.45)}
+.pa-dc-dlg::backdrop{background:var(--cube-scrim,rgba(15,20,27,.35))}
 .pa-dc-dlg form{display:flex;flex-direction:column;gap:12px;padding:20px;max-height:inherit;box-sizing:border-box}
 .pa-dc-dlg h2{margin:0;font-size:18px}
 .pa-dc-dlg p{margin:0;font-size:13px;color:var(--fg-muted)}
@@ -51,9 +51,11 @@ main.content>div:has(.pa-dc) .page-head{margin-bottom:16px}
 .pa-dc-dlg .ico{font:inherit;width:28px;height:28px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--fg);cursor:pointer}
 .pa-dc-dlg .ico:disabled{opacity:.35;cursor:default}
 .pa-dc-dlg footer{display:flex;justify-content:flex-end;gap:8px;align-items:center}
-.pa-dc-dlg footer .err{margin-right:auto;font-size:13px;color:#d33}
+.pa-dc-dlg footer .err{margin-right:auto;font-size:13px;color:#c4320a}
+:root[data-pa-theme="dark"] .pa-dc-dlg footer .err{color:#ff8a65}
 .pa-dc-dlg footer button{font:inherit;font-weight:600;padding:9px 16px;border-radius:12px;cursor:pointer;border:1px solid var(--line);background:none;color:var(--fg)}
 .pa-dc-dlg footer button[value=save]{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-pa-theme="dark"] .pa-dc-dlg footer button[value=save]{color:#0b1620} /* как .btn--primary в cube-theme.css: белый на голубом — 2,9:1 */
 .pa-car{display:grid;gap:8px;margin-top:6px;min-width:0}
 .pa-car__win{overflow:hidden;border-radius:16px}
 .pa-car__track{display:flex}
@@ -66,8 +68,8 @@ main.content>div:has(.pa-dc) .page-head{margin-bottom:16px}
 .pa-car__nav button{min-width:24px;min-height:24px;padding:0;border:0;background:none;color:var(--fg-muted);cursor:pointer;display:inline-grid;place-items:center;font:inherit;font-size:16px;border-radius:6px}
 .pa-car__nav button:hover{color:var(--fg)}
 .pa-car__nav button:focus-visible,.pa-car__img:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.pa-car__dot::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--line);transition:width .2s,background .2s}
-.pa-car__dot[aria-current]::before{width:16px;border-radius:3px;background:var(--accent)}
+.pa-car__dot::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--line);transition:scale .2s,background .2s}
+.pa-car__dot[aria-current]::before{scale:1.6;background:var(--accent)}
 .pa-car__step{margin-left:auto}
 @media (prefers-reduced-motion:no-preference){.pa-dc__row{transition:background .15s}.pa-car__track{transition:transform .6s cubic-bezier(.22,1,.36,1)}}`;
 

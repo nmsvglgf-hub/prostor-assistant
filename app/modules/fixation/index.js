@@ -2,7 +2,7 @@
 // тип, бюджет, примечание) и свои заявки за всё время с ответом фиксатора: «Уникален до …», комментарий, файл.
 // Сервер — server/src/modules/fixations.js; фиксатор отвечает в разделе fixation-desk.
 // Из «КВ застройщиков» приходят с готовым ЖК: sessionStorage 'pa.fix' = { developer, zk } → окно заявки уже заполнено.
-import { api, esc, when, say, busy } from '../../core/ui.js';
+import { api, esc, when, say, busy, ask } from '../../core/ui.js';
 import { enterWhen } from '../../core/drops.js';
 
 const MSK = { timeZone: 'Europe/Moscow' };
@@ -116,7 +116,9 @@ export default {
       if (pre) { f.developer.value = pre.developer || ''; f.zk.value = pre.zk || ''; } // пришли из «КВ застройщиков» с ЖК
       zks();
       dlg.addEventListener('keydown', (e) => e.stopPropagation());
-      dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+      // Escape по ошибке не стирает набранное: с заполненными полями — сначала вопрос
+      const typed = () => ['client', 'phone', 'notes', 'budget'].some((n) => f[n]?.value.trim());
+      dlg.addEventListener('cancel', async (e) => { e.preventDefault(); if (!typed() || await ask('Закрыть заявку? Введённое не сохранится.', { ok: 'Закрыть', cancel: 'Продолжить' })) close(); });
       dlg.querySelector('[data-close]').onclick = close;
       f.addEventListener('submit', async (e) => {
         e.preventDefault();

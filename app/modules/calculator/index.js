@@ -78,12 +78,13 @@ const STYLE = `<style>
 .mc-actions{margin-top:12px;display:flex;gap:8px}
 .mc-actions .btn{white-space:nowrap}
 .mc-foot{color:var(--fg-muted);font-size:12px;margin:12px 0 0}
-@media (max-width:1180px){.mc{grid-template-columns:1fr 1fr}.mc-foot{display:none}}
+@media (max-width:1180px){.mc{grid-template-columns:1fr 1fr}}
 @media (max-width:760px){.mc{grid-template-columns:1fr;grid-template-areas:'result' 'form' 'tr';grid-template-rows:auto}}
 @media (max-height:820px){.mc-range{display:none}} /* невысокий экран: ползунки дублируют поля — убираем, чтобы всё влезло без прокрутки */
 @media (max-width:600px){
-  .mc-page .page-head,.mc-range,.mc-foot,[data-years-chips],.mc-stat dd small,.mc-hero__sub,.mc-wide{display:none}
-  .mc-actions .btn{min-height:34px;padding-block:4px}
+  .mc-page .page-head,.mc-range,[data-years-chips],.mc-stat dd small,.mc-hero__sub,.mc-wide{display:none}
+  .mc-foot{font-size:11px;margin-top:6px} /* оговорку для клиента не прячем — только мельче */
+  .mc-actions .btn{min-height:40px;padding-block:4px}
   .content:has(>.mc-page){padding-bottom:8px}
   .mc-family{padding:8px 10px}
   .mc{gap:8px}
@@ -358,7 +359,7 @@ export default {
       const label = b.innerHTML;
       if (b.matches('[data-pdf]')) {
         b.disabled = true; b.textContent = 'Готовим…';
-        try { await downloadReport(report()); b.innerHTML = label; } catch (err) { console.error(err); b.textContent = 'Ошибка — ещё раз'; setTimeout(() => { b.innerHTML = label; }, 2500); }
+        try { await downloadReport(report()); b.innerHTML = label; } catch (err) { console.error(err); b.textContent = 'Не получилось — ещё раз'; setTimeout(() => { b.innerHTML = label; }, 2500); }
         b.disabled = false; return;
       }
       if (b.matches('[data-copy]')) {

@@ -40,3 +40,16 @@ test('сейчас дежурит / следующая смена — по мо�
   assert.equal(core.duty(agent).next.name, 'Мищенков Никита'); // пустой ответ таблицы не стёр график
   assert.throws(() => core.duty(aup), { code: 'forbidden' });
 });
+
+test('ночная смена (конец раньше начала) — «сейчас» и вечером своей даты, и утром следующего дня', async () => {
+  let t = Date.UTC(2026, 11, 12, 18, 0); // 12 декабря, 21:00 МСК
+  const core = createCore({ db: new DatabaseSync(':memory:'), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async () => {}, now: () => t });
+  await core.createUser({ email: 'a@prostor.test', name: 'А', role: 'agent', password: 'pass-a@prostor.test' }, null, { sendMail: false });
+  const agent = core.session((await core.login({ login: 'a@prostor.test', password: 'pass-a@prostor.test' })).token);
+  core.syncDuty('12.12.2026,Ночной Дежурный,,20:00-08:00\n');
+  assert.equal(core.duty(agent).now?.name, 'Ночной Дежурный');
+  t = Date.UTC(2026, 11, 13, 4, 0); // 13 декабря, 07:00 МСК
+  assert.equal(core.duty(agent).now?.name, 'Ночной Дежурный');
+  t = Date.UTC(2026, 11, 13, 6, 0); // 09:00 — смена кончилась
+  assert.equal(core.duty(agent).now, null);
+});

@@ -7,6 +7,7 @@ import { makeCipher, normalizeEmail } from './crypto.js';
 import { ROLES, MODULE_IDS, CONTROL_ID, OWNER_ONLY } from '../../app/core/catalog.js';
 import { CoreError, EVENTS_KEEP_MS, MAX_LOCK_MS } from './kit.js';
 import { migrate } from './migrations.js';
+import { managerRows } from './developers.js';
 import auth from './modules/auth.js';
 import users from './modules/users.js';
 import access from './modules/access.js';
@@ -62,7 +63,7 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
   let cleanedAt = 0;
   const ctx = {
     db, one, all, run, tx, cipher: c, now, log, appUrl, emailCodes, roles, role,
-    managers: [], // менеджеры застройщиков из Google-листа (tours.syncManagers → developers.js); читают туры и КВ
+    managers: [], // менеджеры застройщиков из Google-листа (core.syncManagers ниже → developers.js); читают туры, КВ и контакты застройщиков
     karta, // фиды застройщиков: { dir, fetch } — подмена папки карты и загрузки в тестах (по умолчанию app/modules/karta)
     kv, // КВ застройщиков: { file } — подмена server/kv.csv в тестах
     kvByZk: () => ({}), // { номер ЖК карты: КВ } — ставит modules/commission.js, читает dev-contacts.js
@@ -103,11 +104,14 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
       // Счётчик перебора забывается через сутки без неверных попыток (и без действующей блокировки)
       run('DELETE FROM login_locks WHERE at < ? AND locked_until < ?', now() - MAX_LOCK_MS, now());
       run('DELETE FROM events WHERE at < ?', now() - EVENTS_KEEP_MS);
+      run('DELETE FROM presentations WHERE expires_at < ?', now()); // ссылки истекли — снимки лотов не храним
     }
   };
 
   // Сборка: методы всех модулей в одном объекте ядра, адреса — в core.routes для http.js
-  const core = { routes: [] };
+  // Лист менеджеров общий для туров, КВ и контактов застройщиков — его обновляет ядро, а не один из модулей.
+  // Пустой или чужой ответ таблицы известных менеджеров не стирает.
+  const core = { routes: [], syncManagers(text) { const next = managerRows(text); if (next.length) ctx.managers = next; return next.length; } };
   for (const make of MODULES) {
     const { api, routes = [] } = make(ctx);
     for (const name of Object.keys(api)) {

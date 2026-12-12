@@ -8,9 +8,10 @@
   --f-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 /* Тема — только из ассистента (data-theme ставит page.html), своя ночная тема по системе убрана */
+/* Тёмная тема: на светлом синем белый текст давал 3,26:1 — тёмный --accent-ink 5,6:1 */
 :root[data-theme="dark"]{
   --bg:#0f141b; --band:#0b1016; --panel:#161c25; --ink:#e7ebf0; --muted:#97a1ae; --line:#27303c; --soft:#1d2530;
-  --accent:#4c8ef0; --accent-ink:#ffffff; --accent-soft:#1a2c47; --orange:#ff9a3d; --warn:#ff9e45; --warn-soft:#3a2510; --green:#3ccf6a;
+  --accent:#4c8ef0; --accent-ink:#0b1620; --accent-soft:#1a2c47; --orange:#ff9a3d; --warn:#ff9e45; --warn-soft:#3a2510; --green:#3ccf6a;
   --map-out:#0b1016;
   --shadow:0 6px 24px rgba(0,0,0,.5); --shadow-s:0 2px 8px rgba(0,0,0,.5); color-scheme:dark}
 html,body{height:100%}
@@ -48,7 +49,7 @@ button,input,select{font:inherit;color:inherit}
 .fb:hover{background:var(--soft)}
 .fb[aria-expanded="true"]{background:var(--soft)}
 .fb.on .v{color:var(--accent);font-weight:600}
-.fb .new{background:var(--green);color:#ffffff;font-size:13px;font-weight:500;border-radius:999px;padding:2px 8px}
+.fb .new{background:var(--green);color:#0b1620;font-size:13px;font-weight:500;border-radius:999px;padding:2px 8px}
 .fb .n{background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:0 7px;font-size:12px;line-height:19px;font-weight:600}
 .fb svg{width:16px;height:16px;stroke:var(--ink)}
 .total{font-size:13.5px;font-weight:600;white-space:nowrap;padding:0 12px 0 16px;font-variant-numeric:tabular-nums}
@@ -237,6 +238,8 @@ button,input,select{font:inherit;color:inherit}
   .thint{top:64px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Палец, а не мышь: кнопки не меньше 40px, чтобы попадать с первого раза */
+@media (pointer:coarse){.chip,.btn,.sel,.price input,.modes button{min-height:40px}.seg button{min-height:36px}.x{width:40px;height:40px}}
 /* Страница ЖК по ссылке (page.html → .zk-only): ни шапки, ни карты — пока страница грузится, спокойный фон с подписью.
    Карта скрыта display:none — нулевой размер, плитки не грузятся; feeds.js показывает её при уходе со страницы */
 .zk-only .app>.top,.zk-only .app>.band,.zk-only .mapwrap>:not(.page){display:none!important}

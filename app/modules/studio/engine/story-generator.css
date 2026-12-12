@@ -47,7 +47,7 @@
   border-radius: 16px; background: var(--panel); box-shadow: var(--shadow); border: 1px solid transparent;
   background-image: linear-gradient(var(--panel), var(--panel)), linear-gradient(120deg, var(--primary), var(--accent));
   background-origin: border-box; background-clip: padding-box, border-box; }
-.sg-prompt:focus-within { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent), var(--shadow); }
+.sg-prompt:focus-within { box-shadow: 0 0 0 2px var(--primary), var(--shadow); }
 .sg-prompt__icon { color: var(--accent); display: grid; }
 .sg-prompt input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; height: 36px; }
 .sg-canvas-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
@@ -71,7 +71,7 @@
 .sg-field__label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
 .sg-field__label em { font-style: normal; }
 .sg-badge { font-style: normal; font-size: 11px; padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--primary) 9%, #fff); color: var(--primary); }
-.sg select:focus, .sg-input:focus { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+.sg select:focus, .sg-input:focus { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .sg-input_sm { min-height: 30px; padding: 5px 8px; font-size: 12.5px; }
 .sg-num { display: flex; align-items: center; gap: 8px; }
 .sg-num span { color: var(--ink-3); font-size: 12.5px; min-width: 24px; }
@@ -100,6 +100,7 @@
 /* Палитра команд */
 .sg-palette { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; background: rgba(24, 24, 27, .28); backdrop-filter: blur(3px); animation: sg-fade .12s; }
 .sg-palette__search { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); color: var(--ink-3); }
+.sg-palette__search:focus-within { box-shadow: inset 0 -2px 0 var(--primary); }
 .sg-palette__search input { flex: 1; border: 0; outline: 0; font: inherit; font-size: 15px; color: var(--ink); }
 .sg-palette__list { list-style: none; margin: 0; padding: 6px; max-height: 50vh; overflow-y: auto; }
 .sg-palette__list li { padding: 9px 12px; border-radius: 9px; cursor: pointer; }
@@ -301,7 +302,7 @@
 /* =====================================================================
    Редактор в стиле naprostore.ru: карточки на светлом фоне, пилюли, Lato
    ===================================================================== */
-.sg { color: var(--ink); -webkit-font-smoothing: antialiased; --ink: #012E45; --ink-2: #4A6577; --ink-3: #8CA0AF; --line: #E3EAF2; --panel: #fff; --bg: #F8F9FC; --hover: #EEF3F9; --tint: #DDEBF8; --primary: #1879D4; --accent: #F89332; --radius: 24px; --shadow: 0 1px 2px rgba(1, 46, 69, .05), 0 12px 32px -16px rgba(1, 46, 69, .18); font-family: Lato, "Helvetica Neue", Arial, sans-serif; font-size: 14.5px; }
+.sg { color: var(--ink); -webkit-font-smoothing: antialiased; --ink: #012E45; --ink-2: #4A6577; --ink-3: #5F7383; --line: #E3EAF2; --panel: #fff; --bg: #F8F9FC; --hover: #EEF3F9; --tint: #DDEBF8; --primary: #1873CE; --accent: #F89332; --radius: 24px; --shadow: 0 1px 2px rgba(1, 46, 69, .05), 0 12px 32px -16px rgba(1, 46, 69, .18); font-family: Lato, "Helvetica Neue", Arial, sans-serif; font-size: 14.5px; }
 .sg-app { display: grid; grid-template: "top top top" auto "left stage right" 1fr / 248px minmax(0, 1fr) 340px; height: 100%; min-height: 640px; gap: 12px; padding: 12px; background: var(--bg); }
 .sg-top, .sg-left, .sg-right, .sg-stage { border: 0 !important; border-radius: 32px; box-shadow: var(--shadow); overflow: hidden; }
 .sg-top__brand { display: flex; align-items: center; gap: 16px; font-weight: 400; }

@@ -3,7 +3,6 @@
 // Кто едет, а кто ждёт — считается по порядку записи (см. tour_signups в schema.sql), поэтому отмена сама поднимает следующего.
 import { randomUUID } from 'node:crypto';
 import { CoreError, mskDay, csv } from '../kit.js';
-import { managerRows } from '../developers.js';
 import { normalizePhone } from '../crypto.js';
 import { KARTA_DIR } from '../dev-feeds.js';
 import { words, kartaZks, zkByName as findZk, managersOf } from '../developers.js';
@@ -182,7 +181,6 @@ export default function tours(ctx) {
     },
 
     // Лист менеджеров застройщиков (вызывает main.js): пустой ответ таблицы известный список не стирает
-    syncManagers(text) { const next = managerRows(text); if (next.length) ctx.managers = next; return next.length; },
 
     // Синхронизация с Google-таблицей (вызывает main.js, не сотрудник): добавляются только строки, которых ещё не было.
     // Тур, уже пришедший из таблицы (тот же ключ) или заведённый вручную (та же дата и ЖК), не трогаем — правки в ассистенте главнее.
@@ -245,6 +243,7 @@ export default function tours(ctx) {
     updateTour(u, id, body) {
       manager(u);
       const t = tourOf(id), f = fields(body, true);
+      if (f.date && f.date !== t.date && f.date < today()) throw new CoreError('tour_past'); // прошедший тур поправить можно, перенести в прошлое — нет
       const keys = Object.keys(f);
       if (!keys.length) return { ok: true };
       run(`UPDATE tours SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...keys.map((k) => f[k]), ctx.now(), t.id);

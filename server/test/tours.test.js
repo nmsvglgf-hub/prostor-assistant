@@ -33,6 +33,7 @@ test('тур создают АУП и консультант, агент — н�
   assert.throws(() => core.createTour(agent(), { date: '2026-12-10', project: 'X', seats: 1 }), { code: 'forbidden' });
   assert.throws(() => core.createTour(aup(), { date: '2026-12-01', project: 'X', seats: 1 }), { code: 'tour_past' });
   assert.throws(() => core.createTour(aup(), { date: '2026-02-30', project: 'X', seats: 1 }), { code: 'bad_request' });
+  assert.throws(() => core.updateTour(aup(), id, { date: '2026-12-01' }), { code: 'tour_past' }); // перенести в прошлое нельзя
   assert.throws(() => core.createTour(aup(), { date: '2026-12-10', project: ' ', seats: 1 }), { code: 'bad_request' });
   assert.throws(() => core.createTour(aup(), { date: '2026-12-10', project: 'X', seats: -1 }), { code: 'bad_request' });
   const list = core.tours(agent());

@@ -70,7 +70,6 @@
 }
 
 /* Движение меню: мягче и только transform/opacity (раньше — переход ширины сетки, страница пересчитывалась каждый кадр) */
-:root{--pa-dur:.34s;--pa-dur-out:.22s;--pa-ease:cubic-bezier(.22,1,.36,1);--pa-ease-in:cubic-bezier(.4,0,1,1)}
 @keyframes pa-fade{from{opacity:0}}
 @keyframes pa-nav-in{from{translate:calc(var(--nav-w-collapsed) - var(--nav-w)) 0}}
 @keyframes pa-nav-out{to{translate:calc(var(--nav-w-collapsed) - var(--nav-w)) 0}}
@@ -239,3 +238,6 @@
 .tz-mgr__who{display:grid;gap:2px;flex:1 1 180px;min-width:0}
 .tz-tile-mgr{display:grid;gap:2px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
 .tz-tile-mgr__row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* «К содержимому»: первая остановка Tab, видна только с клавиатуры */
+.skip-link{position:fixed;top:8px;left:8px;z-index:10000;padding:10px 16px;border-radius:var(--cube-radius-pill,999px);background:var(--surface,#fff);color:var(--fg,#1c1f24);box-shadow:var(--pa-sh-float,0 8px 24px rgba(0,0,0,.2));font-weight:600;text-decoration:none;translate:0 -200%}
+.skip-link:focus-visible{translate:none;outline:2px solid var(--accent);outline-offset:2px}

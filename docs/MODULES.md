@@ -19,7 +19,7 @@
 | [Консоль](../app/modules/dev-console/index.js) | [users](#users) — сотрудники; [activity](#activity) — статистика | Доступ к dev-console; ограничения выдачи ролей | [core.test.js](../server/test/core.test.js) |
 | [Фиксация клиентов](../app/modules/fixation/index.js) | [fixations](#fixations) — заявка, свои заявки | Раздел `fixation`; застройщики и ЖК — из `karta/data/karta.json` | [fixations.test.js](../server/test/fixations.test.js); UI — окно заявки, плашка «Уникален до» |
 | [Заявки на фиксацию](../app/modules/fixation-desk/index.js) | [fixations](#fixations) — все заявки, ответ | Раздел `fixation-desk` (роль «Фиксатор») | [fixations.test.js](../server/test/fixations.test.js); UI — ответ, файл |
-| [Фиксация клиентов](../app/modules/fixation-control/index.js) — вкладка центра управления | [access](#access) — те же галочки `fixation` / `fixation-desk` | Владелец | [core.test.js](../server/test/core.test.js) |
+| [Настройка фиксации](../app/modules/fixation-control/index.js) — вкладка центра управления | [access](#access) — те же галочки `fixation` / `fixation-desk` | Владелец | [core.test.js](../server/test/core.test.js) |
 | [КВ застройщиков](../app/modules/commission/index.js) | [commission](#commission) — `/api/commission`; «Зафиксировать» → [фиксация](../app/modules/fixation/index.js) (`sessionStorage` `pa.fix`); карточка ЖК на карте → сюда (`pa.kv`, `window.paGo`) | Раздел `commission`; фото ЖК — `karta/img` и с этим разделом | [commission.test.js](../server/test/commission.test.js) |
 | [Брокер-туры](../app/modules/tours/index.js) | [Цепочка тура](../app/modules/tours/README.md) → [tours](#tours) | Организаторы создают; сотрудники записываются | [tours.test.js](../server/test/tours.test.js) |
 | [Ипотечный калькулятор](../app/modules/calculator/index.js) | [Формулы и связи](../app/modules/calculator/README.md) → расчёт [mortgage.js](../app/core/mortgage.js) в ядре | Без сервера; условия в localStorage браузера | [mortgage.test.js](../server/test/mortgage.test.js) — сверка с calcus.ru, правила семейной |
@@ -67,7 +67,7 @@
 ### activity
 
 [activity.js](../server/src/modules/activity.js) ← [track.js](../app/core/track.js) во всех окнах; статистику читает консоль.
-- API: `POST /api/track`, `GET /api/dev/stats`, `GET /api/dev/users/:id`.
+- API: `POST /api/track` (не больше 60 пачек в минуту от сотрудника), `GET /api/dev/stats`, `GET /api/dev/users/:id`.
 - Следом: ctx.modulesOf/need/cleanup/tx → `events`, `events_daily`, `users`.
 - Связанные изменения: [маскирование подписей](../app/core/ui.js); не отправлять личные данные в кликах.
 - Проверка: [core.test.js](../server/test/core.test.js), [structure.test.js](../server/test/structure.test.js).
@@ -76,7 +76,7 @@
 
 [tours.js](../server/src/modules/tours.js) ← [экран и цепочка тура](../app/modules/tours/README.md).
 - API: `GET/POST /api/tours`, `PATCH /api/tours/:id`, `POST/DELETE /api/tours/:id/signup`, `PUT /api/tours/:id/attendance/:user`.
-- Следом: ctx.need/tx/audit/cipher/now → `tours`, `tour_signups`, чтение `users`. ЖК тура — `tours.zks` (номера ЖК карты через запятую, до 5 за поездку; у туров из плана — по названию каждой части «А + Б»), список ЖК читается из `karta/data/karta.json` (общий слой [developers.js](../server/src/developers.js)); ответственный — `responsible_id`: консультант или имя из `TOUR_RESPONSIBLE`, его телефон видят все. Фото ЖК карты (`karta/img|gal|media/`) [http.js](../server/src/http.js) отдаёт и с доступом к турам. Google-план и листы туров (участники → `tour_people`) подтягивает [main.js](../server/src/main.js) → `syncTours`, `syncTourLists` при запуске и раз в час; там же `syncManagers` — лист «Контакты менеджеров застройщиков» (его читает раздел сборки «Контакты застройщиков»), в памяти процесса (`ctx.managers`, разбор и подбор — developers.js, их же читает [commission](#commission)): к каждому ЖК тура в ответе `managers` — лучший менеджер по звёздам в графе «Оценка» (пока там слова), затем по оценке, телефону и свежести.
+- Следом: ctx.need/tx/audit/cipher/now → `tours`, `tour_signups`, чтение `users`. ЖК тура — `tours.zks` (номера ЖК карты через запятую, до 5 за поездку; у туров из плана — по названию каждой части «А + Б»), список ЖК читается из `karta/data/karta.json` (общий слой [developers.js](../server/src/developers.js)); ответственный — `responsible_id`: консультант или имя из `TOUR_RESPONSIBLE`, его телефон видят все. Фото ЖК карты (`karta/img|gal|media/`) [http.js](../server/src/http.js) отдаёт и с доступом к турам. Google-план и листы туров (участники → `tour_people`) подтягивает [main.js](../server/src/main.js) → `syncTours`, `syncTourLists` при запуске и раз в час; там же `syncManagers` (метод ядра [core.js](../server/src/core.js), не модуля туров) — лист «Контакты менеджеров застройщиков» (его читает раздел сборки «Контакты застройщиков»), в памяти процесса (`ctx.managers`, разбор и подбор — developers.js, их же читает [commission](#commission)): к каждому ЖК тура в ответе `managers` — лучший менеджер по звёздам в графе «Оценка» (пока там слова), затем по оценке, телефону и свежести.
 - Связанные изменения: телефон из [профиля](../app/modules/profile/index.js); роль и галочки из [access](#access).
 - Обратная связь: ответ `/api/tours` читает и [главная](../app/modules/dashboard/index.js) (`going`, `sheet`, `mine`, `free`, `canManage`) — при смене полей проверить её.
 - Проверка: [tours.test.js](../server/test/tours.test.js); схема/миграции — также [structure.test.js](../server/test/structure.test.js).
@@ -84,7 +84,7 @@
 ### duty
 
 [duty.js](../server/src/modules/duty.js) ← [главная](../app/modules/dashboard/index.js).
-- API: `GET /api/duty` — дежурный сейчас и следующая смена (по Москве), с доступом к разделу `duty`.
+- API: `GET /api/duty` — дежурный сейчас и следующая смена (по Москве), с доступом к разделу `duty`. Ночная смена («20:00–08:00») — «сейчас» до утра следующего дня.
 - Следом: Google-таблица «График дежурств» → [main.js](../server/src/main.js) `syncDuty` при запуске и раз в 15 минут → память процесса (в базу не пишется); разбор CSV — `csv` в [kit.js](../server/src/kit.js).
 - Связанные изменения: раздел «График дежурств» остаётся в сборке и читает ту же таблицу сам.
 - Проверка: [duty.test.js](../server/test/duty.test.js).
@@ -113,6 +113,7 @@
 ### dev-feeds
 
 [dev-feeds.js](../server/src/modules/dev-feeds.js) ← [вкладка «Фиды от застройщиков»](../app/modules/dev-feeds/index.js).
+- Ссылка фида — только внешний http(s)-адрес (не localhost и не внутренняя сеть, проверка и после переадресаций); тело читается потоком до 60 МБ. Ссылки лотов (`url`, `plan`) из фида — только http(s).
 - API (владелец): `GET /api/control/feeds` — застройщики карты со статусом фида; `PUT /api/control/feeds` `{ developer, url }` — сохранить и сразу загрузить (пустая ссылка — отключить); `POST /api/control/feeds/sync` `{ developer }`.
 - Следом: ссылки и итог загрузки → `developer_feeds`; разбор XML (формат Яндекс Недвижимости) и запись — [server/src/dev-feeds.js](../server/src/dev-feeds.js) → `karta/feeds/<id>.json`, `index.json`, `flats.json`, `media-<id>.json` (планировки), `own.json` (чьи ЖК). Расписание — [main.js](../server/src/main.js) `syncDevFeeds` раз в 6 часов.
 - Обратная связь: карта читает те же файлы ([feeds.js](../app/modules/karta/feeds.js), [app.js](../app/modules/karta/app.js)); [karta-sync.js](../server/src/karta-sync.js) пропускает ЖК из `own.json`. Сбой загрузки квартиры на карте не стирает.
@@ -122,7 +123,8 @@
 
 [fixations.js](../server/src/modules/fixations.js) ← [экран агента](../app/modules/fixation/index.js) и [экран фиксатора](../app/modules/fixation-desk/index.js).
 - API: `GET/POST /api/fixations` (свои заявки / новая; раздел `fixation`), `GET /api/fixations/options` (застройщики и ЖК карты),
-  `GET /api/fixations/desk` (все; `fixation-desk`), `PATCH /api/fixations/:id` (ответ: `work` | `unique` + `until` | `not_unique`, комментарий, файл до 3 МБ), `GET /api/fixations/:id/file` (своя заявка или фиксатор).
+  `GET /api/fixations/desk` (все; `fixation-desk`), `PATCH /api/fixations/:id` (ответ: `work` | `unique` + `until` | `not_unique`, комментарий, файл до 3 МБ), `GET /api/fixations/:id/file` (своя заявка или фиксатор). Не больше 30 новых заявок в час от сотрудника (`too_many_fixations`).
+- Имя файла ответа хранится отдельно (`file_name_enc`, миграция 15; старые строки дописываются при первом чтении) — список не расшифровывает файлы. Окончательный ответ можно поправить, прежний пишется в аудит («было: …»).
 - Следом: ctx.need/modulesOf/cipher/audit → `fixations` (клиент, телефон, примечание, ответ и файл зашифрованы; заявки не удаляются), чтение `users`; список застройщиков — `kartaDevelopers` из [dev-feeds.js](../server/src/dev-feeds.js).
 - Ответ пишет одна функция `settle` (`source`: `manual` | `api`) — точка подключения ответов застройщиков по API.
 - Проверка: [fixations.test.js](../server/test/fixations.test.js).

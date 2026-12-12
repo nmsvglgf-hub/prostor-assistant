@@ -144,6 +144,8 @@ function addMetro(gl) {
 // Мягкие кривые движения: перелёт — плавный разгон и долгое торможение (smootherstep, без рывка на старте и в конце), отклик на кнопки — сразу и с мягкой остановкой
 const easeInOut = (t) => t * t * t * (t * (6 * t - 15) + 10);
 const easeOut = (t) => 1 - (1 - t) ** 4;
+// «Уменьшение движения» в системе — карта перескакивает без полёта
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const WHEEL_RATE = 1 / 900, PAD_RATE = 1 / 450;
 
@@ -176,13 +178,13 @@ function kmap(el, { center, zoom, min = 7, max = 18, wheel = true }) {
     // offset — куда в пикселях от центра поставить точку (например, в свободную от карточки часть)
     setView([la, lo], z = gl.getZoom(), opt = {}) {
       const to = { center: [lo, la], zoom: z, offset: opt.offset || [0, 0] };
-      if (opt.animate === false) gl.jumpTo(to); else gl.easeTo({ ...to, duration: 1100, easing: easeInOut });
+      if (opt.animate === false || calm()) gl.jumpTo(to); else gl.easeTo({ ...to, duration: 1100, easing: easeInOut });
     },
-    zoomBy: (d) => gl.easeTo({ zoom: Math.round(gl.getZoom()) + d, duration: 650, easing: easeOut }),
+    zoomBy: (d) => gl.easeTo({ zoom: Math.round(gl.getZoom()) + d, duration: calm() ? 0 : 650, easing: easeOut }),
     // Точка карты → пиксели внутри el
     point: ([la, lo]) => { const p = gl.project([lo, la]); return { x: p.x, y: p.y }; },
     // Сдвинуть карту: точка в dx, dy от центра станет центром
-    panBy: (dx, dy) => gl.panBy([dx, dy], { duration: 700, easing: easeInOut }),
+    panBy: (dx, dy) => gl.panBy([dx, dy], { duration: calm() ? 0 : 700, easing: easeInOut }),
     getBounds() {
       const b = gl.getBounds(), w = b.getWest(), e = b.getEast(), s = b.getSouth(), n = b.getNorth();
       const box = (k) => ({

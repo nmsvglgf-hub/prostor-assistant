@@ -32,3 +32,20 @@ export function csv(s) {
   rows.at(-1).push(f);
   return rows;
 }
+
+// Ограничение частоты входа: ключ — адрес + почта. Весь офис за одним адресом не мешает друг другу,
+// а перебор паролей к одной почте упирается в лимит (вдобавок к блокировке аккаунта).
+// shortcut: счётчик в памяти одного процесса; за балансировщиком брать адрес из X-Forwarded-For и общий счётчик
+export function rateLimiter(limit, windowMs, now = Date.now) {
+  const hits = new Map();
+  return (key) => {
+    const t = now();
+    const h = hits.get(key)?.filter((x) => t - x < windowMs) || [];
+    hits.set(key, h);
+    // Сверх лимита попытки не копим — иначе список растёт и каждый запрос перебирает его целиком
+    if (h.length >= limit) throw new CoreError('too_many_requests', 429);
+    h.push(t);
+    // Переполнение: убираем только записи без свежих попыток — живые счётчики не обнуляются
+    if (hits.size > 50000) for (const [k, v] of hits) if (t - v.at(-1) >= windowMs) hits.delete(k);
+  };
+}

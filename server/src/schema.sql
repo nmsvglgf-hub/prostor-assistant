@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS tours (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS tours_date ON tours(date);
+CREATE INDEX IF NOT EXISTS tours_sheet ON tours(sheet_key); -- синхронизация плана ищет тур по строке таблицы
 
 -- Запись агента на тур: одна на пару (тур, сотрудник) — дубль невозможен на уровне базы.
 -- Кто едет, а кто в листе ожидания, не хранится: первые seats по времени записи едут, остальные ждут.
@@ -157,8 +158,8 @@ CREATE TABLE IF NOT EXISTS presentations (
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS presentations_exp ON presentations(expires_at);
+CREATE INDEX IF NOT EXISTS presentations_author ON presentations(created_by, created_at); -- предел подборок в сутки
 
--- Правки карточек ЖК карты (modules/karta-edits.js): «Выгодно» и наши тексты поверх выгрузки; пишет только «Разработчик»
 -- Фиды от застройщиков (центр управления): ссылка и итог последней загрузки; квартиры — файлы карты (server/src/dev-feeds.js)
 CREATE TABLE IF NOT EXISTS developer_feeds (
   developer TEXT PRIMARY KEY,               -- застройщик it.d из karta.json
@@ -173,6 +174,7 @@ CREATE TABLE IF NOT EXISTS developer_feeds (
   unmatched TEXT                            -- JSON: названия ЖК из фида, не найденные на карте
 );
 
+-- Правки карточек ЖК карты (modules/karta-edits.js): «Выгодно» и наши тексты поверх выгрузки; пишет только «Разработчик»
 CREATE TABLE IF NOT EXISTS karta_edits (
   zk INTEGER PRIMARY KEY,                   -- номер ЖК it.i из karta.json
   data TEXT NOT NULL,                       -- JSON: hot, about, desc, adv, tag, fee
@@ -196,6 +198,7 @@ CREATE TABLE IF NOT EXISTS fixations (
   until TEXT,                               -- уникален до (ГГГГ-ММ-ДД)
   answer_enc TEXT,                          -- комментарий фиксатора
   file_enc TEXT,                            -- JSON { name, type, data(base64) }: подтверждение застройщика
+  file_name_enc TEXT,                       -- имя того же файла: список заявок не расшифровывает сам файл
   source TEXT NOT NULL DEFAULT 'manual',    -- manual — ответил фиксатор; api — пришло от застройщика
   fixer_id TEXT REFERENCES users(id),
   created_at INTEGER NOT NULL,

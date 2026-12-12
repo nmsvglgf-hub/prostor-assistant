@@ -38,7 +38,14 @@ export default (ctx) => {
     duty(u) {
       ctx.need(u, 'duty');
       const t = ctx.now(), today = mskDay(t), d = new Date(t + MSK_OFFSET_MS), mins = d.getUTCHours() * 60 + d.getUTCMinutes();
-      const live = (r) => r.date === today && (!r.from || (minutes(r.from) <= mins && mins < minutes(r.to)));
+      const yesterday = mskDay(t - 86400000);
+      // Ночная смена (конец раньше начала, «20:00–08:00») идёт с вечера своей даты до утра следующего дня
+      const live = (r) => {
+        if (!r.from) return r.date === today;
+        const a = minutes(r.from), b = minutes(r.to);
+        if (b > a) return r.date === today && a <= mins && mins < b;
+        return (r.date === today && mins >= a) || (r.date === yesterday && mins < b);
+      };
       const ahead = (r) => r.date > today || (r.date === today && r.from && mins < minutes(r.from));
       return { now: rows.find(live) || null, next: rows.find(ahead) || null, syncedAt, sheet: DUTY_SHEET };
     }

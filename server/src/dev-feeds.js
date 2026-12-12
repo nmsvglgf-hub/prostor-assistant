@@ -2,7 +2,7 @@
 // для Яндекса, ЦИАНа и ДомКлика) → файлы карты feeds/<id ЖК>.json, тот же вид, что у выгрузки karta-sync.js.
 // Карта ничего не знает об источнике: читает feeds/index.json, feeds/<id>.json и feeds/flats.json как раньше.
 // ЖК, собранные отсюда, записаны в feeds/own.json ({ id ЖК: застройщик }) — karta-sync.js их не перезаписывает.
-import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { writeFlatIndex } from './karta-sync.js';
@@ -17,12 +17,19 @@ async function put(file, v) {
   await rename(file + '.tmp', file); // карта не увидит файл наполовину
 }
 
-// Застройщики карты: { имя: [{ i, n }] } из data/karta.json (it.d — застройщик, it.i — номер ЖК, it.n — название)
+// Застройщики карты: { имя: [{ i, n }] } из data/karta.json (it.d — застройщик, it.i — номер ЖК, it.n — название).
+// Файл 2,7 МБ — разбираем заново, только когда его обновил karta-sync (по времени изменения)
+const devCache = new Map();
 export async function kartaDevelopers(dir = KARTA_DIR) {
-  const items = (await readJson(join(dir, 'data/karta.json'), null))?.DATA?.items || [];
-  const out = {};
-  for (const it of items) if (it.d && /^\d+$/.test(String(it.i))) (out[it.d] ||= []).push({ i: +it.i, n: String(it.n || '') });
-  return out;
+  const file = join(dir, 'data/karta.json');
+  const at = await stat(file).then((s) => s.mtimeMs, () => 0);
+  if (devCache.get(file)?.at !== at) {
+    const items = (await readJson(file, null))?.DATA?.items || [];
+    const out = {};
+    for (const it of items) if (it.d && /^\d+$/.test(String(it.i))) (out[it.d] ||= []).push({ i: +it.i, n: String(it.n || '') });
+    devCache.set(file, { at, out });
+  }
+  return devCache.get(file).out;
 }
 
 export async function feedState(dir = KARTA_DIR) {
@@ -38,6 +45,8 @@ const tag = (xml, name) => { const m = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\
 const val = (xml, name) => { const m = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i').exec(xml); return m ? (tag(m[1], 'value') || text(m[1])) : ''; };
 const num = (s) => { const n = parseFloat(String(s).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const yes = (s) => /^(1|true|да|yes)$/i.test(s);
+// Ссылки из фида попадают в href карты — только http(s), иначе «javascript:…» из чужого фида выполнится у сотрудника
+export const webUrl = (s) => /^https?:\/\//i.test(s) ? s : '';
 const ROMAN = ['I', 'II', 'III', 'IV'];
 const FIN = [[/под ключ|дизайн|евро|с мебел/i, 'под ключ'], [/предчистов|white ?box/i, 'предчистовая'], [/чистов/i, 'чистовая'], [/без отдел|черн|нет/i, 'без отделки']];
 
@@ -60,9 +69,9 @@ export function parseYandexFeed(xml) {
       b: tag(o, 'building-section').replace(/^корпус\s*/i, '') || '', no: tag(o, 'apartment-number') || tag(o, 'flat-number') || tag(o, 'number') || '',
       done: /hand-over|built|сдан/i.test(state), q: qn >= 1 && qn <= 4 && /^\d{4}$/.test(year) ? `${ROMAN[qn - 1]} кв. ${year}` : '',
       d: fin ? (FIN.find(([re]) => re.test(fin)) || [, fin.toLowerCase()])[1] : '',
-      bal: tag(o, 'balcony'), ch: num(tag(o, 'ceiling-height')), url: tag(o, 'url'), pk: plan ? id : ''
+      bal: tag(o, 'balcony'), ch: num(tag(o, 'ceiling-height')), url: webUrl(tag(o, 'url')), pk: plan ? id : ''
     };
-    if (plan) f.plan = text(plan);
+    if (plan) f.plan = webUrl(text(plan));
     for (const k of Object.keys(f)) if (f[k] == null || f[k] === '') delete f[k];
     (byZk[tag(o, 'building-name') || ''] ||= []).push(f);
   }
@@ -84,13 +93,28 @@ export function matchComplexes(byZk, zks) {
   return { out, unmatched };
 }
 
+// Ссылку ставит владелец, но отвечает сервер застройщика: не ходим во внутреннюю сеть и не читаем больше предела.
+// shortcut: проверяется адрес из ссылки и после переадресаций, а не IP после DNS — имя, указывающее внутрь, пройдёт; нужен свой резолвер, если ссылки начнут ставить не владельцы
+const PRIVATE = /^(localhost|.*\.local|.*\.internal|0\.|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[?(::1?|f[cd][0-9a-f]*:|fe80:)[^\]]*\]?$)/i;
+export const privateHost = (url) => { try { return PRIVATE.test(new URL(url).hostname); } catch { return true; } };
+
 export async function fetchFeed(url, fetchImpl = fetch) {
+  if (privateHost(url)) throw new Error('адрес во внутренней сети');
   const r = await fetchImpl(url, { signal: AbortSignal.timeout(120000), headers: { accept: 'application/xml,text/xml,*/*' } });
+  if (r.url && privateHost(r.url)) throw new Error('адрес во внутренней сети');
   if (!r.ok) throw new Error('ответ ' + r.status);
   if (+r.headers?.get?.('content-length') > MAX_BYTES) throw new Error('фид больше 60 МБ');
-  const buf = Buffer.from(await r.arrayBuffer());
-  if (buf.length > MAX_BYTES) throw new Error('фид больше 60 МБ');
-  return buf.toString('utf8');
+  if (!r.body?.getReader) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > MAX_BYTES) throw new Error('фид больше 60 МБ'); return buf.toString('utf8'); }
+  // Без content-length сервер может слать бесконечно — считаем на лету и обрываем на пределе
+  const reader = r.body.getReader(), parts = [];
+  for (let size = 0; ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_BYTES) { reader.cancel().catch(() => {}); throw new Error('фид больше 60 МБ'); }
+    parts.push(value);
+  }
+  return Buffer.concat(parts).toString('utf8');
 }
 
 // Записать фиды застройщика в карту. ЖК, которые раньше шли из его фида, а теперь пропали, — убираются из списка карты.

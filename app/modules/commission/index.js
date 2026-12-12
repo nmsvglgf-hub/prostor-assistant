@@ -2,7 +2,7 @@
 // у застройщика — карусель фото его ЖК с карты новостроек, у каждого ЖК — условия, контакты менеджеров и «Зафиксировать».
 // Сервер — server/src/modules/commission.js. Связи: карточка ЖК на карте ведёт сюда (sessionStorage 'pa.kv' = номер ЖК),
 // «Зафиксировать» открывает окно фиксации с этим ЖК (sessionStorage 'pa.fix' = { developer, zk }, читает fixation/index.js).
-import { api, esc } from '../../core/ui.js';
+import { api, esc, errText } from '../../core/ui.js';
 
 const SEARCH = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
 const PAUSE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
@@ -163,7 +163,7 @@ export default {
     // Логотипы необязательны: нет файла — раздел работает без них
     const logoList = fetch(LOGOS + 'index.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
     Promise.all([api('/api/commission'), logoList]).then(([d, l]) => { devs = d.developers; logos = l || {}; draw(); focusZk(); })
-      .catch(() => { list.innerHTML = '<div class="empty">Не удалось загрузить таблицу КВ. Обновите страницу.</div>'; });
+      .catch((e) => { list.innerHTML = `<div class="empty">${esc(errText(e))}</div>`; });
     return () => clearInterval(timer);
   }
 };

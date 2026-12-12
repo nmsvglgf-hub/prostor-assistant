@@ -1,14 +1,17 @@
 // Активность: учёт открытий разделов и кликов, отчёты консоли разработчика.
 // Сырые события — 90 дней (последние действия, частые клики); сводка по дням по Москве — без срока, на ней отчёты.
-import { CoreError, mskDay } from '../kit.js';
+import { CoreError, mskDay, rateLimiter } from '../kit.js';
 
 export default function activity(ctx) {
   const { one, all, run, now } = ctx;
+  // Интерфейс шлёт пачку раз в 10 с или по 20 событий — 60 в минуту хватает с запасом, журнал не раздуть скриптом
+  const limit = rateLimiter(60, 60 * 1000, now);
 
   const api = {
     // Пачка событий из интерфейса. Раздел должен быть доступен сотруднику.
     track(u, { events }) {
       if (!Array.isArray(events) || events.length > 100) throw new CoreError('bad_events');
+      limit(u.id);
       const allowed = ctx.modulesOf(u);
       const t = now();
       const day = mskDay(t);

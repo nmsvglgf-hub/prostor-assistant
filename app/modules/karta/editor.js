@@ -3,6 +3,9 @@
 // shortDesc в app.js и ourDesc в feeds.js), it.tag, it.fee. «Разработчику» — кнопка «Править» в карточке и окно правки.
 // Фиды застройщиков (квартиры, цены, фото) здесь не меняются.
 (async () => {
+  // Окна ассистента вместо браузерных alert / confirm (core/ui.js; скрипт обычный — модуль берём динамически)
+  const ui = () => import('/core/ui.js');
+  const tell = (t) => ui().then((m) => m.tell(t));
   const res = await fetch('/api/karta/edits', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!res) return;
   const orig = new Map(); // tag/fee из выгрузки — чтобы пустое поле возвращало исходное
@@ -86,7 +89,7 @@
       const k = ev.target.closest('button')?.dataset.k; if (!k) return;
       ev.stopPropagation();
       if (k === 'edit') return open(it);
-      try { await save(it, { ...(it.edit || {}), hot: !it.hot }); } catch (x) { alert(x.message); }
+      try { await save(it, { ...(it.edit || {}), hot: !it.hot }); } catch (x) { tell(x.message); }
     };
   };
   new MutationObserver(addBtns).observe(card, { childList: true });
@@ -128,8 +131,8 @@
       if (pg && !pg.hidden && typeof closePage === 'function') closePage();
       select(it, true);
     } else if (b.dataset.a === 'edit') { ldlg.close(); open(it); }
-    else if (confirm('Вернуть «' + it.n + '» к данным выгрузки? Пометка «Выгодно» и наши тексты будут удалены.')) {
-      try { await save(it, {}); } catch (x) { alert(x.message); }
+    else if (await (await ui()).ask('Вернуть «' + it.n + '» к данным выгрузки? Пометка «Выгодно» и наши тексты будут удалены.', { ok: 'Вернуть', danger: true })) {
+      try { await save(it, {}); } catch (x) { tell(x.message); }
     }
   };
   listRefresh();

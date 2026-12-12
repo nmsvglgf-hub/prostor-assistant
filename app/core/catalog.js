@@ -45,14 +45,14 @@ export const MODULES = [
   { id: 'rental', title: 'Аналитика аренды', group: 'main', legacy: 'rental' },
   { id: 'duty', title: 'График дежурств', group: 'main', legacy: 'duty' },
   { id: 'erz', title: 'Рейтинг застройщиков', group: 'main' }, // свой раздел: app/modules/erz (срезы ЕРЗ — server/src/erz-sync.js)
-  { id: 'karta', title: 'Карта новостроек', group: 'main' }, // свой раздел: app/modules/karta (Яндекс Карты)
+  { id: 'karta', title: 'Карта новостроек', group: 'main' }, // свой раздел: app/modules/karta (MapLibre)
   { id: 'brief', title: 'Бриф клиента', group: 'tools', sub: 'Работа', legacy: 'brief' },
   { id: 'installments', title: 'Рассрочки', group: 'tools', sub: 'База знаний компании', legacy: 'installments' },
   { id: 'no-pv', title: 'Без ПВ', group: 'tools', sub: 'База знаний компании', legacy: 'no-pv' },
   { id: 'consult-dash', title: 'Аналитика консультаций', group: 'tools', sub: 'Консультант', legacy: 'consult-dash' },
   { id: 'sources', title: 'Источники данных', group: 'control', legacy: 'sources' },
   { id: 'dev-feeds', title: 'Фиды от застройщиков', group: 'control' }, // свой раздел: app/modules/dev-feeds (ссылки на фиды → квартиры на карте)
-  { id: 'fixation-control', title: 'Фиксация клиентов', group: 'control' }, // кто отправляет заявки и кто фиксирует (те же галочки ролей)
+  { id: 'fixation-control', title: 'Настройка фиксации', group: 'control' }, // кто отправляет заявки и кто фиксирует (те же галочки ролей)
   { id: 'dev-console', title: 'Консоль разработчика', group: 'system' }
 ];
 export const MODULE_IDS = MODULES.map((m) => m.id);

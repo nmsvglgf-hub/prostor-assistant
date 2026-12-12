@@ -92,7 +92,11 @@ export const MIGRATIONS = [
   (db) => {
     if (!hasColumn(db, 'tours', 'zks')) db.exec("ALTER TABLE tours ADD COLUMN zks TEXT NOT NULL DEFAULT ''");
     if (hasColumn(db, 'tours', 'zk')) { db.exec("UPDATE tours SET zks = CAST(zk AS TEXT) WHERE zk IS NOT NULL"); db.exec('ALTER TABLE tours DROP COLUMN zk'); }
-  }
+  },
+
+  // 15. Имя файла ответа по фиксации — отдельно от файла: список заявок не расшифровывает файлы.
+  //     Старые строки заполняет modules/fixations.js при первом чтении (шифрование — не дело миграций)
+  (db) => { if (!hasColumn(db, 'fixations', 'file_name_enc')) db.exec('ALTER TABLE fixations ADD COLUMN file_name_enc TEXT'); }
 ];
 
 export function migrate(db) {

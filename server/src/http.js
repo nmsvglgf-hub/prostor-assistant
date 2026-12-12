@@ -3,8 +3,14 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, normalize, extname } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gzip } from 'node:zlib';
+import { promisify } from 'node:util';
+
+const gzipAsync = promisify(gzip);
 import { CoreError } from './core.js';
+import { rateLimiter } from './kit.js';
+
+export { rateLimiter };
 import { MODULE_IDS, PAGES, LEGACY_DATA } from '../../app/core/catalog.js';
 
 const TYPES = {
@@ -41,37 +47,29 @@ function readJson(req, max = MAX_BODY) {
   });
 }
 
-// Ограничение частоты входа: ключ — адрес + почта. Весь офис за одним адресом не мешает друг другу,
-// а перебор паролей к одной почте упирается в лимит (вдобавок к блокировке аккаунта).
-// shortcut: счётчик в памяти одного процесса; за балансировщиком брать адрес из X-Forwarded-For и общий счётчик
-export function rateLimiter(limit, windowMs, now = Date.now) {
-  const hits = new Map();
-  return (key) => {
-    const t = now();
-    const h = hits.get(key)?.filter((x) => t - x < windowMs) || [];
-    hits.set(key, h);
-    // Сверх лимита попытки не копим — иначе список растёт и каждый запрос перебирает его целиком
-    if (h.length >= limit) throw new CoreError('too_many_requests', 429);
-    h.push(t);
-    // Переполнение: убираем только записи без свежих попыток — живые счётчики не обнуляются
-    if (hits.size > 50000) for (const [k, v] of hits) if (t - v.at(-1) >= windowMs) hits.delete(k);
-  };
-}
-
 // Статика с gzip и проверкой изменений (ETag): текстовые файлы (с сжатой копией) держатся в памяти, пока не поменялись.
 // Картинки в память не кладём — их сотни мегабайт (фото карты); читаются с диска, браузер кеширует их сам.
+// Кеш ограничен по объёму (фиды карты — десятки МБ): сверх предела вытесняются давно не читанные файлы.
+const CACHE_BYTES = 256 * 1024 * 1024;
 function staticFiles(dir) {
   const cache = new Map();
+  let bytes = 0;
+  const drop = (path) => { const f = cache.get(path); if (f) { bytes -= f.raw.length + f.gz.length; cache.delete(path); } };
   return async (rel) => {
     const path = join(dir, rel);
     const st = await stat(path).catch(() => null);
     if (!st?.isFile()) return null;
     const hit = cache.get(path);
-    if (hit && hit.mtime === st.mtimeMs) return hit;
+    if (hit && hit.mtime === st.mtimeMs) { cache.delete(path); cache.set(path, hit); return hit; } // свежий — в конец очереди
+    drop(path);
     const raw = await readFile(path);
     const ext = extname(rel);
-    const file = { mtime: st.mtimeMs, raw, gz: COMPRESS.has(ext) ? gzipSync(raw) : null, etag: `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`, type: TYPES[ext] || 'application/octet-stream' };
-    if (file.gz) cache.set(path, file);
+    // Сжатие — в пуле потоков, чтобы большой файл не останавливал остальные запросы
+    const file = { mtime: st.mtimeMs, raw, gz: COMPRESS.has(ext) ? await gzipAsync(raw) : null, etag: `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`, type: TYPES[ext] || 'application/octet-stream' };
+    if (file.gz && raw.length + file.gz.length <= CACHE_BYTES) {
+      cache.set(path, file); bytes += raw.length + file.gz.length;
+      for (const k of cache.keys()) { if (bytes <= CACHE_BYTES) break; drop(k); }
+    }
     return file;
   };
 }

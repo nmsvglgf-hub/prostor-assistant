@@ -3,7 +3,7 @@
 // Данные: туры (/api/tours), дежурный (/api/duty), свежие сделки без агентов и комиссий (/api/deals/recent), ЖК карты.
 // Статистика продаж остаётся внутри сборки — на неё только ссылка, без цифр.
 import { MODULES } from '../../core/catalog.js';
-import { api, esc, ask, busy, say } from '../../core/ui.js';
+import { api, esc, ask, busy, say, notice } from '../../core/ui.js';
 import { icon } from '../../core/icons.js';
 
 const MSK = { timeZone: 'Europe/Moscow' };
@@ -159,7 +159,8 @@ export default {
     const loadDuty = () => api('/api/duty').then((d) => { const el = $('[data-duty]'); el.innerHTML = dutyHtml(d, todayMsk()); el.hidden = false; }).catch(() => { $('[data-duty]').hidden = true; });
     if (has('duty')) { loadDuty(); dutyTimer = setInterval(loadDuty, 5 * 60 * 1000); }
 
-    if (has('deals')) api('/api/deals/recent').then((d) => { const el = $('[data-deals]'); el.innerHTML = dealsHtml(d); el.hidden = false; }).catch(() => {});
+    if (has('deals')) api('/api/deals/recent').then((d) => { const el = $('[data-deals]'); el.innerHTML = dealsHtml(d); el.hidden = false; })
+      .catch(() => { const el = $('[data-deals]'); el.innerHTML = notice('Последние сделки не загрузились. Обновите страницу.', true); el.hidden = false; });
 
     // ——— Туры ———
     let tours = [], today = '';

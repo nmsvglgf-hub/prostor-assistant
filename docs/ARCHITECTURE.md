@@ -14,7 +14,7 @@
                                       karta и studio — свои страницы в iframe (page.html), отдельные стили
 сервер ── server/src/main.js → env.js (база, ключ, почта) → http.js → core.js
              ├─ http.js       адреса из модулей, cookie-сессия, лимиты, статика с gzip/ETag, допуск к данным
-             ├─ core.js       собирает ctx и подключает server/src/modules/*
+             ├─ core.js       собирает ctx и подключает server/src/modules/*; сам обновляет общий лист менеджеров (syncManagers)
              ├─ modules/*.js  export default (ctx) => ({ api, routes }); друг друга не вызывают
              ├─ schema.sql + migrations.js   база SQLite (server/.data/assistant.db)
              └─ backup.js     копия базы раз в день (14 шт.)
@@ -36,7 +36,8 @@
 ## База
 
 Таблицы: `users` (почта и телефон зашифрованы AES-256-GCM, слепой индекс почты), `login_locks` (блокировка за перебор по паре «сотрудник + адрес»), `sessions`, `codes`, `roles`,
-`role_modules`, `tours`, `tour_signups`, `tour_people` (архив участников с листов туров), `presentations` (подборки карты для клиента, ссылка без входа), `fixations` (заявки на фиксацию клиентов), `events` (сырые клики, 90 дней), `events_daily` (сводка без срока), `audit`.
+`role_modules`, `tours`, `tour_signups`, `tour_people` (архив участников с листов туров), `presentations` (подборки карты для клиента, ссылка без входа), `fixations` (заявки на фиксацию клиентов; имя файла ответа — отдельно, `file_name_enc`), `developer_feeds` (ссылки на фиды застройщиков), `karta_edits` (наши правки карточек ЖК), `kv_top` (свой топ КВ), `events` (сырые клики, 90 дней), `events_daily` (сводка без срока), `audit` (без срока).
+Просроченные подборки, сессии, коды и сырые клики чистит `ctx.cleanup`.
 Новая база — `schema.sql`; существующие доводятся шагами `MIGRATIONS` (номер = `user_version`).
 
 ## Внешнее

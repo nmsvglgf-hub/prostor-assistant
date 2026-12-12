@@ -3,7 +3,7 @@
 // фиксирует клиента у застройщика и отвечает: «в работе», «уникален до …» или «не уникален», с комментарием и файлом.
 // Ответ пишет одна функция settle — через неё же пойдут ответы застройщиков по API, когда их подключат (source = 'api').
 import { randomUUID } from 'node:crypto';
-import { CoreError, mskDay } from '../kit.js';
+import { CoreError, mskDay, rateLimiter } from '../kit.js';
 import { normalizePhone } from '../crypto.js';
 import { KARTA_DIR, kartaDevelopers } from '../dev-feeds.js';
 
@@ -22,17 +22,28 @@ const text = (v, max, required = false) => {
 export default function fixations(ctx) {
   const { one, all, run, cipher: c } = ctx;
   const dir = ctx.karta?.dir || KARTA_DIR;
-  const nameOf = (id) => { const u = id && one('SELECT name, email_enc FROM users WHERE id = ?', id); return u ? u.name || c.decrypt(u.email_enc) : ''; };
+  const newLimit = rateLimiter(30, 60 * 60 * 1000, ctx.now); // заявок в час от сотрудника — от случайных повторов и скриптов
+  // Имена и контакты — один запрос и одна расшифровка на сотрудника за список, а не на каждую строку
+  const memo = (fn) => { const m = new Map(); return (id) => (m.has(id) ? m.get(id) : m.set(id, fn(id)).get(id)); };
+  const nameOf0 = (id) => { const u = id && one('SELECT name, email_enc FROM users WHERE id = ?', id); return u ? u.name || c.decrypt(u.email_enc) : ''; };
+  // Имя файла хранится отдельно: в списке не расшифровываем сам файл (до 3 МБ). Старые строки дописываются при первом чтении.
+  const fileName = (r) => {
+    if (!r.file_enc) return '';
+    if (r.file_name_enc) return c.decrypt(r.file_name_enc);
+    const name = JSON.parse(c.decrypt(r.file_enc)).name;
+    run('UPDATE fixations SET file_name_enc = ? WHERE id = ?', c.encrypt(name), r.id);
+    return name;
+  };
 
-  const view = (r, desk) => ({
+  const view = (r, desk, nameOf = nameOf0, agentOf = agentOf0) => ({
     id: r.id, client: c.decrypt(r.client_enc), phone: c.decrypt(r.phone_enc), developer: r.developer, zk: r.zk,
     kind: r.kind, budget: r.budget, notes: c.decrypt(r.notes_enc) || '', status: r.status, until: r.until,
-    answer: c.decrypt(r.answer_enc) || '', fileName: r.file_enc ? JSON.parse(c.decrypt(r.file_enc)).name : '',
+    answer: c.decrypt(r.answer_enc) || '', fileName: fileName(r),
     source: r.source, fixer: nameOf(r.fixer_id), createdAt: r.created_at, answeredAt: r.answered_at,
     ...(desk ? { agent: agentOf(r.agent_id) } : {})
   });
   // Фиксатору — как связаться с агентом
-  const agentOf = (id) => {
+  const agentOf0 = (id) => {
     const u = one('SELECT name, email_enc, phone_enc FROM users WHERE id = ?', id);
     return u ? { name: u.name, email: c.decrypt(u.email_enc), phone: c.decrypt(u.phone_enc) || '' } : { name: '', email: '', phone: '' };
   };
@@ -47,17 +58,20 @@ export default function fixations(ctx) {
       day = typeof until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(until) && !isNaN(Date.parse(until + 'T00:00:00Z')) ? until : '';
       if (!day || day < mskDay(ctx.now())) throw new CoreError('fixation_until');
     }
-    let fileEnc = r.file_enc; // undefined — файл не меняется, null — убрать
-    if (file === null) fileEnc = null;
+    let fileEnc = r.file_enc, nameEnc = r.file_name_enc; // undefined — файл не меняется, null — убрать
+    if (file === null) fileEnc = nameEnc = null;
     else if (file !== undefined) {
       const name = text(file?.name, 120, true), type = String(file?.type || ''), data = String(file?.data || '');
       if (!FILE_TYPES.test(type) || !/^[A-Za-z0-9+/]+=*$/.test(data) || data.length * 0.75 > MAX_FILE) throw new CoreError('bad_file');
       fileEnc = c.encrypt(JSON.stringify({ name, type, data }));
+      nameEnc = c.encrypt(name);
     }
     const final = status !== 'work';
-    run(`UPDATE fixations SET status = ?, until = ?, answer_enc = ?, file_enc = ?, source = ?, fixer_id = ?, answered_at = ? WHERE id = ?`,
-      status, day, c.encrypt(text(answer, 2000)), fileEnc, source, by?.id || r.fixer_id, final ? ctx.now() : r.answered_at, r.id);
-    ctx.audit(by, 'fixation.' + status, r.id, r.zk);
+    run(`UPDATE fixations SET status = ?, until = ?, answer_enc = ?, file_enc = ?, file_name_enc = ?, source = ?, fixer_id = ?, answered_at = ? WHERE id = ?`,
+      status, day, c.encrypt(text(answer, 2000)), fileEnc, nameEnc, source, by?.id || r.fixer_id, final ? ctx.now() : r.answered_at, r.id);
+    // Окончательный ответ можно поправить, но прежний остаётся в журнале
+    const was = r.status === 'unique' || r.status === 'not_unique' ? ` (было: ${r.status}${r.until ? ' до ' + r.until : ''})` : '';
+    ctx.audit(by, 'fixation.' + status, r.id, r.zk + was);
     return view(row(r.id), true);
   }
 
@@ -75,11 +89,13 @@ export default function fixations(ctx) {
 
     myFixations(user) {
       ctx.need(user, 'fixation');
-      return all('SELECT * FROM fixations WHERE agent_id = ? ORDER BY created_at DESC', user.id).map((r) => view(r, false));
+      const names = memo(nameOf0);
+      return all('SELECT * FROM fixations WHERE agent_id = ? ORDER BY created_at DESC', user.id).map((r) => view(r, false, names));
     },
 
     createFixation(user, b = {}) {
       ctx.need(user, 'fixation');
+      try { newLimit(user.id); } catch { throw new CoreError('too_many_fixations', 429); }
       const phone = normalizePhone(b.phone);
       if (!phone) throw new CoreError('bad_phone');
       const kind = text(b.kind, 40);
@@ -94,7 +110,8 @@ export default function fixations(ctx) {
     // shortcut: все заявки одним списком без постраничной выдачи — хватит на тысячи; больше — добавить фильтр по датам на сервере
     fixationDesk(user) {
       ctx.need(user, 'fixation-desk');
-      return all('SELECT * FROM fixations ORDER BY created_at DESC').map((r) => view(r, true));
+      const names = memo(nameOf0), agents = memo(agentOf0);
+      return all('SELECT * FROM fixations ORDER BY created_at DESC').map((r) => view(r, true, names, agents));
     },
 
     answerFixation(user, id, body = {}) {

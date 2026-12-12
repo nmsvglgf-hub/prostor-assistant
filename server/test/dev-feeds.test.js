@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCore } from '../src/core.js';
-import { parseYandexFeed } from '../src/dev-feeds.js';
+import { parseYandexFeed, privateHost, fetchFeed } from '../src/dev-feeds.js';
 import { syncKarta } from '../src/karta-sync.js';
 
 const offer = (id, zk, extra = '') => `<offer internal-id="${id}"><type>продажа</type><category>квартира</category>
@@ -25,6 +25,26 @@ test('разбор XML-фида: поля лота карты, студия, с�
   assert.deepEqual(r['ЖК «Северный парк»'][0], { id: '1', r: '1', a: 41.5, ka: 12, fl: 5, fls: 17, p: 12500000, ppm: 301205, b: '2', done: false,
     q: 'IV кв. 2027', d: 'чистовая', bal: 'лоджия', pk: '1', plan: 'https://cdn.x.test/p1.png' });
   assert.equal(r['Северный парк'][0].r, 'st');
+});
+
+test('ссылки из фида — только http(s): «javascript:» не попадёт в кнопку карты', () => {
+  const r = parseYandexFeed(`<offer internal-id="5"><type>продажа</type><category>квартира</category><building-name>X</building-name>
+    <url>javascript&#58;alert(1)</url><image tag="plan">data:text/html,x</image></offer>`);
+  assert.equal(r.X[0].url, undefined);
+  assert.equal(r.X[0].plan, undefined);
+});
+
+test('загрузка фида: внутренняя сеть закрыта, ответ без размера обрывается на 60 МБ', async () => {
+  for (const u of ['http://localhost/x', 'http://127.0.0.1/', 'http://10.1.2.3/', 'http://192.168.0.1/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://172.20.0.1/'])
+    assert.equal(privateHost(u), true, u);
+  assert.equal(privateHost('https://feeds.example.ru/yandex.xml'), false);
+  await assert.rejects(fetchFeed('http://127.0.0.1/feed.xml', async () => assert.fail('не ходим')), /внутренней сети/);
+  const chunk = new Uint8Array(16 * 1024 * 1024);
+  let sent = 0;
+  const endless = async () => ({ ok: true, url: 'https://feeds.example.ru/x', headers: { get: () => null },
+    body: { getReader: () => ({ read: async () => (sent++, { done: false, value: chunk }), cancel: async () => {} }) } });
+  await assert.rejects(fetchFeed('https://feeds.example.ru/x', endless), /60 МБ/);
+  assert.ok(sent <= 4); // дальше предела не читали
 });
 
 test('фиды застройщиков: владелец вставляет ссылку — квартиры попадают в карту, сбой их не стирает', async () => {

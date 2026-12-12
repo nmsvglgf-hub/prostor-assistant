@@ -5,7 +5,7 @@
 // Оболочка повторяет разметку сборки ПРОСТОРа (классы .shell, .nav, .topbar, .content) и берёт её стили.
 import { MODULES, CONTROL_ID, OWNER_ONLY, PAGES, ROLES, legacyRole } from './catalog.js';
 import { track, watchClicks } from './track.js';
-import { api, esc, toggleTheme, passwordEyes, claimDevice } from './ui.js';
+import { api, esc, toggleTheme, passwordEyes, claimDevice, tell } from './ui.js';
 import { icon } from './icons.js';
 import { legacyFrame } from './legacy.js';
 import { installDrops, flowPill, enter, appear, leave, EASE } from './drops.js';
@@ -67,7 +67,7 @@ async function start(me) {
   let userCollapsed = false;
   try { userCollapsed = localStorage.getItem('pa.navCollapsed') === '1'; } catch {}
 
-  root.innerHTML = `<div class="shell${userCollapsed ? ' is-collapsed' : ''}">
+  root.innerHTML = `<a class="skip-link" href="#" data-skip>К содержимому</a><div class="shell${userCollapsed ? ' is-collapsed' : ''}">
     <nav class="nav" data-open="false" aria-label="Разделы платформы">
       <div class="nav__brand">
         <div class="nav__top">
@@ -102,7 +102,9 @@ async function start(me) {
   const scrim = root.querySelector('[data-scrim]');
   const collapseBtn = root.querySelector('[data-collapse]');
   // Шторка меню на телефоне: подложка проявляется и гаснет (drops.js), фокус уходит в меню и возвращается на «☰»
+  // Пока шторка открыта, страница за подложкой недоступна с клавиатуры и для читалки (inert) — Tab не уходит за меню
   const setMenu = (open) => {
+    main.inert = open && !desk();
     if (open) { appear(scrim); nav.querySelector('[data-nav]')?.focus({ preventScroll: true }); } else leave(scrim);
     nav.dataset.open = open;
   };
@@ -134,7 +136,7 @@ async function start(me) {
   root.querySelector('[data-view-as]')?.addEventListener('change', async (e) => {
     e.target.disabled = true;
     try { await api('/api/me/view-as', { method: 'POST', body: { role: e.target.value } }); location.assign('/'); }
-    catch { e.target.disabled = false; alert('Не удалось сменить вид. Попробуйте ещё раз.'); }
+    catch { e.target.disabled = false; tell('Не удалось сменить вид. Попробуйте ещё раз.'); }
   });
   collapseBtn.onclick = () => {
     if (!desk()) return setMenu(false); // телефон: «☰» в открытой шторке закрывает её (стоит там же, где «☰» шапки)
@@ -157,6 +159,15 @@ async function start(me) {
   });
   addEventListener('resize', () => placePill(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.dataset.open === 'true') { setMenu(false); root.querySelector('[data-menu]').focus(); } });
+  // Фокус — на заголовок раздела (или в окно сборки/карты): после перехода читалка начинает с нового экрана, а не с меню
+  const focusView = () => {
+    const v = main.querySelector(':scope>.view:not(.view--off)');
+    const t = v?.querySelector('h1') || v?.querySelector('iframe') || v;
+    if (!t) return;
+    if (!t.matches('iframe,a,button,input,select,textarea,[tabindex]')) t.tabIndex = -1;
+    t.focus({ preventScroll: true });
+  };
+  root.querySelector('[data-skip]').onclick = (e) => { e.preventDefault(); focusView(); };
 
   // ——— Разделы ———
   // Вид раздела — обёртка .view в .main. Скрытые встроенные окна — .view--off: того же размера, что экран,
@@ -196,7 +207,7 @@ async function start(me) {
   }
 
   async function show(id) {
-    const ok = allowed(id);
+    const ok = allowed(id), moved = active !== null; // первый показ — фокус не трогаем, переход — на новый экран
     const lg = ok && legacyOf(id);
     const mod = ok && !lg ? await load(id) : null;
     if (pathId() !== id) return; // пока грузился модуль, выбрали другой раздел
@@ -237,6 +248,7 @@ async function start(me) {
       const c = mod.mount?.(el, { me }); light.cleanup = typeof c === 'function' ? c : null;
       passwordEyes(el);
     }
+    if (moved && (changed || !isFull)) focusView();
     track(id, 'open');
   }
   function go(id, replace = false) {
