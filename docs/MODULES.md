@@ -133,7 +133,8 @@
 - API: `GET /api/commission` (застройщики → ЖК: КВ одной цифрой, условия, ЖК карты, до 3 менеджеров), `GET /api/commission/zk` ({ номер ЖК: КВ }); оба — раздел `commission`.
 - Следом: ctx.need, `ctx.managers` (лист менеджеров, обновляется раз в час — новые контакты появляются сами), ЖК карты — [developers.js](../server/src/developers.js). Цифры — [server/kv.csv](../server/kv.csv) (выгрузка таблицы ТрендАгента из сборки на 2026-12-01); появится Google-таблица — ссылку в `KV_SHEET_CSV`, [main.js](../server/src/main.js) заберёт её раз в час (`syncCommission`).
 - ЖК карты ищется по названию сначала у того же застройщика, у чужого — только точное совпадение.
-- Проверка: [commission.test.js](../server/test/commission.test.js).
+- Логотипы застройщиков — статика `app/modules/commission/logos/` (`index.json`: застройщик → сайт, файл, `dark`, `rejected`); собирает [tools/kv-logos.mjs](../tools/kv-logos.mjs) с официальных сайтов, вручную не правятся, кроме флагов после просмотра.
+- Проверка: [commission.test.js](../server/test/commission.test.js), [kv-logos.test.mjs](../tools/kv-logos.test.mjs).
 
 ## Legacy
 

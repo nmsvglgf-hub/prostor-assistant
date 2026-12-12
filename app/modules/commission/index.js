@@ -18,6 +18,10 @@ const STYLE = `<style>
 .kv-dev{display:grid;grid-template-columns:minmax(200px,240px) 1fr;gap:20px;padding:16px}
 .kv-dev h2{margin:0;font-size:18px;font-weight:600;overflow-wrap:anywhere}
 .kv-pay{font-size:var(--fs-cap);color:var(--fg-muted)}
+.kv-viz{position:relative;min-width:0}
+.kv-logo{position:absolute;top:8px;left:8px;z-index:1;display:grid;place-items:center;height:40px;max-width:calc(100% - 16px);padding:6px 10px;border-radius:10px;background:#fff;box-shadow:0 1px 4px rgb(0 0 0/.18);pointer-events:none}
+.kv-logo--dark{background:#1d2633}
+.kv-logo img{display:block;height:100%;max-width:140px;object-fit:contain}
 .kv-noimg{display:grid;place-items:center;aspect-ratio:16/10;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-size:28px;font-weight:600}
 .kv-zks{list-style:none;margin:10px 0 0;padding:0;display:grid}
 .kv-zk{display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:start;padding:12px 0;border-top:1px solid var(--line);border-radius:8px;transition:background-color .6s}
@@ -39,6 +43,10 @@ const STYLE = `<style>
 .kv-zk__side{grid-row:span 3}
 @media (max-width:720px){.kv-mgr{flex-wrap:wrap}.kv-mgr__list>span:not(.kv-mgr__none){white-space:normal}.kv-dev{grid-template-columns:1fr}.kv-zk{grid-template-columns:1fr}.kv-zk__side{grid-row:auto}}
 </style>`;
+
+// Логотип застройщика (tools/kv-logos.mjs → logos/index.json) — белая плашка в углу фото, строки ЖК не трогает
+const LOGOS = '/modules/commission/logos/';
+const logoChip = ({ logo: file, dark } = {}, name) => file ? `<span class="kv-logo${dark ? ' kv-logo--dark' : ''}"><img src="${esc(LOGOS + file)}" alt="${esc('Логотип ' + name)}" loading="lazy" decoding="async"></span>` : '';
 
 // Карусель фото ЖК застройщика (разметка и стили — как у брокер-туров, .tz-car в app.css); листает сама справа налево
 function carousel(dev) {
@@ -78,11 +86,11 @@ export default {
   mount(root, { me } = {}) {
     const list = root.querySelector('[data-list]'), q = root.querySelector('[data-q]');
     const canFix = !!me?.modules?.includes('fixation');
-    let devs = [];
+    let devs = [], logos = {};
     function draw() {
       const s = q.value.trim().toLowerCase();
       const shown = devs.map((d) => (!s || d.name.toLowerCase().includes(s) ? d : { ...d, zks: d.zks.filter((z) => z.n.toLowerCase().includes(s)) })).filter((d) => d.zks.length);
-      list.innerHTML = shown.length ? shown.map((d) => `<article class="card kv-dev">${carousel(d)}<div>
+      list.innerHTML = shown.length ? shown.map((d) => `<article class="card kv-dev"><div class="kv-viz">${logoChip(logos[d.name], d.name)}${carousel(d)}</div><div>
           <h2>${esc(d.name)}</h2>${d.pay || d.due ? `<span class="kv-pay">${esc([d.pay, d.due].filter(Boolean).join(' · '))}</span>` : ''}
           <ul class="kv-zks">${d.zks.map((z) => zkRow(d, z, canFix, slides(d).indexOf(z))).join('')}</ul></div></article>`).join('')
         : `<div class="empty">${devs.length ? 'Ничего не нашлось.' : 'Таблица КВ пока пуста.'}</div>`;
@@ -137,7 +145,8 @@ export default {
     list.addEventListener('focusin', (e) => hold(e.target.closest('[data-slide]')));
     list.addEventListener('focusout', (e) => { if (!e.relatedTarget?.closest?.('[data-slide]')) hold(null); });
 
-    list.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.hidden = true; }, true); // фото нет — фон плитки
+    // фото нет — фон плитки; логотип не загрузился — убираем плашку целиком
+    list.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { const chip = e.target.closest('.kv-logo'); if (chip) chip.remove(); else e.target.hidden = true; } }, true);
     list.addEventListener('click', (e) => {
       const el = e.target.closest('button, a[data-fix]');
       if (!el) return;
@@ -151,7 +160,9 @@ export default {
       }
     });
     q.addEventListener('input', draw);
-    api('/api/commission').then((d) => { devs = d.developers; draw(); focusZk(); })
+    // Логотипы необязательны: нет файла — раздел работает без них
+    const logoList = fetch(LOGOS + 'index.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    Promise.all([api('/api/commission'), logoList]).then(([d, l]) => { devs = d.developers; logos = l || {}; draw(); focusZk(); })
       .catch(() => { list.innerHTML = '<div class="empty">Не удалось загрузить таблицу КВ. Обновите страницу.</div>'; });
     return () => clearInterval(timer);
   }

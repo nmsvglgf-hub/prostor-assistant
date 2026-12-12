@@ -1,0 +1,774 @@
+{
+ "ELEMENT": {
+  "site": null,
+  "logo": null
+ },
+ "FORMA": {
+  "site": "forma.ru",
+  "logo": "3f6bf22526e8.svg"
+ },
+ "Аквилон. Москва": {
+  "site": null,
+  "logo": null
+ },
+ "ГК Самолет. Москва": {
+  "site": "samolet.ru",
+  "logo": null
+ },
+ "Гранель": {
+  "site": "granelle.ru",
+  "logo": "ee63afc6a7b2.png"
+ },
+ "ПИК. Москва": {
+  "site": "pik.ru",
+  "logo": null
+ },
+ "УПК РОСТ": {
+  "site": null,
+  "logo": null
+ },
+ "Центр-Инвест": {
+  "site": null,
+  "logo": null
+ },
+ "Plus Development": {
+  "site": "plusdevelopment.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "ГК ФСК. Москва": {
+  "site": "fsk.ru",
+  "logo": null
+ },
+ "ДСК-1": {
+  "site": "dsk1.ru",
+  "logo": null
+ },
+ "Новая Эра": {
+  "site": "kod-sokolniki.ru",
+  "logo": "2f575bbab4f6.svg"
+ },
+ "СЗ Горакс": {
+  "site": "smgarden.ru",
+  "logo": "5b8d7ca97263.svg",
+  "dark": true
+ },
+ "3-RED": {
+  "site": "3-red.ru",
+  "logo": "6c6e2ca6f634.svg"
+ },
+ "3SGroup": {
+  "site": null,
+  "logo": null
+ },
+ "AVA Group. Москва": {
+  "site": "avagroup.ru",
+  "logo": "81beb1044b36.png"
+ },
+ "Aurix Development": {
+  "site": "aurix.ru",
+  "logo": null
+ },
+ "Capital Group": {
+  "site": "capitalgroup.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "DOGMA. Москва": {
+  "site": "dogma.ru",
+  "logo": "a8961955bcbd.png"
+ },
+ "Dominanta": {
+  "site": null,
+  "logo": null
+ },
+ "INGRAD": {
+  "site": "ingrad.ru",
+  "logo": "0157f100bd83.svg"
+ },
+ "LEGENDA. Москва": {
+  "site": "legenda-dom.ru",
+  "logo": "bd961cc1e726.svg",
+  "dark": true
+ },
+ "Level Group": {
+  "site": "level.ru",
+  "logo": "f5b095b8a8e4.svg"
+ },
+ "MR Group": {
+  "site": "mr-group.ru",
+  "logo": null
+ },
+ "RS Group": {
+  "site": null,
+  "logo": null
+ },
+ "STONE dom": {
+  "site": "stone.ru",
+  "logo": "c994e0ad3321.ico"
+ },
+ "Samolet Select": {
+  "site": null,
+  "logo": null
+ },
+ "Unikey": {
+  "site": null,
+  "logo": null
+ },
+ "А101. Москва": {
+  "site": "a101.ru",
+  "logo": "e800bff494f4.svg"
+ },
+ "АО «СЗ «УЭЗ»": {
+  "site": "uez.ru",
+  "logo": "79638723b2b4.svg"
+ },
+ "Брусника. Москва": {
+  "site": "brusnika.ru",
+  "logo": "23e50917ebdc.png"
+ },
+ "ГК Град": {
+  "site": "grad.ru",
+  "logo": "5a6282990cb5.svg"
+ },
+ "ГК Град Девелопмент": {
+  "site": "grad.ru",
+  "logo": "d1c6676f5e92.svg"
+ },
+ "ГК Эталон. Москва": {
+  "site": "etalongroup.ru",
+  "logo": "951c8cc26e77.svg",
+  "dark": true
+ },
+ "ЛСР. Москва": {
+  "site": "lsr.ru",
+  "logo": "01af2d02097d.ico"
+ },
+ "Мангазея": {
+  "site": "xn--80aaijj0ai2m.xn--p1ai",
+  "logo": "d874de0ec09f.svg"
+ },
+ "ПИОНЕР": {
+  "site": "pioneer.ru",
+  "logo": null
+ },
+ "Плато Девелопмент": {
+  "site": null,
+  "logo": null
+ },
+ "СЗ ЭСИ": {
+  "site": null,
+  "logo": null
+ },
+ "Страна Девелопмент. Москва": {
+  "site": null,
+  "logo": null
+ },
+ "Текта Групп": {
+  "site": "tekta.ru",
+  "logo": "78bd4d13fa12.png"
+ },
+ "5-й ДОНСКОЙ": {
+  "site": "5donskoy.ru",
+  "logo": "928bc1ce8dcd.png"
+ },
+ "ASTERUS": {
+  "site": null,
+  "logo": null
+ },
+ "Baza Development. Москва": {
+  "site": "bazadevelopment.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "Ikon Development": {
+  "site": "ikon.dev",
+  "logo": null
+ },
+ "MR Private": {
+  "site": null,
+  "logo": null
+ },
+ "October Group": {
+  "site": "octobergroup.ru",
+  "logo": "002ec0df98d1.svg"
+ },
+ "Regions Development": {
+  "site": "regionsdevelopment.ru",
+  "logo": null
+ },
+ "STENOY": {
+  "site": null,
+  "logo": null
+ },
+ "Sezar Group": {
+  "site": "sezar-group.ru",
+  "logo": "d48a8a32fd1c.svg"
+ },
+ "Sminex": {
+  "site": "sminex.com",
+  "logo": "6f34bedc2dc7.svg"
+ },
+ "St Michael": {
+  "site": "stmichael.ru",
+  "logo": "795dcb67d48b.svg"
+ },
+ "UDS": {
+  "site": "uds18.ru",
+  "logo": "74d5943d4251.ico"
+ },
+ "Upside Девелопмент": {
+  "site": "upside.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "Абсолют": {
+  "site": null,
+  "logo": null
+ },
+ "Вектор Недвижимости": {
+  "site": null,
+  "logo": null
+ },
+ "ГК Основа": {
+  "site": "gk-osnova.ru",
+  "logo": "0b27aa3c5ab6.svg",
+  "dark": true
+ },
+ "ГК Отрада": {
+  "site": "otrada-kvartal.ru",
+  "logo": "db444b8e8021.svg"
+ },
+ "Концерн Русич": {
+  "site": null,
+  "logo": null
+ },
+ "РосЕвроСити": {
+  "site": "roseurocity.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "СЗ Комета": {
+  "site": null,
+  "logo": null
+ },
+ "СберСити": {
+  "site": "sbercity.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "СибПромСтрой": {
+  "site": "sibpromstroy.ru",
+  "logo": "aab4efb186b6.svg"
+ },
+ "Сумма элементов": {
+  "site": "dom-dau.ru",
+  "logo": "702c125e7612.png"
+ },
+ "ТехноСтройОлимп": {
+  "site": "olimp-park.ru",
+  "logo": "dab8ed802a6e.png"
+ },
+ "Тренд Групп": {
+  "site": null,
+  "logo": null
+ },
+ "AFI Development": {
+  "site": "afi-development.com",
+  "logo": "b5ce5b3ff1de.ico"
+ },
+ "Forst.HOOMIE": {
+  "site": "hoomie.ru",
+  "logo": "ad6b4a620574.svg"
+ },
+ "Optima Development": {
+  "site": "optimadevelopment.ru",
+  "logo": "24c046499e02.png"
+ },
+ "RDI GROUP": {
+  "site": "rdi.ru",
+  "logo": "f3cff48f3b88.png"
+ },
+ "TOUCH": {
+  "site": "touch-development.ru",
+  "logo": "c701f5f92060.png"
+ },
+ "АЕОН": {
+  "site": "aeondevelopment.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "АО СЗ КОШЕЛЕВ-ПРОЕКТ": {
+  "site": null,
+  "logo": null
+ },
+ "ГК Арткласс": {
+  "site": null,
+  "logo": null
+ },
+ "ГК Некрасовка Девелопмент": {
+  "site": "nekrasovka.com",
+  "logo": "9cd02909945a.svg",
+  "dark": true
+ },
+ "ГК Р-Инвест": {
+  "site": "r-invest.ru",
+  "logo": "97a7101fbb45.png"
+ },
+ "ГК Развитие. Москва": {
+  "site": "rzv.ru",
+  "logo": "a3f0c3b21df5.svg",
+  "dark": true
+ },
+ "ГК Родина": {
+  "site": "gkrodina.ru",
+  "logo": "cff55677251e.png",
+  "dark": true
+ },
+ "ДЕЛО": {
+  "site": "pushkino-grad.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "Инвест Груп": {
+  "site": null,
+  "logo": null
+ },
+ "КОЛДИ": {
+  "site": "coldy.info",
+  "logo": "7cfec71b175b.svg"
+ },
+ "КРОСТ": {
+  "site": "krost.ru",
+  "logo": "47ebbdf738bc.svg"
+ },
+ "Карандаш": {
+  "site": "oktoberdom.ru",
+  "logo": "dd98080a8f00.svg"
+ },
+ "Кортрос. Москва": {
+  "site": "kortros.ru",
+  "logo": "9effbfc95c85.svg",
+  "dark": true
+ },
+ "Макромир Инвест. Москва": {
+  "site": "makromir.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "ПРАЙМ ЛАЙФ": {
+  "site": null,
+  "logo": null
+ },
+ "РГ-Девелопмент": {
+  "site": "rg-dev.ru",
+  "logo": "26e1f2f98c26.png"
+ },
+ "РКС Девелопмент. Москва": {
+  "site": "rks-dev.ru",
+  "logo": "8a1c7993f268.svg"
+ },
+ "СЗ Квартал-Инвестстрой": {
+  "site": null,
+  "logo": null
+ },
+ "Стадион Спартак": {
+  "site": "stadionspartak.com",
+  "logo": "e50c292dc139.svg"
+ },
+ "СтартСК": {
+  "site": null,
+  "logo": null
+ },
+ "APSIS GLOBE": {
+  "site": "apsisglobe.ru",
+  "logo": "144bd81a16e6.png"
+ },
+ "Aurora Group": {
+  "site": null,
+  "logo": null
+ },
+ "BEYOND. Москва": {
+  "site": null,
+  "logo": null
+ },
+ "Country Group": {
+  "site": "country-group.ru",
+  "logo": "ffd2e8bcba45.png"
+ },
+ "DARS Develоpment": {
+  "site": "dars.ru",
+  "logo": "51d98495b396.svg"
+ },
+ "EN DEVELOPMENT": {
+  "site": null,
+  "logo": null
+ },
+ "Foresight": {
+  "site": "foresight-development.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "G3 Group": {
+  "site": "g3.group",
+  "logo": "c5334e82d587.svg"
+ },
+ "Global Development": {
+  "site": null,
+  "logo": null
+ },
+ "Granard Development": {
+  "site": "granard.ru",
+  "logo": "61dde8067f74.png"
+ },
+ "Hutton Development": {
+  "site": "hutton.ru",
+  "logo": "38b70daa0fb4.ico"
+ },
+ "Iris-dom": {
+  "site": null,
+  "logo": null
+ },
+ "M1 Group": {
+  "site": null,
+  "logo": null
+ },
+ "METROFOND DEVELOPMENT": {
+  "site": "metrofond.ru",
+  "logo": "73452c6f89d6.png"
+ },
+ "Magnum Development": {
+  "site": null,
+  "logo": null
+ },
+ "Palladio Group": {
+  "site": "palladio.group",
+  "logo": "33e5b9f3a035.png"
+ },
+ "Sole Group": {
+  "site": "solehills.ru",
+  "logo": "b30e13d817ad.svg"
+ },
+ "Sun Development. Москва": {
+  "site": "sundevelopment.ru",
+  "logo": "ee68170b5e25.svg"
+ },
+ "UNIQ Development": {
+  "site": "uniqdevelopment.ru",
+  "logo": "cbcb8fbfb7b6.svg"
+ },
+ "VOSHOD": {
+  "site": null,
+  "logo": null
+ },
+ "Vesper": {
+  "site": "vespermoscow.com",
+  "logo": "c89fab0c03c3.svg"
+ },
+ "West Wind Group": {
+  "site": null,
+  "logo": null
+ },
+ "АЕОН Коломенское": {
+  "site": "aeondevelopment.ru",
+  "logo": null,
+  "rejected": true
+ },
+ "АО «Сосновый Бор»": {
+  "site": "sosnovyj-bor.ru",
+  "logo": "7bda8ab94a93.png"
+ },
+ "Агрострой": {
+  "site": null,
+  "logo": null
+ },
+ "БЭЛ Девелопмент": {
+  "site": null,
+  "logo": null
+ },
+ "Балчуг Эстейт": {
+  "site": null,
+  "logo": null
+ },
+ "ВамДом. Москва": {
+  "site": null,
+  "logo": null
+ },
+ "ГАЛС": {
+  "site": "hals-development.ru",
+  "logo": "a1bc76f2f3b7.svg"
+ },
+ "ГК UNION": {
+  "site": null,
+  "logo": null
+ },
+ "ГК Депо": {
+  "site": null,
+  "logo": null
+ },
+ "ГК Зеленый Сад": {
+  "site": null,
+  "logo": null
+ },
+ "ГК Красная горка": {
+  "site": null,
+  "logo": null
+ },
+ "ГК Монолит. Москва": {
+  "site": "gk-monolit.ru",
+  "logo": "2d8f186a844c.ico"
+ },
+ "ГК Остов": {
+  "site": "ostov.group",
+  "logo": null,
+  "rejected": true
+ },
+ "ГК Первоград": {
+  "site": "xn----8sbefgb8dfke.xn--p1ai",
+  "logo": "eedf2bc9bc79.svg"
+ },
+ "ГК Садовое кольцо. Москва": {
+  "site": "sadovoe-kolco.ru",
+  "logo": "7d236f0f8bbb.svg"
+ },
+ "ГК СетьСтрой": {
+  "site": null,
+  "logo": null
+ },
+ "ГК Точно. Москва": {
+  "site": "tochno.life",
+  "logo": "24944305bd23.svg"
+ },
+ "Группа Гэлакс": {
+  "site": null,
+  "logo": null
+ },
+ "Долина Озер": {
+  "site": null,
+  "logo": null
+ },
+ "Жилстрой": {
+  "site": null,
+  "logo": null
+ },
+ "Зеленая долина. Москва": {
+  "site": null,
+  "logo": null
+ },
+ "Зиккурат Девелопмент": {
+  "site": null,
+  "logo": null
+ },
+ "ИЖС Девелопмент": {
+  "site": null,
+  "logo": null
+ },
+ "Инвест объем от hoomie": {
+  "site": null,
+  "logo": null
+ },
+ "К2 Дом": {
+  "site": "k2-dom.ru",
+  "logo": "15d9161ac3c6.png"
+ },
+ "КМЗ Александрия": {
+  "site": "alexandria-town.ru",
+  "logo": null
+ },
+ "Кантри Клаб": {
+  "site": null,
+  "logo": null
+ },
+ "Концепт ИММО Девелопмент": {
+  "site": null,
+  "logo": null
+ },
+ "Матрешка": {
+  "site": null,
+  "logo": null
+ },
+ "Мега-Мечта": {
+  "site": null,
+  "logo": null
+ },
+ "Мегалит. Москва": {
+  "site": null,
+  "logo": null
+ },
+ "Мособлстрой-17": {
+  "site": null,
+  "logo": null
+ },
+ "Недвижимость Онлайн": {
+  "site": null,
+  "logo": null
+ },
+ "НоваДом": {
+  "site": null,
+  "logo": null
+ },
+ "ОМ Девелопмент": {
+  "site": "om-development.ru",
+  "logo": "39b19cf9d215.svg"
+ },
+ "ООО «Виктория Гранд Строй»": {
+  "site": null,
+  "logo": null
+ },
+ "ООО «СЗ «Лесом»": {
+  "site": null,
+  "logo": null
+ },
+ "ООО «Специализированный застройщик Сантерра»": {
+  "site": null,
+  "logo": null
+ },
+ "ООО Генезис": {
+  "site": null,
+  "logo": null
+ },
+ "ООО Канафи Групп": {
+  "site": null,
+  "logo": null
+ },
+ "ООО Новая Земля": {
+  "site": null,
+  "logo": null
+ },
+ "ООО СЗ «ТКС Риэлти»": {
+  "site": null,
+  "logo": null
+ },
+ "Петрострой. Москва": {
+  "site": null,
+  "logo": null
+ },
+ "Риверхаус": {
+  "site": null,
+  "logo": null
+ },
+ "СЗ Аверус": {
+  "site": null,
+  "logo": null
+ },
+ "СЗ Аметист": {
+  "site": null,
+  "logo": null
+ },
+ "СЗ ИНФИНИТИ": {
+  "site": null,
+  "logo": null
+ },
+ "СЗ Киноцентр": {
+  "site": null,
+  "logo": null
+ },
+ "СЗ Комфортинвест": {
+  "site": "pirogovo-riviera.ru",
+  "logo": "564df976d9a2.svg"
+ },
+ "СЗ Новое время Химки": {
+  "site": null,
+  "logo": null
+ },
+ "СЗ Сияние": {
+  "site": "xn--33-6kca2cbf3blj0h8b.xn--p1ai",
+  "logo": "cc16118b23ad.jpg"
+ },
+ "СЗ ТРОИЦКЖИЛСТРОЙ": {
+  "site": "xn--f1adbeciqflgkei4c.xn--p1ai",
+  "logo": null
+ },
+ "СЗ Тройка плюс": {
+  "site": "troikapluz.ru",
+  "logo": "0f88046f539f.svg"
+ },
+ "СЗ Универсаль": {
+  "site": null,
+  "logo": null
+ },
+ "СЗ Элемент": {
+  "site": "element-dubna.ru",
+  "logo": "7415fa491b1f.svg"
+ },
+ "СИТИ21": {
+  "site": "city21.ru",
+  "logo": "1779d67ce45a.svg"
+ },
+ "Сбер Капитал": {
+  "site": null,
+  "logo": null
+ },
+ "Стройиндустрия": {
+  "site": null,
+  "logo": null
+ },
+ "Талан. Москва": {
+  "site": "talan.ru",
+  "logo": "85834cd4847b.svg"
+ },
+ "Торговый Дом Просвет": {
+  "site": null,
+  "logo": null
+ },
+ "УНР 494": {
+  "site": null,
+  "logo": null
+ },
+ "ФД Неометрия": {
+  "site": null,
+  "logo": null
+ },
+ "ФК УРАЛСИБ": {
+  "site": null,
+  "logo": null
+ },
+ "Хайтэк Девелопмент": {
+  "site": null,
+  "logo": null
+ },
+ "Хлебный дом": {
+  "site": null,
+  "logo": null
+ },
+ "Холмы": {
+  "site": "xn----jtbbochpiz.xn--p1ai",
+  "logo": "da9001dc6de5.svg"
+ },
+ "Шельф": {
+  "site": null,
+  "logo": null
+ },
+ "Эпоха Групп": {
+  "site": null,
+  "logo": null
+ },
+ "Estateman": {
+  "site": null,
+  "logo": null
+ },
+ "Realt.One": {
+  "site": null,
+  "logo": null
+ },
+ "RichSpace. Москва": {
+  "site": null,
+  "logo": null
+ },
+ "Unicom Development": {
+  "site": "unicomdevelopment.ru",
+  "logo": "7fdb0e0d123a.svg"
+ },
+ "ГК Самолет. ИЖС": {
+  "site": "samolet.ru",
+  "logo": null
+ },
+ "ООО «СЗ «КИП ДЕВЕЛОПМЕНТ»": {
+  "site": null,
+  "logo": null
+ },
+ "ООО ПайнРиверХилз": {
+  "site": null,
+  "logo": null
+ }
+}
