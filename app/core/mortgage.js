@@ -53,6 +53,14 @@ export function family({ kids = 1, disabled = false, half = false } = {}) {
   return { rate, maxLoan };
 }
 
+// Минимальный взнос по семейной: 20 % цены, пока кредит укладывается в лимит по числу детей;
+// дороже — кредит остаётся на лимите, растёт только взнос (до 1000 ₽).
+export const FAMILY_MIN_DOWN = 0.2;
+export function familyDown(price, kids) {
+  const p = Math.max(0, Number(price) || 0);
+  return Math.min(p, Math.max(Math.round((p * FAMILY_MIN_DOWN) / 1000) * 1000, p - family({ kids }).maxLoan));
+}
+
 // Полный расчёт. Вход: price, down (₽), years, rate (% годовых), tranches, rates (см. schedule).
 export function calc(input) {
   const price = clamp(input.price, 0, 1e12), down = clamp(input.down, 0, price);

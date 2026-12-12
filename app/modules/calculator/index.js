@@ -2,7 +2,7 @@
 // Слева условия (программа, цена, взнос в ₽ и %, срок, ставка) и «Рассчитать»; справа — платёж, сумма кредита и транши.
 // Весь экран помещается без прокрутки. Условия хранятся в браузере.
 import { esc } from '../../core/ui.js';
-import { calc, family, FAMILY_YEARS, FAMILY_MARKET } from '../../core/mortgage.js';
+import { calc, family, familyDown, FAMILY, FAMILY_YEARS, FAMILY_MARKET, FAMILY_MIN_DOWN } from '../../core/mortgage.js';
 import { downloadReport } from './report.js';
 
 // Программы. Ставка базовой — ориентир для новостроек (декабрь 2026), её можно поменять; у семейной она считается сама.
@@ -10,7 +10,7 @@ const PROGRAMS = {
   base: { title: 'Базовая', rate: 18.7, minDown: 20 },
   family: { title: 'Семейная', minDown: 20 }
 };
-const DEFAULTS = { program: 'base', price: 12e6, down: 3e6, years: 30, rate: 18.7, kids: 1, disabled: false, repay: false,
+const DEFAULTS = { program: 'base', price: 12e6, down: 2.4e6, years: 30, rate: 18.7, kids: 1, disabled: false, repay: false,
   tranche: false, t1: 0, tranches: [], restAfter: 24 };
 const KEY = 'pa.calculator.v5'; // v5: семейная по правилам 2026, транши с настраиваемым первым; прежние условия не подхватываем
 const MAX_TRANCHES = 3; // между первым траншем и остатком: всего до 5, как у банков
@@ -164,6 +164,13 @@ export default {
       return maxLoan ? Math.min(s.price, Math.max(down, s.price - maxLoan)) : down;
     }
     const years = () => s.years;
+    // Семейная: при смене цены, числа детей или программы взнос подстраивается под лимит (familyDown).
+    // Взнос, который выбрали сами сверх минимума, сохраняется долей от цены
+    function refit(change) {
+      const was = familyDown(s.price, s.kids), chosen = s.down > was + 1000, share = s.price ? s.down / s.price : FAMILY_MIN_DOWN;
+      change();
+      if (isFamily()) s.down = chosen ? Math.max(familyDown(s.price, s.kids), Math.round((s.price * share) / 1000) * 1000) : familyDown(s.price, s.kids);
+    }
     // Семейная: льготная ставка FAMILY_YEARS лет, дальше рыночная на остаток долга и срока
     const pref = () => (isFamily() && s.years > FAMILY_YEARS ? FAMILY_YEARS * 12 + 1 : 0);
     const loanNow = () => Math.max(0, s.price - need());
@@ -213,7 +220,10 @@ export default {
       $('[data-family]').hidden = !fam;
       root.querySelectorAll('[data-kids]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.kids === s.kids));
       el('disabled').checked = s.disabled; el('repay').checked = s.repay;
-      if (fam) $('[data-family-hint]').innerHTML = `Кредит до <b>${num(p.maxLoan / 1e6)} млн ₽</b>, льготная ставка ${FAMILY_YEARS} лет, дальше ${pct(FAMILY_MARKET)}${p.half && !s.repay ? ', 6 % при взносе от 50 %' : ''}. Ребёнку до 7 лет на дату договора`;
+      const mln = (v) => `${num(v / 1e6, 2)} млн ₽`;
+      if (fam) $('[data-family-hint]').innerHTML = `Кредит до <b>${mln(p.maxLoan)}</b>: дороже ${mln(p.maxLoan / (1 - FAMILY_MIN_DOWN))} растёт только взнос. Льгота ${FAMILY_YEARS} лет, дальше ${pct(FAMILY_MARKET)}${p.half && !s.repay ? '; 6 % — взнос от 50 %' : ''}. Ребёнку до 7 лет`;
+      // Условия по числу детей — в подсказке каждой кнопки
+      root.querySelectorAll('[data-kids]').forEach((b) => { const [rate, max] = FAMILY[+b.dataset.kids - 1]; b.title = `${kidsText(+b.dataset.kids)}: ${rate} %, кредит до ${mln(max)}, взнос 20 % при цене до ${mln(max / (1 - FAMILY_MIN_DOWN))}`; });
       const ys = YEARS[s.program] || YEARS.base;
       if ($('[data-years-chips]').dataset.set !== s.program) {
         $('[data-years-chips]').innerHTML = chips('Срок кредита', 'data-years', ys.map((y) => [y, `${y} лет`]));
@@ -303,7 +313,10 @@ export default {
 
     f.addEventListener('input', (e) => {
       const t = e.target, n = t.name, i = +t.dataset.i, after = () => Math.min(years() * 12 - 1, Math.max(1, digits(t.value) || 1));
-      if (n === 'price' || n === 'priceRange') { const share = s.price ? s.down / s.price : 0.2; s.price = digits(t.value); if (n === 'priceRange') s.down = Math.round((s.price * share) / 1000) * 1000; }
+      if (n === 'price' || n === 'priceRange') {
+        if (isFamily()) refit(() => { s.price = digits(t.value); });
+        else { const share = s.price ? s.down / s.price : 0.2; s.price = digits(t.value); if (n === 'priceRange') s.down = Math.round((s.price * share) / 1000) * 1000; }
+      }
       else if (n === 'down') s.down = digits(t.value);
       else if (n === 'downPct' || n === 'downRange') s.down = Math.round((s.price * Math.min(100, decimal(t.value))) / 100);
       else if (n === 'years') s.years = Math.min(30, Math.max(1, digits(t.value) || 1));
@@ -320,15 +333,19 @@ export default {
       update();
     });
     // Поля с процентами и ставкой переформатируются, когда фокус уходит
-    f.addEventListener('focusout', () => setTimeout(sync));
+    // В семейной взнос ниже лимита не оставляем: когда поле взноса теряет фокус, кредит прижимается к лимиту
+    f.addEventListener('focusout', (e) => {
+      if (isFamily() && ['down', 'downPct'].includes(e.target.name) && need() > s.down) { s.down = need(); return setTimeout(update); }
+      setTimeout(sync);
+    });
     // «Рассчитать»: подставляет взнос, с которым кредит укладывается в лимит, и срок программы
     f.addEventListener('submit', (e) => { e.preventDefault(); s.down = need(); update(); });
 
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       if (!b || b.type === 'submit') return;
-      if (b.dataset.program) { s.program = b.dataset.program; return update(); }
-      if (b.dataset.kids) { s.kids = +b.dataset.kids; return update(); }
+      if (b.dataset.program) { refit(() => { s.program = b.dataset.program; }); return update(); }
+      if (b.dataset.kids) { refit(() => { s.kids = +b.dataset.kids; }); return update(); }
       if (b.dataset.years) { s.years = +b.dataset.years; return update(); }
       if (b.matches('[data-add]')) {
         const last = s.tranches.at(-1)?.after || 0;

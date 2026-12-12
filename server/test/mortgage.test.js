@@ -1,7 +1,7 @@
 // Ипотечный расчёт ядра сверяется с calcus.ru (снято 08.12.2026): 20 млн, взнос 4 млн, 30 лет, 18,7 %.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { annuity, calc, family } from '../../app/core/mortgage.js';
+import { annuity, calc, family, familyDown } from '../../app/core/mortgage.js';
 
 const near = (a, b, eps = 0.011) => assert.ok(Math.abs(a - b) <= eps, `${a} ≠ ${b}`);
 const BASE = { price: 20e6, down: 4e6, years: 30, rate: 18.7 };
@@ -51,6 +51,16 @@ test('семейная: ставка и лимит по числу детей, 6
   assert.deepEqual(family({ kids: 5, half: true }), { rate: 4, maxLoan: 18e6 });
   assert.deepEqual([1, 2, 3, 4, 5].map((kids) => family({ kids, disabled: true }).rate), [6, 6, 6, 6, 4]);
   assert.deepEqual([1, 2, 3, 4, 5].map((kids) => family({ kids, disabled: true }).maxLoan), [12e6, 15e6, 18e6, 18e6, 18e6]);
+});
+
+test('семейная: взнос 20 %, а сверх лимита по числу детей растёт только взнос', () => {
+  assert.equal(familyDown(10e6, 1), 2e6); // 80/20, кредит 8 млн
+  assert.equal(familyDown(15e6, 1), 3e6); // ровно на лимите 12 млн
+  assert.equal(familyDown(20e6, 1), 8e6); // кредит остаётся 12 млн
+  assert.equal(familyDown(20e6, 2), 5e6); // лимит 15 млн
+  assert.equal(familyDown(30e6, 3), 12e6); // лимит 18 млн
+  assert.equal(familyDown(30e6, 5), 12e6);
+  assert.equal(familyDown(0, 1), 0);
 });
 
 test('семейная: льготная ставка 15 лет, потом рыночная на остаток срока', () => {
