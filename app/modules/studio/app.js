@@ -199,7 +199,7 @@ async function download(what) {
     }
     $('saved').textContent = 'Файл готов, скачивание началось';
   } catch (e) { $('saved').textContent = e.message; }
-  finally { busy = false; $('zip').disabled = false; void render(); }
+  finally { busy = false; document.querySelectorAll('[data-download],#zip').forEach((b) => { b.disabled = false; }); void render(); } // render снова выключит недоступные
 }
 
 /* ---------- События ---------- */

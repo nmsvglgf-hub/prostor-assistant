@@ -111,7 +111,8 @@ export default function tours(ctx) {
     const has = (k) => !partial || b[k] !== undefined;
     if (has('date')) { f.date = str(b.date, 10); if (!isDate(f.date)) throw new CoreError('bad_request'); }
     // Время сбора: «10:00» или несколько точек сбора «10:00/12:00», как в Google-плане
-    if (has('time')) { f.time = str(b.time, 17).replace(/\s*\/\s*/g, '/'); if (f.time && !/^(([01]\d|2[0-3]):[0-5]\d)(\/([01]\d|2[0-3]):[0-5]\d){0,2}$/.test(f.time)) throw new CoreError('bad_request'); }
+    // «9:00» → «09:00», как время из плана
+    if (has('time')) { f.time = str(b.time, 17).replace(/\s*\/\s*/g, '/').replace(/(^|\/)(\d):/g, (_, a, h) => `${a}0${h}:`); if (f.time && !/^(([01]\d|2[0-3]):[0-5]\d)(\/([01]\d|2[0-3]):[0-5]\d){0,2}$/.test(f.time)) throw new CoreError('bad_request'); }
     if (has('project')) { f.project = str(b.project, 200); if (!f.project) throw new CoreError('bad_request'); }
     if (has('seats')) { f.seats = Number(b.seats ?? 0); if (!Number.isInteger(f.seats) || f.seats < 0 || f.seats > MAX_SEATS) throw new CoreError('bad_request'); }
     if (has('stage')) { f.stage = str(b.stage, 10); if (!STAGES.includes(f.stage)) throw new CoreError('bad_request'); }

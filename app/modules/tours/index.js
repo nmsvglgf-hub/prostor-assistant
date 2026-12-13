@@ -2,7 +2,7 @@
 // новые АУП, консультант и разработчик создают и правят здесь, видят телефоны записавшихся и отмечают явку.
 // Остальные записываются сами: одна запись на сотрудника, при нехватке мест — лист ожидания, из которого сервер сам поднимает следующего.
 // Вид — как у прежнего раздела сборки ПРОСТОРа: классы ig/tcard/drawer берутся из её стилей, подключённых в app/index.html.
-import { api, esc, say, busy, ask, openDialog } from '../../core/ui.js';
+import { api, esc, say, busy, ask, tell, errText, openDialog } from '../../core/ui.js';
 import { icon } from '../../core/icons.js';
 import { enterWhen, EASE, EASE_IN } from '../../core/drops.js';
 
@@ -51,7 +51,7 @@ function carousel(tours, label) {
       <span class="tz-car__cap"><b>${esc(z.n || t.project)}</b>${t.date ? `<em class="tnum">${fmt(t.date, { day: 'numeric', month: 'short' }).replace('.', '')}</em>` : ''}</span></button>`;
   return `<div class="tz-car" data-car role="group" aria-roledescription="карусель" aria-label="${esc(label)}">
     <div class="tz-car__win"><div class="tz-car__track">${tours.map((t, i) => slide(t, i)).join('')}${tours.length > 1 ? slide(tours[0], 1, true) : ''}</div></div>
-    ${tours.length > 1 ? `<div class="tz-car__nav"><button class="tz-car__pause" type="button" data-pause aria-label="Остановить листание">${svg('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>', 12)}</button>
+    ${tours.length > 1 ? `<div class="tz-car__nav"><button class="tz-car__pause" type="button" data-pause aria-label="Остановить листание">${icon('pause', 12)}</button>
       ${tours.map(({ t, z }, i) => `<button class="tz-car__dot" type="button" data-dot="${i}" aria-label="${esc(z.src ? `Фото ${i + 1} из ${tours.length}` : z.n || t.project)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div>` : ''}
   </div>`;
 }
@@ -205,7 +205,7 @@ const form = (t = {}, zks = [], staff = []) => `<form class="stack" data-form="$
     <span class="field__hint" data-zk-note>${zkNote((t.zk || []).length)}</span></fieldset>
   <div class="cols pa-m0">
     <label class="field"><span class="field__label">Дата</span><input class="input" type="date" name="date" value="${esc(t.date || '')}"><span class="field__hint">Пусто — тур «в проработке»</span></label>
-    <label class="field"><span class="field__label">Время сбора</span><input class="input" name="time" maxlength="17" pattern="\\d{1,2}:\\d{2}(\\s*/\\s*\\d{1,2}:\\d{2}){0,2}" placeholder="10:00 или 10:00/12:00" value="${esc(t.time || '')}"></label>
+    <label class="field"><span class="field__label">Время сбора</span><input class="input" name="time" maxlength="17" pattern="([01]?\\d|2[0-3]):[0-5]\\d(\\s*/\\s*([01]?\\d|2[0-3]):[0-5]\\d){0,2}" placeholder="10:00 или 10:00/12:00" value="${esc(t.time || '')}"></label>
   </div>
   <div class="cols pa-m0">
     <label class="field"><span class="field__label">Мест для агентов</span><input class="input" type="number" name="seats" min="0" max="500" value="${esc(t.seats || '')}"><span class="field__hint">Пусто — без лимита</span></label>
@@ -424,7 +424,7 @@ export default {
         const car = el.closest('[data-car]'), on = !car.dataset.paused;
         if (on) car.dataset.paused = '1'; else delete car.dataset.paused;
         el.setAttribute('aria-label', on ? 'Продолжить листание' : 'Остановить листание');
-        el.innerHTML = on ? svg('<polygon points="7 4 19 12 7 20 7 4"/>', 12) : svg('<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>', 12);
+        el.innerHTML = on ? icon('play', 12) : icon('pause', 12);
         return;
       }
       if (!el || el.matches('[data-open]')) { const c = e.target.closest('.tcard'); if (c) show(c.dataset.id); return; }
@@ -435,6 +435,7 @@ export default {
       const t = tourOf(el);
       if (!t) return;
       if (el.matches('[data-edit]')) return show('edit:' + t.id);
+      const inDrawer = !!el.closest('.drawer'); // сообщение страницы под затемнением панели не видно
       try {
         await busy(el, async () => {
           if (el.matches('[data-signup]')) {
@@ -451,8 +452,10 @@ export default {
             msg(off ? 'Тур отменён.' : 'Тур снова открыт для записи.');
           }
         });
-      } catch (err) { fail(err); }
-      load().catch(fail);
+      } catch (err) { if (inDrawer) await tell(errText(err)); else fail(err); }
+      await load().catch(fail);
+      // Панель перерисована — фокус в неё, иначе он уходит на страницу и Esc перестаёт закрывать панель
+      if (inDrawer && !root.querySelector('[data-drawer] .drawer')?.contains(document.activeElement)) root.querySelector('[data-drawer] [data-close]')?.focus({ preventScroll: true });
     });
 
     root.addEventListener('change', async (e) => {
@@ -488,5 +491,7 @@ export default {
     });
 
     enterWhen(root.firstElementChild, load().catch(fail));
+    // Ушли из раздела с открытой панелью (кнопка «Назад») — оболочка не должна остаться недоступной
+    return () => setInert(null, false);
   }
 };

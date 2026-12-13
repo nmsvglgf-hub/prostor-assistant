@@ -156,6 +156,7 @@ function editTop(d, v, save) {
   };
   dlg.addEventListener('input', (e) => { if (e.target.matches('[data-q]')) { q = e.target.value; draw(); } });
   dlg.addEventListener('click', async (e) => {
+    if (e.target === dlg) return dlg.close(); // клик по затемнению — как «Отмена»
     const b = e.target.closest('button');
     if (!b) return;
     const ds = b.dataset;
@@ -173,7 +174,8 @@ function editTop(d, v, save) {
     if (ds.add || ds.del || b.value === 'auto') $('[data-q]').focus(); // нажатая кнопка перерисована — фокус не теряется
     else dlg.querySelector(`[data-${ds.up ? 'up' : 'down'}="${ds.up ? +ds.up - 1 : +ds.down + 1}"]`)?.focus();
   });
-  dlg.addEventListener('close', () => dlg.remove());
+  // Фокус — обратно на «Настроить» (после сохранения блок перерисован, ищем кнопку заново)
+  dlg.addEventListener('close', () => { dlg.remove(); d.querySelector('[data-edit-top]')?.focus({ preventScroll: true }); });
   dlg.addEventListener('keydown', (e) => e.stopPropagation()); // Esc окна не закрывает панели сборки под ним
   draw();
   dlg.showModal();

@@ -78,6 +78,7 @@ export default {
 
     root.addEventListener('change', async (e) => {
       const el = e.target;
+      if (!el.dataset.roleField && !el.dataset.module && !el.dataset.field) return; // поле новой роли и прочее — не сохраняются сами
       $('[data-msg]').hidden = true;
       try {
         if (el.dataset.roleField) {
@@ -90,8 +91,8 @@ export default {
           if (id === me.id && el.dataset.field !== 'role' && !(await ask('Это ваш аккаунт. Точно изменить?', { ok: 'Изменить' }))) { el.checked = !el.checked; return; }
           const body = el.dataset.field === 'role' ? { role: el.value } : el.dataset.field === 'isOwner' ? { isOwner: el.checked } : { blocked: !el.checked };
           await api('/api/control/users/' + encodeURIComponent(id), { method: 'PATCH', body });
-          // Сняли владельца с себя — центр управления больше не ваш: на главную, с новым меню
-          if (id === me.id && el.dataset.field === 'isOwner' && !el.checked) return location.assign('/');
+          // Свой аккаунт: другая роль, снятый владелец или выключенный доступ меняют меню и права — заново с главной
+          if (id === me.id && (el.dataset.field !== 'isOwner' || !el.checked)) return location.assign('/');
         }
       } catch (err) { fail(err); }
       load().catch(fail);

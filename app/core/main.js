@@ -139,7 +139,7 @@ async function start(me) {
   root.querySelector('[data-view-as]')?.addEventListener('change', async (e) => {
     e.target.disabled = true;
     try { await api('/api/me/view-as', { method: 'POST', body: { role: e.target.value } }); location.assign('/'); }
-    catch { e.target.disabled = false; tell('Не удалось сменить вид. Попробуйте ещё раз.'); }
+    catch { e.target.disabled = false; e.target.value = [...e.target.options].find((o) => o.defaultSelected)?.value ?? e.target.options[0].value; tell('Не удалось сменить вид. Попробуйте ещё раз.'); }
   });
   collapseBtn.onclick = () => {
     if (!desk()) return setMenu(false); // телефон: «☰» в открытой шторке закрывает её (стоит там же, где «☰» шапки)

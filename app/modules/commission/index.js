@@ -142,7 +142,7 @@ export default {
     list.addEventListener('click', (e) => {
       const el = e.target.closest('button, a[data-fix]');
       if (!el) return;
-      if (el.dataset.fix) { try { sessionStorage.setItem('pa.fix', el.dataset.fix); } catch {} return; } // переход делает оболочка (ссылка /fixation)
+      if (el.dataset.fix) { if (!e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) try { sessionStorage.setItem('pa.fix', el.dataset.fix); } catch {} return; } // новая вкладка заявку не открывает — ключ не оставляем // переход делает оболочка (ссылка /fixation)
       if (el.dataset.dot) return go(el.closest('[data-car]'), +el.dataset.dot);
       if (el.matches('[data-pause]')) {
         const car = el.closest('[data-car]'), on = !car.dataset.paused;

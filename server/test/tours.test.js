@@ -25,6 +25,13 @@ async function setup(karta) {
 const DAY = 24 * 60 * 60 * 1000;
 const tour = (core, u, id) => core.tours(u).tours.find((t) => t.id === id);
 
+test('время сбора «9:00» дополняется нулём, неверное — отказ', async () => {
+  const { core, person } = await setup();
+  const aup = await person('aup@x.test', 'aup');
+  assert.equal(tour(core, aup(), core.createTour(aup(), { date: '2026-12-12', time: '9:00 / 11:30', project: 'Утро', seats: 1 }).id).time, '09:00/11:30');
+  assert.throws(() => core.createTour(aup(), { date: '2026-12-12', time: '25:00', project: 'X', seats: 1 }), { code: 'bad_request' });
+});
+
 test('тур создают АУП и консультант, агент — нет; агент видит туры без телефонов', async () => {
   const { core, person } = await setup();
   const aup = await person('aup@x.test', 'aup'), cons = await person('cons@x.test', 'consultant'), agent = await person('ag@x.test', 'agent');

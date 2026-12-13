@@ -701,7 +701,8 @@ function openDrawer(){ closePops(); showEl($('drawer')); showEl($('scrim')); syn
 function closeDrawer(){ ddClose(); hideEl($('drawer')); hideEl($('scrim')); }
 $('openDrawer').onclick = e => { e.stopPropagation(); openDrawer(); };
 $('closeDrawer').onclick = closeDrawer; $('scrim').onclick = closeDrawer; $('applyDrawer').onclick = closeDrawer;
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (ddKey) ddClose(); else if (!$('page').hidden) closePage(); else if (!$('drawer').hidden) closeDrawer(); else if (POPS.some(([, p]) => !$(p).hidden)) closePops(); else closeCard(); });
+// Открытое окно (правка ЖК, список правок, вопрос) закрывается своим Esc — слой под ним не трогаем
+document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (ddKey) ddClose(); else if (!$('page').hidden) closePage(); else if (!$('drawer').hidden) closeDrawer(); else if (POPS.some(([, p]) => !$(p).hidden)) closePops(); else closeCard(); });
 map.on('click', () => { closeCard(); closePops(); });
 // «Назад» для оболочки (свайп от края, логотип): снимает один слой тем же путём, что Esc — каждый слой закрывает себя сам.
 // true — что-то закрылось; false — уже голая карта (тогда оболочка идёт назад по своей истории).

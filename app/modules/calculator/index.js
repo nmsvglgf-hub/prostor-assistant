@@ -352,7 +352,7 @@ export default {
         update(); return $(`[data-t="${s.tranches.length - 1}"] input`)?.focus();
       }
       if (b.dataset.drop) { s.tranches.splice(+b.dataset.drop, 1); return update(); }
-      const label = b.innerHTML;
+      const label = (b.dataset.label ||= b.innerHTML); // повторный клик во время «Скопировано» не подменяет подпись
       if (b.matches('[data-pdf]')) {
         b.disabled = true; b.textContent = 'Готовим…';
         try { await downloadReport(report()); b.innerHTML = label; } catch (err) { console.error(err); b.textContent = 'Не получилось — ещё раз'; setTimeout(() => { b.innerHTML = label; }, 2500); }

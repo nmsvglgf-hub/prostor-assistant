@@ -77,6 +77,7 @@
   P.toggle = (lot) => {
     if (P.has(lot.key)) L = L.filter((x) => x.key !== lot.key);
     else { if (L.length >= MAX) { say('В подборке уже ' + MAX + ' лотов — это максимум.'); return; } L.push(lot); }
+    link = ''; // прежняя ссылка — уже не эта подборка
     save();
   };
 
@@ -148,7 +149,7 @@
   const pg = document.getElementById('page'); if (pg) new MutationObserver(() => sync()).observe(pg, { attributes: true, attributeFilter: ['hidden'] });
   // Страница ЖК пересобирается целиком (другой ЖК, фид) — вернуть кнопку в новую шапку разделов; проверка дешёвая, без перерисовки панели
   let pq = 0; if (pg) new MutationObserver(() => { if (!pq) pq = requestAnimationFrame(() => { pq = 0; place(); }); }).observe(pg, { childList: true, subtree: true });
-  pan.addEventListener('input', (e) => { const f = e.target.dataset.f; if (f) form[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; });
+  pan.addEventListener('input', (e) => { const f = e.target.dataset.f; if (f) { form[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; link = ''; } });
   pan.addEventListener('click', async (e) => {
     const del = e.target.closest('[data-del]'); if (del) { L.splice(+del.dataset.del, 1); link = ''; save(); return; }
     const b = e.target.closest('[data-act]'); if (!b) return;

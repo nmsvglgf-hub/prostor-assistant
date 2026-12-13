@@ -113,7 +113,7 @@ export default {
           ${list('Последние действия', d.recent.slice(0, 15).map((r) => `<tr><td class="muted">${esc(when(r.at))}</td><td>${esc(title(r.module))}</td><td>${r.action === 'open' ? 'открыл раздел' : esc(r.label)}</td></tr>`), 'Пусто')}
         </div>`;
       if (opening) enter(box);
-      box.querySelector('[data-close]').onclick = () => leave(box, { to: { translate: '0 8px' } });
+      box.querySelector('[data-close]').onclick = () => { leave(box, { to: { translate: '0 8px' } }); $(`[data-detail-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); };
       box.querySelector('[data-close]').focus({ preventScroll: true });
       box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }
@@ -132,7 +132,7 @@ export default {
       } else if (t.dataset.detailId) detail(t.dataset.detailId).catch((err) => tell(errText(err)));
       else if (t.dataset.reset) {
         if (!(await ask(`Выслать новый пароль на ${t.dataset.email}? Старый перестанет работать, блокировка за перебор снимется.`, { ok: 'Выслать пароль' }))) return;
-        await busy(t, () => api(`/api/dev/users/${encodeURIComponent(t.dataset.reset)}/reset`, { method: 'POST', body: {} }).then(reload, (err) => tell(errText(err))));
+        await busy(t, () => api(`/api/dev/users/${encodeURIComponent(t.dataset.reset)}/reset`, { method: 'POST', body: {} }).then(() => { tell(`Новый пароль отправлен на ${t.dataset.email}.`); reload(); }, (err) => tell(errText(err))));
       } else if (t.hasAttribute('data-bulk')) {
         const out = $('[data-bulk-out]');
         await busy(t, async () => {
@@ -140,7 +140,7 @@ export default {
             const { job, total } = await api('/api/dev/users/bulk', { method: 'POST', body: { lines: $('[data-lines]').value } });
             $('[data-lines]').value = '';
             // Аккаунты создаются в фоне: можно уйти со страницы, регистрация продолжится на сервере
-            for (;;) {
+            while (alive) {
               const j = await api('/api/dev/bulk/' + job);
               const ok = j.results.filter((r) => r.ok).length;
               out.innerHTML = notice(j.done ? `Готово. Создано: ${ok} из ${total}.` : `Идёт регистрация: ${j.results.length} из ${total}… Можно уйти со страницы — она продолжится.`) +
@@ -148,7 +148,7 @@ export default {
               if (j.done) break;
               await new Promise((r) => setTimeout(r, 2000));
             }
-            reload();
+            if (alive) reload();
           } catch (err) { out.innerHTML = notice(errText(err), true); }
         });
       }
@@ -168,10 +168,11 @@ export default {
       } catch (err) { out.innerHTML = notice(errText(err), true); }
     };
 
+    let alive = true; // опрос фоновой регистрации останавливается при уходе с раздела
     // Сводка обновляется сама раз в минуту, пока вкладка открыта
     const timer = setInterval(() => document.visibilityState === 'visible' && load().catch(() => {}), 60000);
     // Первый показ — каскадом уже с цифрами и таблицами
     enterWhen(root.firstElementChild, load().catch((err) => ($('[data-kpis]').innerHTML = notice(errText(err), true))));
-    return () => clearInterval(timer); // оболочка зовёт при уходе с раздела
+    return () => { clearInterval(timer); alive = false; }; // оболочка зовёт при уходе с раздела
   }
 };
