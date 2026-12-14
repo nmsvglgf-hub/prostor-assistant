@@ -1,0 +1,25 @@
+# /etc/systemd/system/prostor-assistant.service  →  systemctl daemon-reload && systemctl enable --now prostor-assistant
+# Код — /opt/prostor-assistant (git clone), настройки — /opt/prostor-assistant/server/.env (chmod 600, владелец prostor).
+[Unit]
+Description=Ассистент по новостройкам (Node)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=prostor
+Group=prostor
+WorkingDirectory=/opt/prostor-assistant
+Environment=NODE_ENV=production
+Environment=PORT=8790
+ExecStart=/usr/bin/node server/src/main.js
+Restart=always
+RestartSec=5
+# Защита: писать можно только в данные сервера, карты и в папку копий
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/prostor-assistant/server/.data /opt/prostor-assistant/app/modules/karta /var/backups/prostor
+
+[Install]
+WantedBy=multi-user.target

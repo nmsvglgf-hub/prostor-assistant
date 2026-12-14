@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карта страниц ассистента</title>
+<style>
+:root {
+  --bg: #f7f7f5; --surface: #fff; --text: #1d1d1b; --muted: #6b6b66; --line: #e3e3de;
+  --accent: #1f5fbf; --own: #e6f0ff; --own-text: #1a4d99; --legacy: #fff2df; --legacy-text: #8a5200;
+  --frame: #eaf6ec; --frame-text: #23683a; --code: #f0f0ec;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151514; --surface: #1e1e1c; --text: #ececea; --muted: #a2a29c; --line: #33332f;
+    --accent: #7fb0ff; --own: #1c2b44; --own-text: #a9c8ff; --legacy: #3a2a12; --legacy-text: #f3c07a;
+    --frame: #17301f; --frame-text: #9fdcb0; --code: #2a2a27;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; text-wrap: balance; }
+h2 { font-size: 19px; margin: 40px 0 12px; }
+p { margin: 0 0 12px; max-width: 72ch; color: var(--muted); }
+code { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.own { background: var(--own); color: var(--own-text); }
+.legacy { background: var(--legacy); color: var(--legacy-text); }
+.frame { background: var(--frame); color: var(--frame-text); }
+.shell { display: grid; grid-template-columns: 200px 1fr; grid-template-rows: auto 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 220px; }
+.shell > div { background: var(--surface); padding: 12px 14px; font-size: 14px; }
+.shell .top { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.shell b { display: block; margin-bottom: 4px; }
+.shell small { color: var(--muted); }
+.table { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; min-width: 900px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { white-space: nowrap; }
+td .t { font-weight: 600; }
+td .n { color: var(--muted); font-size: 13px; }
+ul.api { margin: 0; padding: 0; list-style: none; }
+ul.api li { margin: 0 0 2px; }
+a { color: var(--accent); }
+@media (max-width: 640px) {
+  .shell { grid-template-columns: 1fr; }
+  h1 { font-size: 23px; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Карта страниц «Ассистента по новостройкам»</h1>
+<p>Каждая страница — адрес в браузере, кто её видит по стартовым галочкам, какие запросы она делает к серверу и где лежат её данные.
+Источники: <code>app/core/catalog.js</code> (разделы и роли), <code>server/src/modules/*.js</code> (адреса API), <code>deploy/mssql/schema.sql</code> (таблицы).
+Реальные галочки владельцы могли поменять в центре управления — они в таблице <code>role_modules</code>.</p>
+<ul class="legend">
+  <li><span class="tag own">свой</span> экран <code>app/modules/&lt;id&gt;/index.js</code></li>
+  <li><span class="tag legacy">сборка</span> раздел готовой сборки ПРОСТОРа <code>app/legacy</code> в окне</li>
+  <li><span class="tag frame">iframe</span> отдельная страница <code>page.html</code> со своими стилями</li>
+</ul>
+
+<h2>Каркас страницы</h2>
+<p>Один файл <code>app/index.html</code> на любой адрес раздела; оболочка <code>app/core/main.js</code> рисует шапку и меню и подставляет раздел без перезагрузки.</p>
+<div class="shell" role="img" aria-label="Схема каркаса: шапка сверху, меню слева, раздел справа">
+  <div class="top"><span><b>Шапка</b><small>логотип · колокольчик уведомлений (<code>GET /api/notifications/unread</code> раз в минуту) · имя → личный кабинет · тема</small></span></div>
+  <div><b>Меню</b><small>группы «Основное», «Инструменты», «Система» — только разделы из <code>me.modules</code> (<code>GET /api/me</code>)</small></div>
+  <div><b>Раздел</b><small><code>#root</code> ← <code>mount(root, { me })</code> выбранного модуля. Клики и открытия разделов уходят в <code>POST /api/track</code> (таблицы <code>events</code>, <code>events_daily</code>).</small></div>
+</div>
+
+<h2>Вход и личное</h2>
+<div class="table"><table>
+<thead><tr><th>Адрес</th><th>Страница</th><th>Тип</th><th>Кто видит</th><th>API</th><th>Данные</th></tr></thead>
+<tbody>
+<tr><td><code>/login</code></td><td><div class="t">Вход</div><div class="n">пароль, код с почты (если включён), заявка на доступ</div></td><td><span class="tag own">свой</span></td><td>все без входа</td>
+<td><ul class="api"><li><code>POST /api/auth/login</code></li><li><code>POST /api/auth/code</code></li><li><code>POST /api/auth/access</code></li></ul></td><td>users, sessions, codes, login_locks</td></tr>
+<tr><td><code>/profile</code></td><td><div class="t">Профиль</div><div class="n">пароль, телефон</div></td><td><span class="tag own">свой</span></td><td>каждый вошедший</td>
+<td><ul class="api"><li><code>POST /api/auth/password</code></li><li><code>POST /api/me/phone</code>, <code>/confirm</code></li><li><code>POST /api/auth/logout</code></li></ul></td><td>users, codes</td></tr>
+<tr><td><code>/cabinet</code></td><td><div class="t">Личный кабинет</div><div class="n">свои цифры, сроки фиксаций, воронка, туры, уведомления</div></td><td><span class="tag own">свой</span></td><td>каждый вошедший, только своё</td>
+<td><ul class="api"><li><code>GET /api/cabinet</code></li><li><code>GET /api/notifications</code></li><li><code>POST /api/notifications/read</code></li><li><code>PUT /api/notifications/settings</code></li></ul></td><td>fixations, tour_signups, notifications, users.notify_off</td></tr>
+<tr><td><code>/modules/karta/share.html#&lt;id&gt;</code></td><td><div class="t">Подборка для клиента</div><div class="n">ссылка без входа, 90 дней</div></td><td><span class="tag frame">iframe</span></td><td>любой со ссылкой</td>
+<td><ul class="api"><li><code>GET /api/karta/p/:id</code></li></ul></td><td>presentations</td></tr>
+</tbody></table></div>
+
+<h2>Основные разделы</h2>
+<div class="table"><table>
+<thead><tr><th>Адрес</th><th>Страница</th><th>Тип</th><th>Кто видит</th><th>API</th><th>Данные</th></tr></thead>
+<tbody>
+<tr><td><code>/dashboard</code></td><td><div class="t">Главная</div><div class="n">ближайшие туры, дежурства, свежие сделки, поиск ЖК</div></td><td><span class="tag own">свой</span></td><td>Агент, Консультант, АУП, Фиксатор</td>
+<td><ul class="api"><li><code>GET /api/tours</code></li><li><code>GET /api/duty</code></li><li><code>GET /api/deals/recent</code></li></ul></td><td>tours, tour_signups; дежурства — Google-таблица (память сервера); ЖК — <code>karta/data/karta.json</code></td></tr>
+<tr><td><code>/studio</code></td><td><div class="t">Студия сторис</div><div class="n">сторис и промо по шаблонам, PNG/ZIP</div></td><td><span class="tag frame">iframe</span></td><td>Агент, Консультант</td>
+<td>—</td><td>только браузер (IndexedDB)</td></tr>
+<tr><td><code>/tours</code></td><td><div class="t">Брокер-туры</div><div class="n">план, запись, лист ожидания, явка</div></td><td><span class="tag own">свой</span></td><td>Агент, Консультант, АУП</td>
+<td><ul class="api"><li><code>GET</code>, <code>POST /api/tours</code></li><li><code>PATCH /api/tours/:id</code></li><li><code>POST</code>, <code>DELETE /api/tours/:id/signup</code></li><li><code>PUT /api/tours/:id/attendance/:user</code></li></ul></td><td>tours, tour_signups, tour_people; план — Google-таблица</td></tr>
+<tr><td><code>/fixation</code></td><td><div class="t">Фиксация клиентов</div><div class="n">карточки клиентов по телефону, заявки, продление, спор, этап сделки</div></td><td><span class="tag own">свой</span></td><td>Агент, Консультант, РОП</td>
+<td><ul class="api"><li><code>GET</code>, <code>POST /api/fixations</code></li><li><code>GET /api/fixations/options</code></li><li><code>POST /api/fixations/:id/request</code></li><li><code>PUT /api/fixations/:id/stage</code></li><li><code>GET /api/fixations/:id/file</code></li></ul></td><td>fixations, notifications</td></tr>
+<tr><td><code>/fixation-desk</code></td><td><div class="t">Заявки на фиксацию</div><div class="n">все заявки, ответ с файлом</div></td><td><span class="tag own">свой</span></td><td>Фиксатор</td>
+<td><ul class="api"><li><code>GET /api/fixations/desk</code></li><li><code>PATCH /api/fixations/:id</code></li><li><code>GET /api/fixations/:id/file</code></li></ul></td><td>fixations, notifications</td></tr>
+<tr><td><code>/calculator</code></td><td><div class="t">Ипотечный калькулятор</div><div class="n">расчёт и PDF</div></td><td><span class="tag own">свой</span></td><td>РОП</td>
+<td>—</td><td>только браузер; формулы — <code>app/core/mortgage.js</code></td></tr>
+<tr><td><code>/commission</code></td><td><div class="t">КВ застройщиков</div><div class="n">вознаграждения по ЖК, «Зафиксировать»</div></td><td><span class="tag own">свой</span></td><td>РОП</td>
+<td><ul class="api"><li><code>GET /api/commission</code></li><li><code>GET /api/commission/zk</code></li></ul></td><td><code>server/kv.csv</code> или Google-таблица</td></tr>
+<tr><td><code>/dev-contacts</code></td><td><div class="t">Контакты застройщиков</div><div class="n">менеджеры, свой топ по КВ</div></td><td><span class="tag legacy">сборка</span></td><td>Агент, Консультант, РОП</td>
+<td><ul class="api"><li><code>GET /api/dev-contacts</code></li><li><code>PUT /api/dev-contacts/top</code></li></ul></td><td>kv_top; менеджеры — Google-таблица</td></tr>
+<tr><td><code>/stats</code></td><td><div class="t">Статистика продаж</div></td><td><span class="tag legacy">сборка</span></td><td>Агент, Консультант, РОП</td><td>—</td><td>файлы сборки</td></tr>
+<tr><td><code>/deals</code></td><td><div class="t">Подтверждённые сделки</div></td><td><span class="tag legacy">сборка</span></td><td>Агент, Консультант, РОП</td><td>—</td><td><code>legacy/…/deals-*.js</code> (выдаётся по доступу)</td></tr>
+<tr><td><code>/rental</code></td><td><div class="t">Аналитика аренды</div></td><td><span class="tag legacy">сборка</span></td><td>Агент, Консультант, РОП</td><td>—</td><td><code>deals-*.js</code> (по доступу)</td></tr>
+<tr><td><code>/duty</code></td><td><div class="t">График дежурств</div></td><td><span class="tag legacy">сборка</span></td><td>Агент, Консультант, РОП</td><td>—</td><td>файлы сборки</td></tr>
+<tr><td><code>/erz</code></td><td><div class="t">Рейтинг застройщиков</div><div class="n">ТОП ЕРЗ, сравнение срезов</div></td><td><span class="tag own">свой</span></td><td>Агент, Консультант, РОП</td>
+<td><ul class="api"><li><code>GET /api/erz/:territory</code></li></ul></td><td>файлы <code>server/.data/erz/</code> (<code>PA_ERZ_DIR</code>)</td></tr>
+<tr><td><code>/karta</code></td><td><div class="t">Карта новостроек</div><div class="n">ЖК, фильтры квартир, линейка, подборка для клиента</div></td><td><span class="tag frame">iframe</span></td><td>Агент</td>
+<td><ul class="api"><li><code>GET /api/karta/edits</code></li><li><code>PUT /api/karta/edits/:zk</code></li><li><code>POST /api/karta/presentations</code></li></ul></td><td>karta_edits, presentations; файлы <code>karta/data</code>, <code>feeds</code>, <code>gal</code>, <code>img</code>, <code>media</code></td></tr>
+<tr><td><code>/promo</code>, <code>/stories</code></td><td><div class="t">Прототипы студии</div><div class="n">убраны из меню, открываются по адресу</div></td><td><span class="tag legacy">сборка</span></td><td>Агент, Консультант, РОП / РОП</td><td>—</td><td>файлы сборки</td></tr>
+</tbody></table></div>
+
+<h2>Инструменты</h2>
+<div class="table"><table>
+<thead><tr><th>Адрес</th><th>Страница</th><th>Тип</th><th>Кто видит</th><th>API</th><th>Данные</th></tr></thead>
+<tbody>
+<tr><td><code>/brief</code></td><td><div class="t">Бриф клиента</div></td><td><span class="tag legacy">сборка</span></td><td>РОП</td><td>—</td><td>файлы сборки</td></tr>
+<tr><td><code>/installments</code></td><td><div class="t">Рассрочки</div></td><td><span class="tag legacy">сборка</span></td><td>РОП</td><td>—</td><td>файлы сборки</td></tr>
+<tr><td><code>/no-pv</code></td><td><div class="t">Без ПВ</div></td><td><span class="tag legacy">сборка</span></td><td>РОП</td><td>—</td><td>файлы сборки</td></tr>
+<tr><td><code>/consult-dash</code></td><td><div class="t">Аналитика консультаций</div><div class="n">дашборд, окно ревью встречи</div></td><td><span class="tag own">свой</span></td><td>Консультант, РОП</td>
+<td><ul class="api"><li><code>GET /api/consult/dashboard</code></li></ul></td><td>память сервера (GitHub Pages, пароль <code>PA_CONSULT_PASS</code>)</td></tr>
+</tbody></table></div>
+
+<h2>Центр управления (только владельцы)</h2>
+<div class="table"><table>
+<thead><tr><th>Адрес</th><th>Страница</th><th>Тип</th><th>Кто видит</th><th>API</th><th>Данные</th></tr></thead>
+<tbody>
+<tr><td><code>/control</code></td><td><div class="t">Доступ и роли</div><div class="n">роли, сотрудники, галочки разделов, журнал</div></td><td><span class="tag own">свой</span></td><td>владелец</td>
+<td><ul class="api"><li><code>GET /api/control</code></li><li><code>PUT /api/control/access</code></li><li><code>POST /api/control/roles</code>, <code>PATCH</code>/<code>DELETE …/:id</code></li><li><code>GET /api/control/users</code>, <code>PATCH …/:id</code></li><li><code>GET /api/control/erz</code>, <code>POST …/erz/sync</code></li></ul></td><td>roles, role_modules, users, audit</td></tr>
+<tr><td><code>/dev-feeds</code></td><td><div class="t">Фиды от застройщиков</div></td><td><span class="tag own">свой</span></td><td>владелец</td>
+<td><ul class="api"><li><code>GET</code>, <code>PUT /api/control/feeds</code></li><li><code>POST /api/control/feeds/sync</code></li></ul></td><td>developer_feeds; файлы <code>karta/feeds</code></td></tr>
+<tr><td><code>/fixation-control</code></td><td><div class="t">Настройка фиксации</div><div class="n">кто отправляет и кто фиксирует</div></td><td><span class="tag own">свой</span></td><td>владелец</td>
+<td><ul class="api"><li><code>GET /api/control</code></li><li><code>PUT /api/control/access</code></li></ul></td><td>role_modules</td></tr>
+<tr><td><code>/sources</code></td><td><div class="t">Источники данных</div></td><td><span class="tag legacy">сборка</span></td><td>владелец</td><td>—</td><td>файлы сборки</td></tr>
+</tbody></table></div>
+
+<h2>Система</h2>
+<div class="table"><table>
+<thead><tr><th>Адрес</th><th>Страница</th><th>Тип</th><th>Кто видит</th><th>API</th><th>Данные</th></tr></thead>
+<tbody>
+<tr><td><code>/dev-console</code></td><td><div class="t">Консоль разработчика</div><div class="n">сотрудники, выдача паролей, статистика, просмотр глазами роли</div></td><td><span class="tag own">свой</span></td><td>Разработчик (по галочке — другим)</td>
+<td><ul class="api"><li><code>GET</code>, <code>POST /api/dev/users</code></li><li><code>GET /api/dev/users/:id</code></li><li><code>POST /api/dev/users/:id/reset</code></li><li><code>POST /api/dev/users/bulk</code>, <code>GET /api/dev/bulk/:id</code></li><li><code>GET /api/dev/stats</code></li><li><code>POST /api/me/view-as</code></li></ul></td><td>users, events, events_daily, audit, sessions</td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>
