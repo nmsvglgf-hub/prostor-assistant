@@ -25,6 +25,7 @@
 | [Ипотечный калькулятор](../app/modules/calculator/index.js) | [Формулы и связи](../app/modules/calculator/README.md) → расчёт [mortgage.js](../app/core/mortgage.js) в ядре | Без сервера; условия в localStorage браузера | [mortgage.test.js](../server/test/mortgage.test.js) — сверка с calcus.ru, правила семейной |
 | [Студия 3.0](../app/modules/studio/index.js) | [Карта студии](../app/modules/studio/README.md) → анкета/модель/движок | Проект в IndexedDB браузера, серверного сохранения нет | UI: сохранение, PNG, ZIP; [structure.test.js](../server/test/structure.test.js) проверяет подключение |
 | [Карта новостроек](../app/modules/karta/index.js) | [Карта зависимостей](../app/modules/karta/README.md) → скрипты/фиды | Допуск к статическим данным через [http.js](../server/src/http.js) | [karta.test.js](../server/test/karta.test.js), UI карты |
+| [Аналитика консультаций](../app/modules/consult-dash/index.js) | [consult](#consult) — `/api/consult/dashboard` | Раздел `consult-dash`; пароль дашборда — только на сервере | [consult.test.js](../server/test/consult.test.js); UI — дашборд без формы пароля |
 | [Рейтинг застройщиков](../app/modules/erz/index.js) | [Сбор и данные](../app/modules/erz/README.md) → [erz](#erz) → [erz-sync.js](../server/src/erz-sync.js) | Допуск erz; срезы в `PA_ERZ_DIR` (вне статики); статус и запуск — владелец | [erz.test.js](../server/test/erz.test.js) |
 
 ## Сервер
@@ -148,15 +149,15 @@
 
 ### consult
 
-[consult.js](../server/src/modules/consult.js) ← [legacy-consult.js](../app/core/legacy-consult.js) в окне сборки (раздел `consult-dash`).
-- API: `GET /api/consult/key` — пароль дашборда консультаций (`PA_CONSULT_PASS` в `server/.env`), только с доступом к `consult-dash`.
-- Экран: прячет заголовок раздела сборки, сам вводит пароль в её форму (данные сборки зашифрованы им); пароля нет или не подошёл — форма сборки видна.
+[consult.js](../server/src/modules/consult.js) ← [экран «Аналитика консультаций»](../app/modules/consult-dash/index.js).
+- Дашборд консультаций — одна HTML-страница на GitHub Pages (`CONSULT_URL`), зашифрована паролем. [main.js](../server/src/main.js) `syncConsult` скачивает её при запуске и раз в час, сервер расшифровывает паролем `PA_CONSULT_PASS` (`server/.env`) и держит в памяти; пока свежей нет — копия из сборки (`app/legacy/consult/index.html`). Пароль в браузер не уходит.
+- API: `GET /api/consult/dashboard` → `{ html, updatedAt }`, только с доступом к `consult-dash`; экран показывает его во встроенном окне (`srcdoc`, наш адрес — фильтры и выгрузка в Excel работают).
 - Проверка: [consult.test.js](../server/test/consult.test.js).
 
 ## Legacy
 
 Старые студии, контакты, статистика, сделки, аренда, дежурства, рейтинг,
-бриф, рассрочки, без ПВ, консультации и источники — строки `legacy` в [catalog.js](../app/core/catalog.js).
+бриф, рассрочки, без ПВ и источники — строки `legacy` в [catalog.js](../app/core/catalog.js).
 Путь: каталог → [оболочка](../app/core/main.js) → [legacy.js](../app/core/legacy.js) → готовая сборка `app/legacy/`.
 Допуск: ядро + [http.js](../server/src/http.js); связи отдельных файлов данных с разделами — `LEGACY_DATA` в каталоге.
 Обновление данных не равнозначно изменению оболочки; сначала выяснить источник нужного раздела.

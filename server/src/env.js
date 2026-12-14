@@ -8,7 +8,7 @@
 //   PA_BACKUP_DIR     — папка ежедневных копий базы (по умолчанию server/.data/backups), PA_BACKUP_KEEP — сколько дней хранить
 //   PA_TRUST_PROXY    — 1: сервер за своим обратным прокси, адрес сотрудника брать из X-Forwarded-For (иначе не включать)
 //   PA_EMAIL_CODES    — 1: коды на корпоративную почту при входе и смене телефона (сейчас выключено)
-//   PA_CONSULT_PASS   — пароль дашборда «Аналитики консультаций»: оболочка вводит его сама (modules/consult.js)
+//   PA_CONSULT_PASS   — пароль дашборда «Аналитики консультаций»: сервер расшифровывает дашборд сам (modules/consult.js)
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';

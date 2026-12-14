@@ -49,7 +49,7 @@ export const MODULES = [
   { id: 'brief', title: 'Бриф клиента', group: 'tools', sub: 'Работа', legacy: 'brief' },
   { id: 'installments', title: 'Рассрочки', group: 'tools', sub: 'База знаний компании', legacy: 'installments' },
   { id: 'no-pv', title: 'Без ПВ', group: 'tools', sub: 'База знаний компании', legacy: 'no-pv' },
-  { id: 'consult-dash', title: 'Аналитика консультаций', group: 'tools', sub: 'Консультант', legacy: 'consult-dash' },
+  { id: 'consult-dash', title: 'Аналитика консультаций', group: 'tools', sub: 'Консультант' }, // свой раздел: app/modules/consult-dash (дашборд расшифровывает сервер)
   { id: 'sources', title: 'Источники данных', group: 'control', legacy: 'sources' },
   { id: 'dev-feeds', title: 'Фиды от застройщиков', group: 'control' }, // свой раздел: app/modules/dev-feeds (ссылки на фиды → квартиры на карте)
   { id: 'fixation-control', title: 'Настройка фиксации', group: 'control' }, // кто отправляет заявки и кто фиксирует (те же галочки ролей)
@@ -73,7 +73,7 @@ const AGENT = ['dashboard', 'studio', 'promo', 'tours', 'dev-contacts', 'stats',
 export const DEFAULT_ACCESS = {
   agent: [...AGENT, 'karta', 'fixation'], // карта новостроек агентам — решение владельца 2026-12-09
   consultant: [...AGENT, 'consult-dash', 'fixation'],
-  rop: [...MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id), 'calculator', 'erz', 'commission', 'fixation'], // калькулятор, рейтинг и КВ были у РОПа разделами сборки
+  rop: [...MODULES.filter((m) => m.legacy && m.group !== 'control').map((m) => m.id), 'calculator', 'erz', 'commission', 'consult-dash', 'fixation'], // калькулятор, рейтинг, КВ и консультации были у РОПа разделами сборки
   aup: ['dashboard', 'tours'],
   fixer: ['dashboard', 'fixation-desk']
 };

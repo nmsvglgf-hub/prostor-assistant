@@ -7,6 +7,7 @@ import { scheduleErz } from './erz-sync.js';
 import { TOUR_SHEET_CSV, TOUR_SHEET_INDEX, MANAGERS_CSV, sheetIndex, tourSheetCsv } from './modules/tours.js';
 import { DUTY_SHEET_CSV } from './modules/duty.js';
 import { KV_SHEET_CSV } from './modules/commission.js';
+import { CONSULT_URL } from './modules/consult.js';
 
 const core = openCore();
 scheduleBackups(core, process.env.PA_BACKUP_DIR || fileURLToPath(new URL('../.data/backups/', import.meta.url)), +process.env.PA_BACKUP_KEEP || 14);
@@ -40,6 +41,13 @@ setInterval(syncManagers, 60 * 60 * 1000).unref();
 const syncDuty = () => get(DUTY_SHEET_CSV).then((t) => core.syncDuty(t)).catch((e) => console.error('Дежурства, Google-таблица:', e.message));
 syncDuty();
 setInterval(syncDuty, 15 * 60 * 1000).unref();
+// Аналитика консультаций: свежий дашборд с GitHub Pages — при запуске и раз в час, расшифровка паролем PA_CONSULT_PASS
+if (process.env.PA_CONSULT_PASS) {
+  const syncConsult = () => get(CONSULT_URL).then((t) => core.syncConsult(t) || console.error('Аналитика консультаций: PA_CONSULT_PASS не подходит к дашборду'))
+    .catch((e) => console.error('Аналитика консультаций:', e.message));
+  syncConsult();
+  setInterval(syncConsult, 60 * 60 * 1000).unref();
+}
 // Рейтинг застройщиков: срез ЕРЗ раз в сутки, отсчёт от прошлого запуска (status.json). PA_ERZ_SYNC=0 — выключить, срезы остаются
 if (process.env.PA_ERZ_SYNC !== '0') scheduleErz();
 // Фиды от застройщиков (центр управления): квартиры на карте обновляются при запуске и раз в 6 часов
