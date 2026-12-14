@@ -2,6 +2,8 @@
 // и видит только свои заявки — за всё время. Сотрудник с разделом fixation-desk (роль «Фиксатор») видит все заявки,
 // фиксирует клиента у застройщика и отвечает: «в работе», «уникален до …» или «не уникален», с комментарием и файлом.
 // Ответ пишет одна функция settle — через неё же пойдут ответы застройщиков по API, когда их подключат (source = 'api').
+// Карточка клиента — все заявки с одним телефоном (phone_idx — слепой индекс): новая заявка с тем же номером попадает
+// в ту же карточку, из карточки добавляют ещё фиксации. Агент видит карточки из своих заявок, фиксатор — из всех.
 import { randomUUID } from 'node:crypto';
 import { CoreError, mskDay, rateLimiter } from '../kit.js';
 import { normalizePhone } from '../crypto.js';
@@ -12,6 +14,7 @@ const STATUSES = ['work', 'unique', 'not_unique'];
 const FILE_TYPES = /^(image\/(png|jpeg|webp|heic)|application\/pdf)$/;
 const MAX_FILE = 3 * 1024 * 1024; // подтверждение застройщика — скриншот или PDF
 const MAX_BODY = 4.5 * 1024 * 1024; // файл в base64 + поля
+const MAX_OBJECTS = 10; // ЖК в одной отправке
 
 const text = (v, max, required = false) => {
   const s = typeof v === 'string' ? v.trim().replace(/[ \t]+/g, ' ').slice(0, max) : '';
@@ -46,6 +49,21 @@ export default function fixations(ctx) {
   const agentOf0 = (id) => {
     const u = one('SELECT name, email_enc, phone_enc FROM users WHERE id = ?', id);
     return u ? { name: u.name, email: c.decrypt(u.email_enc), phone: c.decrypt(u.phone_enc) || '' } : { name: '', email: '', phone: '' };
+  };
+  // Заявки до карточек (миграция 16) получают индекс телефона при запуске
+  for (const r of all('SELECT id, phone_enc FROM fixations WHERE phone_idx IS NULL')) run('UPDATE fixations SET phone_idx = ? WHERE id = ?', c.index(c.decrypt(r.phone_enc)), r.id);
+
+  // Заявки (свежие первыми) → карточки клиентов; имя клиента — из последней заявки, свежая активность — выше
+  const cards = (rows, toView) => {
+    const m = new Map();
+    for (const r of rows) {
+      const f = toView(r), k = r.phone_idx;
+      if (!m.has(k)) m.set(k, { phone: f.phone, client: f.client, updatedAt: 0, fixations: [] });
+      const card = m.get(k);
+      card.fixations.push(f);
+      card.updatedAt = Math.max(card.updatedAt, r.answered_at || 0, r.created_at);
+    }
+    return [...m.values()].sort((a, b) => b.updatedAt - a.updatedAt);
   };
   const row = (id) => one('SELECT * FROM fixations WHERE id = ?', String(id)) || (() => { throw new CoreError('not_found', 404); })();
 
@@ -87,31 +105,38 @@ export default function fixations(ctx) {
       };
     },
 
+    // Карточки клиентов из своих заявок
     myFixations(user) {
       ctx.need(user, 'fixation');
       const names = memo(nameOf0);
-      return all('SELECT * FROM fixations WHERE agent_id = ? ORDER BY created_at DESC', user.id).map((r) => view(r, false, names));
+      return cards(all('SELECT * FROM fixations WHERE agent_id = ? ORDER BY created_at DESC, rowid DESC', user.id), (r) => view(r, false, names));
     },
 
+    // Клиент (имя, телефон, примечание) и один или несколько ЖК: objects = [{ developer, zk, kind, budget }]
+    // или те же поля прямо в теле. Телефон уже есть в карточке — заявки ложатся в неё. Возвращает карточку клиента.
     createFixation(user, b = {}) {
       ctx.need(user, 'fixation');
-      try { newLimit(user.id); } catch { throw new CoreError('too_many_fixations', 429); }
       const phone = normalizePhone(b.phone);
       if (!phone) throw new CoreError('bad_phone');
-      const kind = text(b.kind, 40);
-      if (kind && !KINDS.includes(kind)) throw new CoreError('bad_request');
-      const id = randomUUID();
-      run(`INSERT INTO fixations (id, agent_id, client_enc, phone_enc, developer, zk, kind, budget, notes_enc, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, user.id, c.encrypt(text(b.client, 120, true)), c.encrypt(phone),
-      text(b.developer, 200, true), text(b.zk, 200, true), kind, text(b.budget, 60), c.encrypt(text(b.notes, 2000)), ctx.now());
-      return view(row(id), false);
+      const client = text(b.client, 120, true), notes = c.encrypt(text(b.notes, 2000)), idx = c.index(phone);
+      const list = Array.isArray(b.objects) ? b.objects : [b];
+      if (!list.length || list.length > MAX_OBJECTS) throw new CoreError('bad_request');
+      const objects = list.map((o) => {
+        const kind = text(o?.kind, 40);
+        if (kind && !KINDS.includes(kind)) throw new CoreError('bad_request');
+        return { developer: text(o?.developer, 200, true), zk: text(o?.zk, 200, true), kind, budget: text(o?.budget, 60) };
+      });
+      try { objects.forEach(() => newLimit(user.id)); } catch { throw new CoreError('too_many_fixations', 429); }
+      ctx.tx(() => objects.forEach((o) => run(`INSERT INTO fixations (id, agent_id, client_enc, phone_enc, phone_idx, developer, zk, kind, budget, notes_enc, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, randomUUID(), user.id, c.encrypt(client), c.encrypt(phone), idx, o.developer, o.zk, o.kind, o.budget, notes, ctx.now())));
+      return cards(all('SELECT * FROM fixations WHERE agent_id = ? AND phone_idx = ? ORDER BY created_at DESC, rowid DESC', user.id, idx), (r) => view(r, false))[0];
     },
 
     // shortcut: все заявки одним списком без постраничной выдачи — хватит на тысячи; больше — добавить фильтр по датам на сервере
     fixationDesk(user) {
       ctx.need(user, 'fixation-desk');
       const names = memo(nameOf0), agents = memo(agentOf0);
-      return all('SELECT * FROM fixations ORDER BY created_at DESC').map((r) => view(r, true, names, agents));
+      return cards(all('SELECT * FROM fixations ORDER BY created_at DESC, rowid DESC'), (r) => view(r, true, names, agents));
     },
 
     answerFixation(user, id, body = {}) {

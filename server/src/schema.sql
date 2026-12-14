@@ -189,6 +189,7 @@ CREATE TABLE IF NOT EXISTS fixations (
   agent_id TEXT NOT NULL REFERENCES users(id),
   client_enc TEXT NOT NULL,                 -- имя клиента
   phone_enc TEXT NOT NULL,                  -- телефон клиента, 7XXXXXXXXXX
+  phone_idx TEXT,                           -- слепой индекс телефона: по нему фиксации собираются в карточку клиента
   developer TEXT NOT NULL,
   zk TEXT NOT NULL,
   kind TEXT NOT NULL DEFAULT '',            -- тип недвижимости

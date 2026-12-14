@@ -54,8 +54,8 @@ test('Контакты застройщиков: «Выгодно», мои фи
 
   // Только свои открытые заявки, менеджер — по ЖК заявки
   const req = { client: 'Клиент', phone: '+7 900 000-00-00', developer: 'ГК Альфа', zk: 'Скай Гарден' };
-  const mine = core.createFixation(agent, req);
-  const closed = core.createFixation(agent, { ...req, zk: 'Северный', developer: 'Бета' });
+  const mine = core.createFixation(agent, req).fixations[0];
+  const closed = core.createFixation(agent, { ...req, zk: 'Северный', developer: 'Бета' }).fixations[0];
   core.createFixation(other, req);
   core.answerFixation(fixer, closed.id, { status: 'not_unique' });
   v = core.devContacts(agent);

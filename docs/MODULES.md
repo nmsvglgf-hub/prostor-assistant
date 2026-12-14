@@ -17,8 +17,8 @@
 | [Центр управления](../app/modules/control/index.js) | [access](#access); вкладка источников — [сборка](#legacy) | Владелец; роли, сотрудники, галочки | [core.test.js](../server/test/core.test.js) |
 | [Фиды от застройщиков](../app/modules/dev-feeds/index.js) — вкладка центра управления | [dev-feeds](#dev-feeds) | Владелец; застройщики и ЖК — из `karta/data/karta.json` | [dev-feeds.test.js](../server/test/dev-feeds.test.js); UI — подключить/ошибка/отключить |
 | [Консоль](../app/modules/dev-console/index.js) | [users](#users) — сотрудники; [activity](#activity) — статистика | Доступ к dev-console; ограничения выдачи ролей | [core.test.js](../server/test/core.test.js) |
-| [Фиксация клиентов](../app/modules/fixation/index.js) | [fixations](#fixations) — заявка, свои заявки | Раздел `fixation`; застройщики и ЖК — из `karta/data/karta.json` | [fixations.test.js](../server/test/fixations.test.js); UI — окно заявки, плашка «Уникален до» |
-| [Заявки на фиксацию](../app/modules/fixation-desk/index.js) | [fixations](#fixations) — все заявки, ответ | Раздел `fixation-desk` (роль «Фиксатор») | [fixations.test.js](../server/test/fixations.test.js); UI — ответ, файл |
+| [Фиксация клиентов](../app/modules/fixation/index.js) | [fixations](#fixations) — карточки клиентов (по телефону), новый клиент или фиксация в карточку, несколько ЖК за раз | Раздел `fixation`; застройщики и ЖК — из `karta/data/karta.json` | [fixations.test.js](../server/test/fixations.test.js); UI — окно заявки, плашка «Уникален до» |
+| [Заявки на фиксацию](../app/modules/fixation-desk/index.js) | [fixations](#fixations) — карточки клиентов из заявок всех агентов, ответ по каждой фиксации | Раздел `fixation-desk` (роль «Фиксатор») | [fixations.test.js](../server/test/fixations.test.js); UI — ответ, файл |
 | [Настройка фиксации](../app/modules/fixation-control/index.js) — вкладка центра управления | [access](#access) — те же галочки `fixation` / `fixation-desk` | Владелец | [core.test.js](../server/test/core.test.js) |
 | [КВ застройщиков](../app/modules/commission/index.js) | [commission](#commission) — `/api/commission`; «Зафиксировать» → [фиксация](../app/modules/fixation/index.js) (`sessionStorage` `pa.fix`); карточка ЖК на карте → сюда (`pa.kv`, `window.paGo`) | Раздел `commission`; фото ЖК — `karta/img` и с этим разделом | [commission.test.js](../server/test/commission.test.js) |
 | [Брокер-туры](../app/modules/tours/index.js) | [Цепочка тура](../app/modules/tours/README.md) → [tours](#tours) | Организаторы создают; сотрудники записываются | [tours.test.js](../server/test/tours.test.js) |
@@ -123,8 +123,9 @@
 ### fixations
 
 [fixations.js](../server/src/modules/fixations.js) ← [экран агента](../app/modules/fixation/index.js) и [экран фиксатора](../app/modules/fixation-desk/index.js).
-- API: `GET/POST /api/fixations` (свои заявки / новая; раздел `fixation`), `GET /api/fixations/options` (застройщики и ЖК карты),
-  `GET /api/fixations/desk` (все; `fixation-desk`), `PATCH /api/fixations/:id` (ответ: `work` | `unique` + `until` | `not_unique`, комментарий, файл до 3 МБ), `GET /api/fixations/:id/file` (своя заявка или фиксатор). Не больше 30 новых заявок в час от сотрудника (`too_many_fixations`).
+- Карточка клиента — заявки с одним телефоном (`phone_idx`, слепой индекс; старые строки заполняются при запуске): агенту — из своих заявок, фиксатору — из всех.
+- API: `GET/POST /api/fixations` (свои карточки `[{ phone, client, updatedAt, fixations }]` / новые заявки: клиент, телефон, примечание и `objects` — до 10 ЖК; ответ — карточка клиента; раздел `fixation`), `GET /api/fixations/options` (застройщики и ЖК карты),
+  `GET /api/fixations/desk` (карточки из всех заявок; `fixation-desk`), `PATCH /api/fixations/:id` (ответ: `work` | `unique` + `until` | `not_unique`, комментарий, файл до 3 МБ), `GET /api/fixations/:id/file` (своя заявка или фиксатор). Не больше 30 новых заявок в час от сотрудника (`too_many_fixations`).
 - Имя файла ответа хранится отдельно (`file_name_enc`, миграция 15; старые строки дописываются при первом чтении) — список не расшифровывает файлы. Окончательный ответ можно поправить, прежний пишется в аудит («было: …»).
 - Следом: ctx.need/modulesOf/cipher/audit → `fixations` (клиент, телефон, примечание, ответ и файл зашифрованы; заявки не удаляются), чтение `users`; список застройщиков — `kartaDevelopers` из [dev-feeds.js](../server/src/dev-feeds.js).
 - Ответ пишет одна функция `settle` (`source`: `manual` | `api`) — точка подключения ответов застройщиков по API.

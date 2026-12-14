@@ -96,7 +96,14 @@ export const MIGRATIONS = [
 
   // 15. Имя файла ответа по фиксации — отдельно от файла: список заявок не расшифровывает файлы.
   //     Старые строки заполняет modules/fixations.js при первом чтении (шифрование — не дело миграций)
-  (db) => { if (!hasColumn(db, 'fixations', 'file_name_enc')) db.exec('ALTER TABLE fixations ADD COLUMN file_name_enc TEXT'); }
+  (db) => { if (!hasColumn(db, 'fixations', 'file_name_enc')) db.exec('ALTER TABLE fixations ADD COLUMN file_name_enc TEXT'); },
+
+  // 16. Карточка клиента в фиксации: заявки с одним телефоном собираются вместе по слепому индексу телефона.
+  //     Старые строки заполняет modules/fixations.js при запуске (шифрование — не дело миграций)
+  (db) => {
+    if (!hasColumn(db, 'fixations', 'phone_idx')) db.exec('ALTER TABLE fixations ADD COLUMN phone_idx TEXT');
+    db.exec('CREATE INDEX IF NOT EXISTS fixations_phone ON fixations(phone_idx)');
+  }
 ];
 
 export function migrate(db) {
