@@ -31,7 +31,7 @@ export default function devContacts(ctx) {
 
       // Открытые свои заявки: ждут ответа, в работе или клиент ещё уникален
       const today = mskDay(ctx.now());
-      const fixations = ctx.all("SELECT id, developer, zk, status, until, created_at FROM fixations WHERE agent_id = ? AND (status IN ('new', 'work') OR (status = 'unique' AND until >= ?)) ORDER BY created_at DESC", u.id, today)
+      const fixations = ctx.all("SELECT id, developer, zk, status, until, created_at FROM fixations WHERE agent_id = ? AND (status IN ('new', 'work', 'extend', 'dispute') OR (status = 'unique' AND until >= ?)) ORDER BY created_at DESC", u.id, today)
         .map((f) => ({ id: f.id, developer: f.developer, zk: f.zk, status: f.status, until: f.until, createdAt: f.created_at, managers: managers(f.zk, f.developer) }));
 
       // ЖК карты с КВ — по убыванию КВ: из них топ по умолчанию и выбор в «Настроить»

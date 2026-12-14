@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS users (
   must_change INTEGER NOT NULL DEFAULT 0,   -- пароль выдан системой или разработчиком: при входе попросить сменить
   created_at INTEGER NOT NULL,
   last_login INTEGER,
-  last_seen INTEGER
+  last_seen INTEGER,
+  notify_off TEXT NOT NULL DEFAULT ''       -- выключенные виды уведомлений через запятую (fixation, tours)
 );
 
 -- Блокировка за перебор — по паре «сотрудник + адрес»: чужой перебор с другого адреса не запирает сотрудника.
@@ -195,7 +196,7 @@ CREATE TABLE IF NOT EXISTS fixations (
   kind TEXT NOT NULL DEFAULT '',            -- тип недвижимости
   budget TEXT NOT NULL DEFAULT '',
   notes_enc TEXT,
-  status TEXT NOT NULL DEFAULT 'new',       -- new | work | unique | not_unique
+  status TEXT NOT NULL DEFAULT 'new',       -- new | work | unique | not_unique | extend (агент просит продлить) | dispute (агент оспаривает)
   until TEXT,                               -- уникален до (ГГГГ-ММ-ДД)
   answer_enc TEXT,                          -- комментарий фиксатора
   file_enc TEXT,                            -- JSON { name, type, data(base64) }: подтверждение застройщика
@@ -203,10 +204,27 @@ CREATE TABLE IF NOT EXISTS fixations (
   source TEXT NOT NULL DEFAULT 'manual',    -- manual — ответил фиксатор; api — пришло от застройщика
   fixer_id TEXT REFERENCES users(id),
   created_at INTEGER NOT NULL,
-  answered_at INTEGER
+  answered_at INTEGER,
+  request_enc TEXT,                         -- комментарий агента к продлению или спору
+  stage TEXT NOT NULL DEFAULT '',           -- этап сделки после фиксации: show | booking | contract | registered | paid | lost
+  reminded INTEGER NOT NULL DEFAULT 0       -- последнее напоминание о сроке: 7, 1 (дней до конца), -1 (истекла); 0 — не было
 );
 CREATE INDEX IF NOT EXISTS fixations_agent ON fixations(agent_id, created_at);
 CREATE INDEX IF NOT EXISTS fixations_created ON fixations(created_at);
+
+-- Уведомления сотруднику (ctx.notify в core.js, чтение — modules/notifications.js). Текст зашифрован: в нём имена клиентов.
+-- Хранятся 90 дней (уборка в core.js).
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,                       -- fixation | tours | account
+  title_enc TEXT NOT NULL,
+  body_enc TEXT,
+  link TEXT NOT NULL DEFAULT '',            -- раздел ассистента, куда ведёт уведомление: /fixation
+  created_at INTEGER NOT NULL,
+  read_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, created_at);
 
 -- Топ ЖК по КВ в разделе «Контакты застройщиков» (modules/dev-contacts.js): порядок выставляют разработчик и владелец
 CREATE TABLE IF NOT EXISTS kv_top (

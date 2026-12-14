@@ -4,13 +4,22 @@
 // Ответ пишет одна функция settle — через неё же пойдут ответы застройщиков по API, когда их подключат (source = 'api').
 // Карточка клиента — все заявки с одним телефоном (phone_idx — слепой индекс): новая заявка с тем же номером попадает
 // в ту же карточку, из карточки добавляют ещё фиксации. Агент видит карточки из своих заявок, фиксатор — из всех.
+// Агент может попросить продлить уникальность (extend) или оспорить «не уникален» (dispute) — заявка снова ждёт фиксатора;
+// отмечает этап сделки (stage) — из этого считается, сколько фиксаций дошло до сделки. Об ответах, новых заявках
+// и о конце срока уникальности приходят уведомления (ctx.notify; напоминания — fixationReminders из main.js раз в час).
 import { randomUUID } from 'node:crypto';
 import { CoreError, mskDay, rateLimiter } from '../kit.js';
 import { normalizePhone } from '../crypto.js';
 import { KARTA_DIR, kartaDevelopers } from '../dev-feeds.js';
+import { DEAL_STAGES } from '../../../app/core/catalog.js';
 
 export const KINDS = ['Квартира', 'Апартаменты', 'Таунхаус', 'Дом', 'Коммерция', 'Кладовая', 'Машино-место'];
-const STATUSES = ['work', 'unique', 'not_unique'];
+const STATUSES = ['work', 'unique', 'not_unique']; // ответы фиксатора
+// Заявка ещё в силе: повторная по тому же клиенту и ЖК не нужна (уникальность с неистёкшим сроком проверяется отдельно)
+const OPEN = ['new', 'work', 'extend', 'dispute'];
+const STAGES = DEAL_STAGES.map((s) => s.id);
+const ANSWER_TITLE = { work: 'Фиксатор взял заявку в работу', unique: 'Клиент уникален', not_unique: 'Клиент не уникален' };
+const ruDay = (d) => d.split('-').reverse().join('.');
 const FILE_TYPES = /^(image\/(png|jpeg|webp|heic)|application\/pdf)$/;
 const MAX_FILE = 3 * 1024 * 1024; // подтверждение застройщика — скриншот или PDF
 const MAX_BODY = 4.5 * 1024 * 1024; // файл в base64 + поля
@@ -41,7 +50,7 @@ export default function fixations(ctx) {
   const view = (r, desk, nameOf = nameOf0, agentOf = agentOf0) => ({
     id: r.id, client: c.decrypt(r.client_enc), phone: c.decrypt(r.phone_enc), developer: r.developer, zk: r.zk,
     kind: r.kind, budget: r.budget, notes: c.decrypt(r.notes_enc) || '', status: r.status, until: r.until,
-    answer: c.decrypt(r.answer_enc) || '', fileName: fileName(r),
+    answer: c.decrypt(r.answer_enc) || '', fileName: fileName(r), request: c.decrypt(r.request_enc) || '', stage: r.stage,
     source: r.source, fixer: nameOf(r.fixer_id), createdAt: r.created_at, answeredAt: r.answered_at,
     ...(desk ? { agent: agentOf(r.agent_id) } : {})
   });
@@ -85,11 +94,13 @@ export default function fixations(ctx) {
       nameEnc = c.encrypt(name);
     }
     const final = status !== 'work';
-    run(`UPDATE fixations SET status = ?, until = ?, answer_enc = ?, file_enc = ?, file_name_enc = ?, source = ?, fixer_id = ?, answered_at = ? WHERE id = ?`,
+    // Новый срок — напоминания о нём начинаются заново
+    run(`UPDATE fixations SET status = ?, until = ?, answer_enc = ?, file_enc = ?, file_name_enc = ?, source = ?, fixer_id = ?, answered_at = ?, reminded = 0 WHERE id = ?`,
       status, day, c.encrypt(text(answer, 2000)), fileEnc, nameEnc, source, by?.id || r.fixer_id, final ? ctx.now() : r.answered_at, r.id);
     // Окончательный ответ можно поправить, но прежний остаётся в журнале
     const was = r.status === 'unique' || r.status === 'not_unique' ? ` (было: ${r.status}${r.until ? ' до ' + r.until : ''})` : '';
     ctx.audit(by, 'fixation.' + status, r.id, r.zk + was);
+    ctx.notify(r.agent_id, { kind: 'fixation', title: ANSWER_TITLE[status] + (day ? ` до ${ruDay(day)}` : ''), body: `${c.decrypt(r.client_enc)} · ${r.zk}`, link: '/fixation' });
     return view(row(r.id), true);
   }
 
@@ -126,9 +137,20 @@ export default function fixations(ctx) {
         if (kind && !KINDS.includes(kind)) throw new CoreError('bad_request');
         return { developer: text(o?.developer, 200, true), zk: text(o?.zk, 200, true), kind, budget: text(o?.budget, 60) };
       });
+      // Тот же клиент в тот же ЖК — повтор: своя заявка ещё ждёт ответа или клиент уже уникален (срок не вышел)
+      const key = (z) => z.toLowerCase().replace(/ё/g, 'е').replace(/^жк\s+/, '');
+      const busy = new Set(all('SELECT zk, status, until FROM fixations WHERE agent_id = ? AND phone_idx = ?', user.id, idx)
+        .filter((r) => OPEN.includes(r.status) || (r.status === 'unique' && r.until >= mskDay(ctx.now()))).map((r) => key(r.zk)));
+      for (const o of objects) {
+        if (busy.has(key(o.zk))) throw new CoreError('fixation_duplicate');
+        busy.add(key(o.zk)); // и внутри одной отправки
+      }
       try { objects.forEach(() => newLimit(user.id)); } catch { throw new CoreError('too_many_fixations', 429); }
       ctx.tx(() => objects.forEach((o) => run(`INSERT INTO fixations (id, agent_id, client_enc, phone_enc, phone_idx, developer, zk, kind, budget, notes_enc, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, randomUUID(), user.id, c.encrypt(client), c.encrypt(phone), idx, o.developer, o.zk, o.kind, o.budget, notes, ctx.now())));
+      ctx.audit(user, 'fixation.create', idx.slice(0, 12), objects.map((o) => o.zk).join(', '));
+      ctx.notify(ctx.usersWith('fixation-desk'), { kind: 'fixation', title: objects.length > 1 ? `Новые заявки на фиксацию: ${objects.length}` : 'Новая заявка на фиксацию',
+        body: `${client} · ${objects.map((o) => o.zk).join(', ')} · от ${user.name || 'агента'}`, link: '/fixation-desk' });
       return cards(all('SELECT * FROM fixations WHERE agent_id = ? AND phone_idx = ? ORDER BY created_at DESC, rowid DESC', user.id, idx), (r) => view(r, false))[0];
     },
 
@@ -137,6 +159,51 @@ export default function fixations(ctx) {
       ctx.need(user, 'fixation-desk');
       const names = memo(nameOf0), agents = memo(agentOf0);
       return cards(all('SELECT * FROM fixations ORDER BY created_at DESC, rowid DESC'), (r) => view(r, true, names, agents));
+    },
+
+    // Агент по своей заявке: extend — продлить уникальность (статус unique), dispute — оспорить «не уникален».
+    // Заявка снова ждёт фиксатора; комментарий агента виден фиксатору.
+    requestFixation(user, id, { action, comment } = {}) {
+      ctx.need(user, 'fixation');
+      const r = row(id);
+      if (r.agent_id !== user.id) throw new CoreError('not_found', 404);
+      const need = { extend: 'unique', dispute: 'not_unique' }[action];
+      if (!need) throw new CoreError('bad_request');
+      if (r.status !== need) throw new CoreError('fixation_state', 409);
+      const note = text(comment, 2000, action === 'dispute'); // спор без объяснения фиксатору не разобрать
+      run('UPDATE fixations SET status = ?, request_enc = ? WHERE id = ?', action, c.encrypt(note), r.id);
+      ctx.audit(user, 'fixation.' + action, r.id, r.zk);
+      ctx.notify(ctx.usersWith('fixation-desk'), { kind: 'fixation', title: action === 'extend' ? 'Агент просит продлить уникальность' : 'Агент оспаривает «не уникален»',
+        body: `${c.decrypt(r.client_enc)} · ${r.zk} · ${user.name || 'агент'}${note ? ': ' + note : ''}`, link: '/fixation-desk' });
+      return view(row(r.id), false);
+    },
+
+    // Этап сделки по своей фиксации ('' — снять)
+    setFixationStage(user, id, { stage } = {}) {
+      ctx.need(user, 'fixation');
+      const r = row(id);
+      if (r.agent_id !== user.id) throw new CoreError('not_found', 404);
+      if (stage !== '' && !STAGES.includes(stage)) throw new CoreError('bad_request');
+      run('UPDATE fixations SET stage = ? WHERE id = ?', stage, r.id);
+      ctx.audit(user, 'fixation.stage', r.id, `${r.zk}: ${stage || '—'}`);
+      return view(row(r.id), false);
+    },
+
+    // Раз в час (main.js): агенту — за 7 и за 1 день до конца уникальности и когда она истекла. Каждое — один раз на срок:
+    // reminded хранит последнее отправленное (7 → 1 → -1), новый срок от фиксатора его обнуляет.
+    // Истёкшие давнее 3 дней не трогаем — иначе первый запуск разбудил бы весь архив.
+    fixationReminders() {
+      const today = mskDay(ctx.now()), shift = (n) => mskDay(ctx.now() + n * 864e5);
+      let sent = 0;
+      for (const r of all("SELECT id, agent_id, client_enc, zk, until, reminded FROM fixations WHERE status IN ('unique', 'extend') AND until BETWEEN ? AND ?", shift(-3), shift(7))) {
+        const step = r.until < today ? -1 : r.until <= shift(1) ? 1 : 7;
+        if (r.reminded !== 0 && r.reminded <= step) continue;
+        run('UPDATE fixations SET reminded = ? WHERE id = ?', step, r.id);
+        const title = step === -1 ? `Уникальность истекла ${ruDay(r.until)}` : `Уникальность заканчивается ${ruDay(r.until)}`;
+        ctx.notify(r.agent_id, { kind: 'fixation', title, body: `${c.decrypt(r.client_enc)} · ${r.zk}. ${step === -1 ? 'Отправьте заявку заново, если клиент ещё в работе.' : 'Можно попросить продлить в карточке клиента.'}`, link: '/fixation' });
+        sent++;
+      }
+      return { sent };
     },
 
     answerFixation(user, id, body = {}) {
@@ -161,6 +228,8 @@ export default function fixations(ctx) {
     { method: 'POST', path: '/api/fixations', run: (r) => api.createFixation(r.user(), r.body) },
     { method: 'GET', path: '/api/fixations/options', run: (r) => api.fixationOptions(r.user()) },
     { method: 'GET', path: '/api/fixations/desk', run: (r) => api.fixationDesk(r.user()) },
+    { method: 'POST', path: '/api/fixations/:id/request', run: (r) => api.requestFixation(r.user(), r.params.id, r.body) },
+    { method: 'PUT', path: '/api/fixations/:id/stage', run: (r) => api.setFixationStage(r.user(), r.params.id, r.body) },
     { method: 'PATCH', path: '/api/fixations/:id', maxBody: MAX_BODY, run: (r) => api.answerFixation(r.user(), r.params.id, r.body) },
     { method: 'GET', path: '/api/fixations/:id/file', run: (r) => api.fixationFile(r.user(), r.params.id) }
   ];

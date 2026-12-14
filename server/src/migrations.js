@@ -103,6 +103,15 @@ export const MIGRATIONS = [
   (db) => {
     if (!hasColumn(db, 'fixations', 'phone_idx')) db.exec('ALTER TABLE fixations ADD COLUMN phone_idx TEXT');
     db.exec('CREATE INDEX IF NOT EXISTS fixations_phone ON fixations(phone_idx)');
+  },
+
+  // 17. Уведомления (таблицу notifications создаёт schema.sql): свои настройки у сотрудника;
+  //     у фиксации — продление и спор от агента, этап сделки и отметка о напоминании про срок
+  (db) => {
+    if (!hasColumn(db, 'users', 'notify_off')) db.exec("ALTER TABLE users ADD COLUMN notify_off TEXT NOT NULL DEFAULT ''");
+    if (!hasColumn(db, 'fixations', 'request_enc')) db.exec('ALTER TABLE fixations ADD COLUMN request_enc TEXT');
+    if (!hasColumn(db, 'fixations', 'stage')) db.exec("ALTER TABLE fixations ADD COLUMN stage TEXT NOT NULL DEFAULT ''");
+    if (!hasColumn(db, 'fixations', 'reminded')) db.exec('ALTER TABLE fixations ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0');
   }
 ];
 

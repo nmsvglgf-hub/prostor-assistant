@@ -124,6 +124,7 @@ export default function auth(ctx) {
       if (newPassword === oldPassword) throw new CoreError('same_password');
       run('UPDATE users SET pass_hash = ?, must_change = 0 WHERE id = ?', await hashPassword(newPassword), u.id);
       run('DELETE FROM sessions WHERE user_id = ?', u.id);
+      ctx.notify(u.id, { kind: 'account', title: 'Пароль изменён', body: 'Если это были не вы — сразу напишите владельцу ассистента.', link: '/profile' });
       return { ok: true };
     },
 

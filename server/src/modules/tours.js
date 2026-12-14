@@ -104,6 +104,17 @@ export default function tours(ctx) {
   const canManage = (u) => TOUR_MANAGERS.includes(u.role);
   const manager = (u) => { ctx.need(u, 'tours'); if (!canManage(u)) throw new CoreError('forbidden', 403); };
   const tourOf = (id) => one('SELECT * FROM tours WHERE id = ?', String(id)) || (() => { throw new CoreError('not_found', 404); })();
+  // Уведомления: кто записан и кто из них едет (первые seats по времени записи; лимит не задан — едут все)
+  const signed = (t) => all('SELECT user_id FROM tour_signups WHERE tour_id = ? ORDER BY at, rowid', t.id).map((s) => s.user_id);
+  const going = (t) => new Set(signed(t).slice(0, t.seats || undefined));
+  const label = (t) => `${t.project}${t.date ? ', ' + t.date.split('-').reverse().join('.') : ''}${t.time ? ' в ' + t.time : ''}`;
+  const tell = (ids, title, t) => ctx.notify(ids, { kind: 'tours', title, body: label(t), link: '/tours' });
+  // Сдвиг списка (кто-то ушёл, мест стало больше или меньше): каждому, у кого поменялось «едет / ожидание»
+  const moved = (before, t) => {
+    const now = going(t);
+    tell([...now].filter((id) => !before.has(id)), 'Место освободилось — вы едете на брокер-тур', t);
+    tell([...before].filter((id) => !now.has(id) && signed(t).includes(id)), 'Мест стало меньше — вы в листе ожидания', t);
+  };
 
   // Поля тура из формы. partial — правка: проверяются только присланные поля.
   function fields(b = {}, partial = false) {
@@ -178,6 +189,7 @@ export default function tours(ctx) {
       run(`INSERT INTO tours (id, date, time, project, developer, address, notes, seats, responsible, responsible_id, zks, status, stage, created_by, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`, id, f.date, f.time, f.project, f.developer, f.address, f.notes, f.seats, f.responsible ?? '', f.responsible_id ?? null, f.zks ?? '', f.stage, u.id, at, at);
       ctx.audit(u, 'tour.create', id, `${f.date} ${f.project}`);
+      tell(ctx.usersWith('tours').filter((x) => x !== u.id), 'Новый брокер-тур — можно записаться', tourOf(id));
       return { id };
     },
 
@@ -247,9 +259,15 @@ export default function tours(ctx) {
       if (f.date && f.date !== t.date && f.date < today()) throw new CoreError('tour_past'); // прошедший тур поправить можно, перенести в прошлое — нет
       const keys = Object.keys(f);
       if (!keys.length) return { ok: true };
+      const before = going(t);
       run(`UPDATE tours SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...keys.map((k) => f[k]), ctx.now(), t.id);
       const action = f.status === 'cancelled' ? 'tour.cancel' : f.status === 'open' && t.status !== 'open' ? 'tour.reopen' : 'tour.update';
       ctx.audit(u, action, t.id, `${f.date || t.date} ${f.project || t.project}`);
+      // Записавшимся — об отмене, возврате и переносе; о сдвиге списка — тем, кого он задел
+      const t2 = tourOf(t.id), who = signed(t2);
+      if (t2.status !== t.status) tell(who, t2.status === 'cancelled' ? 'Брокер-тур отменён' : 'Брокер-тур снова в плане', t2);
+      else if (t2.status === 'open' && (t2.date !== t.date || t2.time !== t.time)) tell(who, 'Брокер-тур перенесён', t2);
+      if (t2.seats !== t.seats) moved(before, t2);
       return { ok: true };
     },
 
@@ -270,8 +288,11 @@ export default function tours(ctx) {
       ctx.need(u, 'tours');
       const t = tourOf(id);
       if (t.date && t.date < today()) throw new CoreError('tour_closed');
+      const before = going(t);
       if (!run('DELETE FROM tour_signups WHERE tour_id = ? AND user_id = ?', t.id, u.id).changes) throw new CoreError('not_found', 404);
       ctx.audit(u, 'tour.leave', t.id, `${t.date} ${t.project}`);
+      before.delete(u.id);
+      moved(before, t);
       return { ok: true };
     },
 

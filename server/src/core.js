@@ -4,7 +4,7 @@
 // Работает с любой базой с интерфейсом node:sqlite (prepare/get/all/run); HTTP — отдельно, в http.js.
 import { readFileSync } from 'node:fs';
 import { makeCipher, normalizeEmail } from './crypto.js';
-import { ROLES, MODULE_IDS, CONTROL_ID, OWNER_ONLY } from '../../app/core/catalog.js';
+import { ROLES, MODULE_IDS, CONTROL_ID, OWNER_ONLY, NOTIFY_KINDS } from '../../app/core/catalog.js';
 import { CoreError, EVENTS_KEEP_MS, MAX_LOCK_MS } from './kit.js';
 import { migrate } from './migrations.js';
 import { managerRows } from './developers.js';
@@ -23,10 +23,12 @@ import devFeeds from './modules/dev-feeds.js';
 import fixations from './modules/fixations.js';
 import commission from './modules/commission.js';
 import devContacts from './modules/dev-contacts.js';
+import notifications from './modules/notifications.js';
+import cabinet from './modules/cabinet.js';
 
 export * from './kit.js';
 
-const MODULES = [auth, users, access, activity, tours, presentations, kartaEdits, duty, deals, erz, devFeeds, fixations, commission, devContacts, consult];
+const MODULES = [auth, users, access, activity, tours, presentations, kartaEdits, duty, deals, erz, devFeeds, fixations, commission, devContacts, consult, notifications, cabinet];
 const CLEAN_STEP_MS = 60 * 60 * 1000;
 
 // emailCodes — подтверждение кодом на корпоративную почту: второй шаг входа и смена телефона.
@@ -91,6 +93,21 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
     need(u, module) { if (!modulesOf(u).includes(module)) throw new CoreError('forbidden', 403); },
     owner(u) { if (!u.is_owner) throw new CoreError('forbidden', 403); },
 
+    // Уведомление сотрудникам: to — id или список id. Заблокированным и выключившим этот вид (кабинет) не приходит;
+    // вид 'account' (роль, пароль) не выключается. link — раздел ассистента ('/fixation').
+    notify(to, { kind, title, body = '', link = '' }) {
+      const ids = [...new Set([to].flat().filter(Boolean).map(String))];
+      const mutable = NOTIFY_KINDS.some((k) => k.id === kind);
+      for (const id of ids) {
+        const u = one('SELECT blocked, notify_off FROM users WHERE id = ?', id);
+        if (!u || u.blocked || (mutable && u.notify_off.split(',').includes(kind))) continue;
+        run('INSERT INTO notifications (user_id, kind, title_enc, body_enc, link, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          id, kind, c.encrypt(title), c.encrypt(body), link, now());
+      }
+    },
+    // Кому раздел открыт галочкой роли. Разработчики и владельцы видят всё и сюда не попадают — им рассылки не нужны.
+    usersWith: (module) => all('SELECT id FROM users WHERE blocked = 0 AND role IN (SELECT role FROM role_modules WHERE module = ?)', module).map((u) => u.id),
+
     // Письмо не ушло — действие отменяется, а не оставляет сотрудника без пароля или кода
     async send(to, subject, text) {
       try { await mail({ to, subject, text }); } catch (e) { log('mail:', e.message); throw new CoreError('mail_failed', 502); }
@@ -106,6 +123,7 @@ export function createCore({ db, dataKey, mail, corpDomains = [], appUrl = '', e
       run('DELETE FROM login_locks WHERE at < ? AND locked_until < ?', now() - MAX_LOCK_MS, now());
       run('DELETE FROM events WHERE at < ?', now() - EVENTS_KEEP_MS);
       run('DELETE FROM presentations WHERE expires_at < ?', now()); // ссылки истекли — снимки лотов не храним
+      run('DELETE FROM notifications WHERE created_at < ?', now() - EVENTS_KEEP_MS); // уведомления — те же 90 дней
     }
   };
 

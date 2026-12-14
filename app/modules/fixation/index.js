@@ -2,10 +2,13 @@
 // («Уникален до …», комментарий, файл). Карточка = телефон: новый клиент с номером, который уже есть, попадает в ту же
 // карточку (форма предупреждает сразу при вводе). Из карточки — «Добавить фиксацию», за раз можно отправить несколько ЖК.
 // Сервер — server/src/modules/fixations.js; фиксатор отвечает в разделе fixation-desk.
+// По уникальному клиенту — «Продлить» и этап сделки (показ → бронь → ДДУ → регистрация → КВ), по «не уникален» — «Оспорить»:
+// заявка снова уходит фиксатору с комментарием. Цифры по этапам — в личном кабинете.
 // Из «КВ застройщиков» приходят с готовым ЖК: sessionStorage 'pa.fix' = { developer, zk } → окно заявки уже заполнено.
 import { api, esc, when, say, busy, ask, openDialog } from '../../core/ui.js';
 import { icon } from '../../core/icons.js';
 import { enterWhen } from '../../core/drops.js';
+import { DEAL_STAGES } from '../../core/catalog.js';
 
 const MSK = { timeZone: 'Europe/Moscow' };
 const SEARCH = icon('search', 16);
@@ -19,9 +22,20 @@ const plural = (n, a, b, c) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? a : n % 
 const badge = (f) => f.status === 'unique'
   ? (f.until >= today() ? `<span class="badge badge--ok">Уникален до ${day(f.until)}</span>` : `<span class="badge badge--muted">Уникальность истекла ${day(f.until)}</span>`)
   : f.status === 'not_unique' ? '<span class="badge badge--bad">Не уникален</span>'
-  : f.status === 'work' ? '<span class="badge badge--mo">Фиксатор в работе</span>' : '<span class="badge badge--mo">Отправлена, ждёт фиксатора</span>';
+  : f.status === 'work' ? '<span class="badge badge--mo">Фиксатор в работе</span>'
+  : f.status === 'extend' ? `<span class="badge badge--mo">Уникален до ${day(f.until)} · продление запрошено</span>`
+  : f.status === 'dispute' ? '<span class="badge badge--mo">Спор: ждёт фиксатора</span>' : '<span class="badge badge--mo">Отправлена, ждёт фиксатора</span>';
 const FILTERS = [['all', 'Все'], ['wait', 'Ждут ответа'], ['unique', 'Уникальны'], ['not_unique', 'Не уникальны']];
-const pick = (f, k) => k === 'all' || (k === 'wait' ? ['new', 'work'].includes(f.status) : f.status === k);
+const pick = (f, k) => k === 'all' || (k === 'wait' ? ['new', 'work', 'extend', 'dispute'].includes(f.status) : k === 'unique' ? ['unique', 'extend'].includes(f.status) : f.status === k);
+// Продление или спор: комментарий фиксатору (у спора — обязателен)
+const requestForm = (f, action) => `<form class="stack" data-form method="dialog">
+  <h2>${action === 'extend' ? 'Продлить уникальность' : 'Оспорить «не уникален»'}</h2>
+  <div class="fx-meta"><b>${esc(f.client)}</b> · ${esc(f.zk)}${f.until ? ` · уникален до ${day(f.until)}` : ''}</div>
+  <label class="field"><span class="field__label">${action === 'extend' ? 'Комментарий фиксатору' : 'Почему клиент ваш'}</span>
+    <textarea class="input" name="comment" rows="4" maxlength="2000" ${action === 'dispute' ? 'required' : ''} placeholder="${action === 'extend' ? 'Например: клиент выбирает планировку, показ 20 декабря' : 'Например: показ был 3 декабря, есть акт осмотра'}"></textarea></label>
+  <div class="notice" data-form-msg hidden role="alert"></div>
+  <div class="pa-ask__acts"><button class="btn btn--ghost" type="button" data-close>Отмена</button><button class="btn btn--primary" type="submit">Отправить фиксатору</button></div>
+</form>`;
 
 // Строка ЖК в форме: застройщик, ЖК (подсказки — свои на строку), тип, бюджет
 const objectRow = (o, n) => `<fieldset class="fx-obj" data-obj>
@@ -81,11 +95,41 @@ export default {
     let cards = [], filter = 'all', options = null;
     const cardOf = (p) => cards.find((c) => c.phone === p);
     const put = (card) => { cards = [card, ...cards.filter((c) => c.phone !== card.phone)]; };
+    const swap = (f) => { cards = cards.map((c) => ({ ...c, fixations: c.fixations.map((x) => (x.id === f.id ? f : x)) })); };
+    const fix = (id) => cards.flatMap((c) => c.fixations).find((x) => x.id === id);
 
+    function openRequest(f, action) {
+      const { dlg, close } = openDialog(requestForm(f, action), { label: action === 'extend' ? 'Продлить уникальность' : 'Оспорить', className: 'fx-dlg', onCancel: () => close() });
+      const form = dlg.querySelector('form');
+      dlg.querySelector('[data-close]').onclick = close;
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await busy(form.querySelector('[type=submit]'), async () => {
+          try {
+            swap(await api(`/api/fixations/${encodeURIComponent(f.id)}/request`, { method: 'POST', body: { action, comment: form.comment.value } }));
+            close(); draw();
+            say(msg, action === 'extend' ? `Запрос на продление по «${f.client}» отправлен фиксатору.` : `Спор по «${f.client}» отправлен фиксатору. Ответ придёт уведомлением.`);
+          } catch (err) { say(dlg.querySelector('[data-form-msg]'), err); }
+        });
+      });
+      form.comment.focus();
+    }
+
+    const live = (f) => ['unique', 'extend'].includes(f.status);
+    const stage = (f) => `<label class="fx-stage"><span>Этап сделки</span><select class="select" data-stage="${esc(f.id)}"><option value="">Не начата</option>
+      ${DEAL_STAGES.map((s) => `<option value="${s.id}"${f.stage === s.id ? ' selected' : ''}>${esc(s.title)}</option>`).join('')}</select></label>`;
+    const acts = (f) => {
+      const a = [live(f) || f.stage ? stage(f) : '',
+        f.status === 'unique' ? `<button class="btn btn--ghost btn--sm" type="button" data-extend="${esc(f.id)}">Продлить</button>` : '',
+        f.status === 'not_unique' ? `<button class="btn btn--ghost btn--sm" type="button" data-dispute="${esc(f.id)}">Оспорить</button>` : ''].join('');
+      return a.trim() ? `<div class="fx-acts">${a}</div>` : '';
+    };
     const row = (f) => `<li class="fx-row"><div class="fx-head"><b>${esc(f.zk)}</b><span class="fx-meta">${esc(f.developer)}${f.kind ? ` · ${esc(f.kind)}` : ''}${f.budget ? ` · ${esc(f.budget)}` : ''}</span>${badge(f)}</div>
       ${f.notes ? `<div class="fx-meta">Примечание: ${esc(f.notes)}</div>` : ''}
       ${f.answer ? `<div class="fx-answer">${esc(f.answer)}</div>` : ''}
+      ${f.request && ['extend', 'dispute'].includes(f.status) ? `<div class="fx-meta">Ваш запрос: ${esc(f.request)}</div>` : ''}
       ${f.fileName ? `<button class="btn btn--ghost btn--sm fx-file" type="button" data-file="${esc(f.id)}">Подтверждение: ${esc(f.fileName)}</button>` : ''}
+      ${acts(f)}
       <div class="fx-meta">Отправлена ${esc(when(f.createdAt))}${f.answeredAt ? ` · ответ ${esc(when(f.answeredAt))}${f.fixer ? `, ${esc(f.fixer)}` : f.source === 'api' ? ', от застройщика' : ''}` : ''}</div></li>`;
     const item = (c) => `<article class="card fx-item" data-phone="${esc(c.phone)}"><div class="fx-head"><h3>${esc(c.client)}</h3><span class="fx-meta">${esc(phone(c.phone))} · ${plural(c.fixations.length, 'фиксация', 'фиксации', 'фиксаций')}</span>
         <button class="btn btn--ghost btn--sm fx-head__act" type="button" data-add>${icon('plus', 16)} Добавить фиксацию</button></div>
@@ -161,14 +205,25 @@ export default {
     }
 
     root.addEventListener('click', async (e) => {
-      const b = e.target.closest('[data-f],[data-new],[data-add],[data-file]');
+      const b = e.target.closest('[data-f],[data-new],[data-add],[data-file],[data-extend],[data-dispute]');
       if (!b) return;
       if (b.dataset.f) { filter = b.dataset.f; root.querySelectorAll('[data-f]').forEach((x) => x.setAttribute('aria-pressed', x === b)); return draw(); }
       msg.hidden = true;
+      if (b.dataset.extend || b.dataset.dispute) return openRequest(fix(b.dataset.extend || b.dataset.dispute), b.dataset.extend ? 'extend' : 'dispute');
       const run = 'new' in b.dataset ? openForm() : 'add' in b.dataset ? openForm(cardOf(b.closest('[data-phone]').dataset.phone)) : download(b.dataset.file);
       await busy(b, () => run.catch((err) => say(msg, err)));
     });
     $('[data-q]').addEventListener('input', draw);
+    // Этап сделки сохраняется сразу; не сохранился — select возвращается к прежнему
+    root.addEventListener('change', async (e) => {
+      const s = e.target.closest('[data-stage]');
+      if (!s) return;
+      const was = fix(s.dataset.stage).stage;
+      s.disabled = true;
+      try { swap(await api(`/api/fixations/${encodeURIComponent(s.dataset.stage)}/stage`, { method: 'PUT', body: { stage: s.value } })); say(msg, 'Этап сделки сохранён.'); }
+      catch (err) { s.value = was; say(msg, err); }
+      finally { s.disabled = false; }
+    });
     enterWhen(root.firstElementChild, api('/api/fixations').then((l) => { cards = l; draw(); }).catch((err) => say(msg, err)));
     // «Зафиксировать» в КВ застройщиков: сразу окно нового клиента с этим застройщиком и ЖК (commission/index.js кладёт 'pa.fix')
     let pre = null;

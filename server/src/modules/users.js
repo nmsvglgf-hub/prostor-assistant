@@ -37,6 +37,7 @@ export default function users(ctx) {
       try { await sendPassword(e, pass, true); } catch (err) { run('DELETE FROM users WHERE id = ?', id); throw err; }
     }
     ctx.audit(actor, 'user.create', id, role);
+    ctx.notify(id, { kind: 'account', title: 'Добро пожаловать в ассистент', body: 'Здесь, в личном кабинете, — ваши клиенты, сроки и уведомления. Задайте свой пароль в профиле.', link: '/cabinet' });
     // Пароль возвращаем, только если он не ушёл письмом — разработчик передаст его сам
     return { id, password: sendMail ? undefined : pass };
   }

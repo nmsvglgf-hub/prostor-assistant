@@ -281,6 +281,8 @@
 .fx-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .fx-quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .fx-head__act{margin-left:auto}
+.fx-stage{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-cap);color:var(--fg-muted)}
+.fx-stage .select{width:auto;min-height:32px;padding-block:0}
 .fx-rows{list-style:none;margin:6px 0 0;padding:0;display:grid}
 .fx-row{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
 .fx-row:last-child{padding-bottom:0}
@@ -315,3 +317,50 @@
 .tz-scrim{position:fixed;inset:0;background:var(--cube-scrim);z-index:60}
 .tz-drawer{transform:none;z-index:61}
 .tcard.is-cancelled{opacity:.6}
+
+/* Колокольчик уведомлений в шапке (core/bell.js): число непрочитанных и выпадающая лента */
+.topbar__bell-host{position:relative}
+.topbar__bell{position:relative}
+.topbar__count{position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 5px;border-radius:var(--cube-radius-pill);background:var(--brand-orange);color:#fff;font:700 11px/18px var(--font);text-align:center;box-shadow:0 0 0 2px var(--surface);pointer-events:none}
+.bell-panel{position:absolute;z-index:40;right:0;top:calc(100% + 8px);width:min(380px,calc(100vw - 24px));background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--pa-sh-float);display:grid;overflow:hidden;animation:pa-fade var(--cube-fast) var(--cube-ease)}
+.bell-panel__head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 12px 8px 16px;border-bottom:1px solid var(--line)}
+.bell-panel__list{list-style:none;margin:0;padding:6px;max-height:min(440px,60vh);overflow:auto;display:grid;gap:2px}
+.bell-panel__empty{padding:16px 12px;color:var(--fg-muted);font-size:var(--fs-cap)}
+.bell-panel__foot{padding:12px 16px;border-top:1px solid var(--line);font-weight:600;color:var(--accent);text-decoration:none}
+.bell-panel__foot:hover{background:var(--accent-soft)}
+@media (max-width:600px){.bell-panel{position:fixed;left:12px;right:12px;top:60px;width:auto}}
+.shell.is-focus .topbar__bell-host{display:none}
+/* Одно уведомление — в колокольчике и в ленте кабинета */
+.notif__link{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px;border-radius:var(--cube-radius-sm);color:var(--fg);text-decoration:none;transition:background-color var(--cube-fast)}
+.notif__link:hover{background:var(--accent-soft)}
+.notif__icon{display:grid;place-items:center;width:32px;height:32px;border-radius:var(--cube-radius-sm);background:var(--accent-soft);color:var(--accent)}
+.notif__text{display:grid;gap:2px;min-width:0;font-size:var(--cube-fs-sm)}
+.notif__text b{font-weight:600;overflow-wrap:anywhere}
+.notif__text span{color:var(--fg-muted);overflow-wrap:anywhere}
+.notif__text small{color:var(--fg-muted);font-size:12px}
+.notif:not(.is-new) .notif__text b{font-weight:500}
+.notif__dot{width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--brand-orange)}
+@media (prefers-reduced-motion:reduce){.bell-panel{animation:none}.notif__link{transition:none}}
+
+/* Личный кабинет (modules/cabinet): цифры сотрудника, сроки, воронка, туры, лента и настройки уведомлений */
+.cab-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:var(--s3);margin-bottom:var(--s4)}
+.cab-kpis>span{padding:14px 16px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line)}
+.cab-kpis b{display:block;font-size:var(--cube-fs-title);line-height:1.1;white-space:nowrap}
+.cab-kpis small{display:block;color:var(--fg-muted);font-size:var(--fs-cap);line-height:1.35;margin-top:4px}
+.cab-list{list-style:none;margin:0;padding:0;display:grid}
+.cab-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.cab-list li:first-child{border-top:0}
+.cab-list li>span:first-child{display:grid;gap:2px;min-width:0}
+.cab-list b{overflow-wrap:anywhere}
+.cab-list small{color:var(--fg-muted);font-size:var(--fs-cap)}
+.cab-list .badge{flex:none}
+.cab-note{display:flex;gap:8px;align-items:center;margin:12px 0 0;font-size:var(--fs-cap);color:var(--fg-muted)}
+.cab-funnel li{grid-template-columns:minmax(0,9em) minmax(0,1fr) auto}
+.cab-bottom{margin-top:var(--s4)}
+.cab-feed{list-style:none;margin:0 -10px;padding:0;display:grid;gap:2px;max-height:520px;overflow:auto}
+.cab-switch{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:var(--cube-radius-sm);cursor:pointer}
+.cab-switch:has(:focus-visible){border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.cab-switch input{margin-top:3px;width:18px;height:18px;accent-color:var(--accent)}
+.cab-switch span{display:grid;gap:2px}
+.cab-switch small{color:var(--fg-muted);font-size:var(--fs-cap)}
+@media (max-width:960px){.home-grid.cab-bottom{grid-template-columns:1fr}.cab-feed{max-height:none}}

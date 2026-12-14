@@ -2,7 +2,7 @@
 // роли сотрудников, отключение, владельцы, журнал.
 import { randomUUID } from 'node:crypto';
 import { CoreError } from '../kit.js';
-import { MODULE_IDS, OWNER_ONLY } from '../../../app/core/catalog.js';
+import { MODULES, MODULE_IDS, OWNER_ONLY } from '../../../app/core/catalog.js';
 
 // Роль, которую получает каждый новый сотрудник (запрос доступа, регистрация без роли)
 const DEFAULT_ROLE = 'agent';
@@ -40,9 +40,11 @@ export default function access(ctx) {
     setAccess(u, { role, module, allowed }) {
       ctx.owner(u);
       if (!accessRoles().includes(role) || !MODULE_IDS.includes(module) || OWNER_ONLY.includes(module)) throw new CoreError('bad_request');
-      if (allowed) run('INSERT OR IGNORE INTO role_modules VALUES (?, ?)', role, module);
-      else run('DELETE FROM role_modules WHERE role = ? AND module = ?', role, module);
+      const added = allowed && run('INSERT OR IGNORE INTO role_modules VALUES (?, ?)', role, module).changes;
+      if (!allowed) run('DELETE FROM role_modules WHERE role = ? AND module = ?', role, module);
       ctx.audit(u, allowed ? 'access.grant' : 'access.revoke', module, role);
+      if (added) ctx.notify(all('SELECT id FROM users WHERE role = ? AND blocked = 0', role).map((x) => x.id),
+        { kind: 'access', title: `Вам открыт раздел «${MODULES.find((m) => m.id === module).title}»`, body: 'Он уже в меню слева.', link: '/' + module });
       return { ok: true };
     },
 
@@ -87,6 +89,7 @@ export default function access(ctx) {
       if (!ctx.role(role)) throw new CoreError('bad_role');
       run('UPDATE users SET role = ? WHERE id = ?', role, t.id);
       ctx.audit(u, 'user.role', t.id, role);
+      if (role !== t.role) ctx.notify(t.id, { kind: 'account', title: `Ваша роль теперь — ${ctx.role(role).title}`, body: 'Разделы в меню поменялись под новую роль.' });
     }
     if (name !== undefined) run('UPDATE users SET name = ? WHERE id = ?', String(name).trim().slice(0, 80), t.id);
     // Последнего действующего владельца нельзя ни заблокировать, ни разжаловать — иначе центр управления закроется навсегда

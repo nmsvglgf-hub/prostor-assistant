@@ -54,6 +54,10 @@ if (process.env.PA_ERZ_SYNC !== '0') scheduleErz();
 const syncFeeds = () => core.syncDevFeeds().catch((e) => console.error('Фиды застройщиков:', e.message));
 syncFeeds();
 setInterval(syncFeeds, 6 * 60 * 60 * 1000).unref();
+// Фиксация: напоминания агентам о конце срока уникальности — при запуске и раз в час (каждое — один раз на срок)
+const remind = () => { try { core.fixationReminders(); } catch (e) { console.error('Напоминания о фиксации:', e.message); } };
+remind();
+setInterval(remind, 60 * 60 * 1000).unref();
 const port = +process.env.PORT || 8790;
 // fileURLToPath, а не .pathname: в пути могут быть русские буквы
 const app = fileURLToPath(new URL('../../app/', import.meta.url));

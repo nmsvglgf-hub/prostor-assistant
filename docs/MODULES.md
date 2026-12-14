@@ -14,11 +14,13 @@
 | [Вход](../app/modules/login/index.js) | [auth](#auth) — пароль/код; [users](#users) — заявка на доступ | Неавторизованный пользователь; почта через ядро | [core.test.js](../server/test/core.test.js), [mail.test.js](../server/test/mail.test.js) |
 | [Главная](../app/modules/dashboard/index.js) | [tours](#tours) — `/api/tours` (ближайшие, запись/отмена, явка у организаторов); [duty](#duty) — `/api/duty`; [deals](#deals) — `/api/deals/recent`; поиск ЖК — `karta/data/karta.json` → `pa.karta.open` / `pa:karta-open` → [карта](../app/modules/karta/README.md) (`kartaOpen`); разделы — [каталог](../app/core/catalog.js) | Блоки и поиск — только по `me.modules`; статистика сборки — ссылкой, без цифр | [structure.test.js](../server/test/structure.test.js), [duty.test.js](../server/test/duty.test.js), [deals.test.js](../server/test/deals.test.js); UI под ролями, телефон, тёмная тема |
 | [Профиль](../app/modules/profile/index.js) | [auth](#auth) — пароль/телефон | Только свой профиль | [core.test.js](../server/test/core.test.js) |
+| [Личный кабинет](../app/modules/cabinet/index.js) — ссылка с имени в шапке | [cabinet](#cabinet) — свои цифры, сроки, воронка, туры; [notifications](#notifications) — лента и настройки | Любой вошедший, только своё; блоки фиксации и туров — по разделам роли | [notifications.test.js](../server/test/notifications.test.js); UI — телефон, тёмная тема |
+| [Колокольчик](../app/core/bell.js) — в шапке [main.js](../app/core/main.js) | [notifications](#notifications) — `/unread` раз в минуту, пока вкладка видна | Свои уведомления | [notifications.test.js](../server/test/notifications.test.js) |
 | [Центр управления](../app/modules/control/index.js) | [access](#access); вкладка источников — [сборка](#legacy) | Владелец; роли, сотрудники, галочки | [core.test.js](../server/test/core.test.js) |
 | [Фиды от застройщиков](../app/modules/dev-feeds/index.js) — вкладка центра управления | [dev-feeds](#dev-feeds) | Владелец; застройщики и ЖК — из `karta/data/karta.json` | [dev-feeds.test.js](../server/test/dev-feeds.test.js); UI — подключить/ошибка/отключить |
 | [Консоль](../app/modules/dev-console/index.js) | [users](#users) — сотрудники; [activity](#activity) — статистика | Доступ к dev-console; ограничения выдачи ролей | [core.test.js](../server/test/core.test.js) |
-| [Фиксация клиентов](../app/modules/fixation/index.js) | [fixations](#fixations) — карточки клиентов (по телефону), новый клиент или фиксация в карточку, несколько ЖК за раз | Раздел `fixation`; застройщики и ЖК — из `karta/data/karta.json` | [fixations.test.js](../server/test/fixations.test.js); UI — окно заявки, плашка «Уникален до» |
-| [Заявки на фиксацию](../app/modules/fixation-desk/index.js) | [fixations](#fixations) — карточки клиентов из заявок всех агентов, ответ по каждой фиксации | Раздел `fixation-desk` (роль «Фиксатор») | [fixations.test.js](../server/test/fixations.test.js); UI — ответ, файл |
+| [Фиксация клиентов](../app/modules/fixation/index.js) | [fixations](#fixations) — карточки клиентов (по телефону), новый клиент или фиксация в карточку, несколько ЖК за раз; «Продлить», «Оспорить», этап сделки | Раздел `fixation`; застройщики и ЖК — из `karta/data/karta.json` | [fixations.test.js](../server/test/fixations.test.js); UI — окно заявки, плашка «Уникален до» |
+| [Заявки на фиксацию](../app/modules/fixation-desk/index.js) | [fixations](#fixations) — карточки клиентов из заявок всех агентов, ответ по каждой фиксации; «Ждут ответа» = новые + продления + споры | Раздел `fixation-desk` (роль «Фиксатор») | [fixations.test.js](../server/test/fixations.test.js); UI — ответ, файл |
 | [Настройка фиксации](../app/modules/fixation-control/index.js) — вкладка центра управления | [access](#access) — те же галочки `fixation` / `fixation-desk` | Владелец | [core.test.js](../server/test/core.test.js) |
 | [КВ застройщиков](../app/modules/commission/index.js) | [commission](#commission) — `/api/commission`; «Зафиксировать» → [фиксация](../app/modules/fixation/index.js) (`sessionStorage` `pa.fix`); карточка ЖК на карте → сюда (`pa.kv`, `window.paGo`) | Раздел `commission`; фото ЖК — `karta/img` и с этим разделом | [commission.test.js](../server/test/commission.test.js) |
 | [Брокер-туры](../app/modules/tours/index.js) | [Цепочка тура](../app/modules/tours/README.md) → [tours](#tours) | Организаторы создают; сотрудники записываются | [tours.test.js](../server/test/tours.test.js) |
@@ -128,8 +130,24 @@
   `GET /api/fixations/desk` (карточки из всех заявок; `fixation-desk`), `PATCH /api/fixations/:id` (ответ: `work` | `unique` + `until` | `not_unique`, комментарий, файл до 3 МБ), `GET /api/fixations/:id/file` (своя заявка или фиксатор). Не больше 30 новых заявок в час от сотрудника (`too_many_fixations`).
 - Имя файла ответа хранится отдельно (`file_name_enc`, миграция 15; старые строки дописываются при первом чтении) — список не расшифровывает файлы. Окончательный ответ можно поправить, прежний пишется в аудит («было: …»).
 - Следом: ctx.need/modulesOf/cipher/audit → `fixations` (клиент, телефон, примечание, ответ и файл зашифрованы; заявки не удаляются), чтение `users`; список застройщиков — `kartaDevelopers` из [dev-feeds.js](../server/src/dev-feeds.js).
-- Ответ пишет одна функция `settle` (`source`: `manual` | `api`) — точка подключения ответов застройщиков по API.
+- Ответ пишет одна функция `settle` (`source`: `manual` | `api`) — точка подключения ответов застройщиков по API; она же уведомляет агента.
+- Повтор: тот же агент, телефон и ЖК (без «ЖК», ё=е) при открытой заявке или действующей уникальности — `fixation_duplicate`.
+- `POST /api/fixations/:id/request` `{action: extend|dispute, comment}` — своя заявка: продление из `unique`, спор из `not_unique` (комментарий обязателен), иначе `fixation_state`; статусы `extend`/`dispute` снова ждут фиксатора.
+- `PUT /api/fixations/:id/stage` `{stage}` — этап сделки своей заявки (`DEAL_STAGES` в [catalog.js](../app/core/catalog.js)).
+- `fixationReminders()` — раз в час из [main.js](../server/src/main.js): за 7 и 1 день до конца уникальности и после конца, каждое один раз (`reminded`).
 - Проверка: [fixations.test.js](../server/test/fixations.test.js).
+
+### notifications
+
+[notifications.js](../server/src/modules/notifications.js) ← [колокольчик](../app/core/bell.js) и [кабинет](../app/modules/cabinet/index.js).
+- Пишут модули через `ctx.notify(userId, {kind, title, body, link})` (заголовок и текст зашифрованы; заблокированным и отключившим этот вид — не пишется) и `ctx.usersWith(module)`. Виды — `NOTIFY_KINDS` в [catalog.js](../app/core/catalog.js); `account` (роль, пароль) отключить нельзя.
+- Кто пишет: fixations (ответ, сроки, новые заявки/продления/споры фиксаторам), tours (новый тур, отмена, перенос, место из листа ожидания), access (открыт раздел, смена роли), users (приветствие), auth (пароль изменён).
+- API: `GET /api/notifications` (последние 50, `unread`, `off`), `GET /api/notifications/unread`, `POST /api/notifications/read` `{ids?}`, `PUT /api/notifications/settings` `{off}` (`users.notify_off`). Старше 90 дней удаляются при уборке.
+- Проверка: [notifications.test.js](../server/test/notifications.test.js).
+
+### cabinet
+
+[cabinet.js](../server/src/modules/cabinet.js) ← [кабинет](../app/modules/cabinet/index.js). `GET /api/cabinet` — имя, роль, дата начала; `fixation` (клиенты, уникальны, ждут, кончаются за 7 дней, воронка по этапам) — если открыт раздел `fixation`; `tours` (свои будущие записи) — если `tours`. Только чтение.
 
 ### commission
 

@@ -8,6 +8,7 @@ import { track, watchClicks } from './track.js';
 import { api, esc, toggleTheme, passwordEyes, claimDevice, tell } from './ui.js';
 import { icon } from './icons.js';
 import { legacyFrame } from './legacy.js';
+import { installBell } from './bell.js';
 import { installDrops, flowPill, enter, appear, leave, EASE } from './drops.js';
 
 const root = document.getElementById('root');
@@ -53,7 +54,7 @@ async function start(me) {
   if (me.mustChange && asked !== 'profile') return location.replace('/profile');
   if (!asked || asked === 'login') return location.replace('/' + first);
   // Сервер всё равно проверяет допуск к данным; здесь — чтобы не показывать закрытый экран
-  const allowed = (id) => KNOWN.has(id) && (id === 'profile' || has(id));
+  const allowed = (id) => KNOWN.has(id) && (id === 'profile' || id === 'cabinet' || has(id));
 
   const item = (m) => `<a href="/${m.id}" class="nav__item" title="${esc(m.title)}" data-nav="${m.id}">${icon(m.id)}<span>${esc(m.title)}</span></a>`;
   // Инструменты — раскрывающийся блок с подзаголовками, как в сборке
@@ -93,7 +94,8 @@ async function start(me) {
         ${ROLES[me.realRole]?.seesAll ? `<label class="topbar__as" title="Смотреть платформу глазами роли"><span>Вид</span><select class="select" aria-label="Смотреть платформу как" data-view-as>
           <option value="">${esc(ROLES[me.realRole].title)} (свой)</option>${me.roles.filter((r) => !ROLES[r.id]?.seesAll).map((r) => `<option value="${esc(r.id)}"${r.id === me.role && me.realRole !== me.role ? ' selected' : ''}>${esc(r.title)}</option>`).join('')}
         </select></label>` : ''}
-        <a class="topbar__user" href="/profile"><span class="avatar" aria-hidden="true">${esc(initials)}</span><span class="topbar__who"><b>${esc(me.name || me.email)}</b><small>${esc(me.roleTitle)}${me.isOwner ? ' · владелец' : ''}</small></span></a>
+        <div class="topbar__bell-host" data-bell-host></div>
+        <a class="topbar__user" href="/cabinet" title="Личный кабинет"><span class="avatar" aria-hidden="true">${esc(initials)}</span><span class="topbar__who"><b>${esc(me.name || me.email)}</b><small>${esc(me.roleTitle)}${me.isOwner ? ' · владелец' : ''}</small></span></a>
         <button class="btn btn--ghost btn--icon" type="button" aria-label="Сменить тему" data-theme>${icon('sun', 17, 'theme-light')}${icon('moon', 17, 'theme-dark')}</button>
       </header>
     </div>
@@ -135,6 +137,7 @@ async function start(me) {
   scrim.onclick = () => { setMenu(false); if (focus && desk() && !shell.classList.contains('is-collapsed')) collapseBtn.click(); };
   root.querySelector('[data-menu]').onclick = () => setMenu(true);
   root.querySelector('[data-theme]').onclick = toggleTheme;
+  installBell(root.querySelector('[data-bell-host]'));
   // «Смотреть как»: роль меняется на сервере (сессия), страница перезагружается — меню, разделы и права уже другой роли
   root.querySelector('[data-view-as]')?.addEventListener('change', async (e) => {
     e.target.disabled = true;
