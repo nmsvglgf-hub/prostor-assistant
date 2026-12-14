@@ -4,14 +4,15 @@
 set -e
 cd "$(dirname "$0")/.."
 [ -d .pages/.git ] || git clone https://github.com/nmsvglgf-hub/nmsvglgf-hub.github.io.git .pages
-# Демо публично: код, список ЖК карты и рейтинг — да; сделки из CRM и КВ застройщиков — нет, из карты вырезаются комиссия и пометки для агентов.
+# Демо публично: код, список ЖК карты и рейтинг — да; сделки из CRM, КВ застройщиков и консультации — нет, из карты вырезаются комиссия и пометки для агентов.
 # Фиды, галереи и фото карты (сотни МБ) не отправляются: на сайте остаются выложенные ранее, обновляются отдельно по фидам.
 rsync -a --delete --exclude .git --exclude .DS_Store \
-  --exclude 'legacy/assets/deals-*' --exclude 'legacy/assets/rewards-*' \
+  --exclude 'legacy/assets/deals-*' --exclude 'legacy/assets/rewards-*' --exclude /legacy/consult/ \
   --exclude /modules/karta/feeds/ --exclude /modules/karta/gal/ --exclude /modules/karta/img/ --exclude /modules/karta/media/ \
   --exclude /data/ --exclude /404.html --exclude /.nojekyll app/ .pages/
 # rsync не удаляет исключённое, что уже лежит в .pages с прошлых выкладок, — убираем явно
 rm -f .pages/legacy/assets/deals-* .pages/legacy/assets/rewards-*
+rm -rf .pages/legacy/consult   # дашборд консультаций (под паролем) — только в рабочем ассистенте, расшифровывает сервер
 node -e "
 const f = '.pages/modules/karta/data/karta.json', fs = require('fs');
 if (!fs.existsSync(f)) process.exit(0);

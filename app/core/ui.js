@@ -15,8 +15,8 @@ async function demoApi(path, method) {
   if (path === '/api/control') return { roles, access: DEFAULT_ACCESS, log: [] };
   // Рейтинг ЕРЗ (публичные данные) — снимок, который tools/pages.sh кладёт в демо
   if (path.startsWith('/api/erz/')) return fetch(`/data/erz-${path.slice(9)}.json`).then((r) => r.ok ? r.json() : Promise.reject(Object.assign(new Error('Нет данных'), { status: r.status })));
-  // Аналитика консультаций: пароля в демо нет — сам зашифрованный дашборд с этого же сайта, со своей формой пароля
-  if (path === '/api/consult/dashboard') return fetch('/consult-dashboard/').then((r) => r.ok ? r.text().then((html) => ({ html })) : Promise.reject(Object.assign(new Error('Дашборд не загрузился'), { status: r.status })));
+  // Аналитика консультаций — внутренние данные: в публичном демо их нет, только в рабочем ассистенте по допускам
+  if (path === '/api/consult/dashboard') throw Object.assign(new Error('Нет в демо'), { code: 'consult_demo', status: 403 });
   if (path === '/api/tours') return { today: new Date().toISOString().slice(0, 10), canManage: true, tours: [] };
   if (method === 'GET') return {};
   if (path === '/api/track' || path === '/api/auth/logout') return {};
@@ -99,6 +99,7 @@ export const ERRORS = {
   tour_past: 'Дата тура уже прошла — выберите сегодняшнюю или будущую.',
   too_many_fixations: 'Много заявок за час. Подождите немного и отправьте снова.',
   consult_no_pass: 'Дашборд консультаций не подключён: на сервере не задан его пароль (PA_CONSULT_PASS).',
+  consult_demo: 'Аналитика консультаций доступна в рабочем ассистенте — по допускам сотрудника, без пароля.',
   consult_unavailable: 'Дашборд консультаций сейчас недоступен: пароль не подошёл или страница не загрузилась. Попробуйте позже.',
   tour_not_started: 'Явку можно отметить в день тура или позже.',
   fixation_until: 'Укажите дату, до которой клиент уникален, — не раньше сегодняшней.',
