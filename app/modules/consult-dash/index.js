@@ -9,7 +9,14 @@ export default {
   async mount(root) {
     const frame = root.querySelector('iframe');
     const { watchClicks } = await import('../../core/track.js');
-    frame.addEventListener('load', () => { if (frame.srcdoc) watchClicks(frame.contentDocument, () => 'consult-dash'); });
+    const { meetingReview } = await import('./review.js');
+    frame.addEventListener('load', () => {
+      if (!frame.srcdoc) return;
+      const doc = frame.contentDocument, s = doc.createElement('script');
+      s.textContent = `(${meetingReview})()`;
+      doc.body.append(s);
+      watchClicks(doc, () => 'consult-dash');
+    });
     try { frame.srcdoc = (await api('/api/consult/dashboard')).html; }
     catch (err) { frame.outerHTML = `<div class="content">${notice(errText(err), true)}</div>`; }
   }
