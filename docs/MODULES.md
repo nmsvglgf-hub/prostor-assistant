@@ -146,6 +146,13 @@
 - Следом: ctx.need/role/all/tx/audit, `ctx.managers`, `ctx.kvByZk` ([commission](#commission)), ЖК карты — [developers.js](../server/src/developers.js); пишет только `kv_top`, читает `karta_edits`, `fixations`.
 - Проверка: [dev-contacts.test.js](../server/test/dev-contacts.test.js).
 
+### consult
+
+[consult.js](../server/src/modules/consult.js) ← [legacy-consult.js](../app/core/legacy-consult.js) в окне сборки (раздел `consult-dash`).
+- API: `GET /api/consult/key` — пароль дашборда консультаций (`PA_CONSULT_PASS` в `server/.env`), только с доступом к `consult-dash`.
+- Экран: прячет заголовок раздела сборки, сам вводит пароль в её форму (данные сборки зашифрованы им); пароля нет или не подошёл — форма сборки видна.
+- Проверка: [consult.test.js](../server/test/consult.test.js).
+
 ## Legacy
 
 Старые студии, контакты, статистика, сделки, аренда, дежурства, рейтинг,

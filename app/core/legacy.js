@@ -9,6 +9,7 @@ import { installDrops } from './drops.js';
 import { installDevContacts } from './legacy-dev-contacts.js';
 import { installDeals } from './legacy-deals.js';
 import { installMaps } from './legacy-maps.js';
+import { installConsult } from './legacy-consult.js';
 
 // Своё меню и верхнюю панель сборки прячем: навигация, роль и профиль — в оболочке
 const HIDE = '.shell>.nav,.shell>.main>.topbar{display:none!important}.shell{display:block!important;grid-template-columns:1fr!important}.shell>.main{margin:0!important;padding-left:0!important;max-width:none!important}';
@@ -38,6 +39,7 @@ export function legacyFrame(role, route, active, go) {
     installDevContacts(d); // свои верхние блоки «Контактов застройщиков»
     installDeals(d); // «Подтверждённые сделки»: карта по умолчанию, «Аналитика» — только «Разработчику»
     installMaps(d); // карты «Сделок» и «Аренды» — на подложке «Карты новостроек»
+    installConsult(d); // «Аналитика консультаций»: без заголовка и без ввода пароля
     // Переход по ссылке внутри сборки в другой раздел → маршрут оболочки (там проверка допуска).
     // Только после клика: свои перенаправления сборки и смену раздела оболочкой не трогаем.
     let clicked = 0;
