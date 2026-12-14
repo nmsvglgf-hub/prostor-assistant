@@ -264,7 +264,6 @@ export default {
           <div class="mc-stat"><dt>Сумма кредита</dt><dd>${rub(r.loan)}<small>${num((r.loan / s.price) * 100, 1)} % стоимости</small></dd></div>
           ${steps(r).map((x) => `<div class="mc-stat mc-stat--tranche"><dt>${x.name} · ${x.year}-й год</dt><dd>${kop(x.pay)}<small>с ${x.after + 1}-го месяца</small></dd></div>`).join('')}
           ${pref() ? `<div class="mc-stat"><dt>С ${FAMILY_YEARS + 1}-го года</dt><dd>${kop(marketPay(r))}<small>по ставке ${pct(FAMILY_MARKET)}</small></dd></div>` : ''}
-          <div class="mc-stat"><dt>Всего выплат</dt><dd>${rub(r.total)}<small>кредит + проценты</small></dd></div>
         </dl>
         <div class="mc-actions"><button class="btn btn--primary btn--sm" type="button" data-pdf><span class="mc-wide">Скачать </span>PDF</button><button class="btn btn--ghost btn--sm" type="button" data-copy title="Скопировать расчёт текстом, чтобы отправить клиенту">Скопировать<span class="mc-wide"> текст</span></button></div>
         <p class="mc-foot">Расчёт предварительный: ставку и одобрение определяет банк.</p>`;
@@ -299,8 +298,7 @@ export default {
           ...(r.tranches.length ? trancheRows(r) : [])],
         stats: [['Сумма кредита', rub(r.loan), `${num((r.loan / s.price) * 100, 1)} % стоимости`],
           ...(r.lastT ? [['После всех траншей', kop(r.fullPayment), `с ${r.lastT + 1}-го платежа`]] : []),
-          ...(pref() ? [[`С ${FAMILY_YEARS + 1}-го года`, kop(marketPay(r)), `по ставке ${pct(FAMILY_MARKET)}`]] : []),
-          ['Всего выплат', rub(r.total), 'кредит + проценты']],
+          ...(pref() ? [[`С ${FAMILY_YEARS + 1}-го года`, kop(marketPay(r)), `по ставке ${pct(FAMILY_MARKET)}`]] : [])],
         agent: me?.name ? { name: me.name, phone: me.phone ? `+${me.phone}` : '', email: me.email || '' } : null
       };
     }
