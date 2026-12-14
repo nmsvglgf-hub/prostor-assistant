@@ -93,7 +93,7 @@ async function start(me) {
         ${ROLES[me.realRole]?.seesAll ? `<label class="topbar__as" title="Смотреть платформу глазами роли"><span>Вид</span><select class="select" aria-label="Смотреть платформу как" data-view-as>
           <option value="">${esc(ROLES[me.realRole].title)} (свой)</option>${me.roles.filter((r) => !ROLES[r.id]?.seesAll).map((r) => `<option value="${esc(r.id)}"${r.id === me.role && me.realRole !== me.role ? ' selected' : ''}>${esc(r.title)}</option>`).join('')}
         </select></label>` : ''}
-        <a class="topbar__user" href="/profile"><span class="avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(me.name || me.email)}</b><br>${esc(me.roleTitle)}${me.isOwner ? ' · владелец' : ''}</div></a>
+        <a class="topbar__user" href="/profile"><span class="avatar" aria-hidden="true">${esc(initials)}</span><span class="topbar__who"><b>${esc(me.name || me.email)}</b><small>${esc(me.roleTitle)}${me.isOwner ? ' · владелец' : ''}</small></span></a>
         <button class="btn btn--ghost btn--icon" type="button" aria-label="Сменить тему" data-theme>${icon('sun', 17, 'theme-light')}${icon('moon', 17, 'theme-dark')}</button>
       </header>
     </div>

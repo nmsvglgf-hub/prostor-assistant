@@ -25,13 +25,29 @@
 
 /* Сворачивание меню — без анимации ширины сетки (сдвиг рабочей области — main.js, setCollapsed) */
 .shell{transition:none}
-/* Имя в шапке — ссылка на профиль, но без подчёркивания */
-.topbar__user{text-decoration:none}
+/* Шапка: компактная полоса с тонкой границей, справа — ряд «пилюль» одной высоты (36–40px) */
+.shell .topbar{padding:10px 32px;gap:8px;min-height:0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.shell .topbar .btn--icon{width:36px;height:36px}
+/* Имя в шапке — ссылка на профиль: аватар и две строки в одной пилюле, подсветка при наведении */
+.topbar__user{display:flex;align-items:center;gap:10px;height:40px;padding:4px 14px 4px 4px;border-radius:999px;text-decoration:none;color:var(--fg);transition:background-color var(--cube-fast)}
+.topbar__user:hover{background:var(--accent-soft)}
 .topbar__user:hover b{color:var(--accent)}
-/* «Смотреть как» у разработчика (main.js): видна в любой роли просмотра */
-.topbar__as{display:flex;align-items:center;gap:var(--s3);font-size:var(--fs-cap);color:var(--fg-muted)}
-.topbar__as .select{width:auto;min-width:0}
-@media (max-width:600px){.topbar__as span{display:none}}
+.topbar__user .avatar{width:32px;height:32px;font-size:12px;flex:none}
+.topbar__who{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.topbar__who b{font-size:var(--cube-fs-md,14px);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.topbar__who small{font-size:12px;color:var(--fg-muted);white-space:nowrap}
+/* «Смотреть как» у разработчика (main.js): подпись и выбор в одной пилюле, отделена чертой от имени */
+.topbar__as{display:flex;align-items:center;gap:2px;height:36px;padding-left:14px;margin-right:8px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:var(--fs-cap);color:var(--fg-muted);position:relative}
+.topbar__as::after{content:"";position:absolute;right:-9px;top:8px;bottom:8px;border-right:1px solid var(--line)}
+.topbar__as:has(:focus-visible){border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.topbar__as .select{width:auto;min-width:0;height:34px;padding-block:0;border:0;background-color:transparent;box-shadow:none;font-weight:600;color:var(--fg)}
+.topbar__as .select:focus-visible{outline:none}
+@media (max-width:960px){.shell .topbar{padding:8px 16px}}
+@media (max-width:600px){
+  .topbar__as{padding-left:4px}
+  .topbar__as span,.topbar__who{display:none}
+  .topbar__user{padding:4px}
+}
 /* Один день в консоли — не сплошная заливка на всю ширину */
 .daybars i{max-width:28px}
 
