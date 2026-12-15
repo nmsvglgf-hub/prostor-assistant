@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import { createCore } from '../src/core.js';
+import { sqliteDb } from '../src/db/sqlite.js';
 import { MIGRATIONS } from '../src/migrations.js';
 import { TABLES, exportSql } from '../../deploy/mssql/export-sqlite.mjs';
 
@@ -13,14 +14,14 @@ const mssql = readFileSync(new URL('../../deploy/mssql/schema.sql', import.meta.
 const mssqlTables = Object.fromEntries([...mssql.matchAll(/CREATE TABLE (\w+) \(\n([\s\S]*?)\n\);/g)].map(([, name, body]) =>
   [name, body.split('\n').map((l) => l.trim().split(/\s+/)[0]).filter((c) => c && c !== 'PRIMARY' && !c.startsWith('--'))]));
 
-const fresh = () => {
+const fresh = async () => {
   const db = new DatabaseSync(':memory:');
-  createCore({ db, dataKey: randomBytes(32).toString('base64'), mail: async () => {}, log: () => {} });
+  await createCore({ db: sqliteDb(db), dataKey: randomBytes(32).toString('base64'), mail: async () => {}, log: () => {} });
   return db;
 };
 
-test('схема MS SQL покрывает все таблицы и столбцы SQLite, версия = числу миграций', () => {
-  const db = fresh();
+test('схема MS SQL покрывает все таблицы и столбцы SQLite, версия = числу миграций', async () => {
+  const db = await fresh();
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((t) => t.name);
   assert.deepEqual([...tables].sort(), TABLES.map((t) => t.name).sort(), 'список TABLES в export-sqlite.mjs');
   for (const t of tables) {
@@ -31,8 +32,8 @@ test('схема MS SQL покрывает все таблицы и столбц
   assert.match(mssql, new RegExp(`VALUES \\(${MIGRATIONS.length}\\)`), 'schema_version = числу шагов migrations.js');
 });
 
-test('выгрузка: кавычки, кириллица, NULL, IDENTITY_INSERT и порядок записи через seq', () => {
-  const db = fresh();
+test('выгрузка: кавычки, кириллица, NULL, IDENTITY_INSERT и порядок записи через seq', async () => {
+  const db = await fresh();
   db.prepare("INSERT INTO users (id, email_idx, email_enc, name, pass_hash, created_at) VALUES ('u1', 'i1', 'e1', 'Д''Артаньян', 'h', 1)").run();
   db.prepare("INSERT INTO events (user_id, module, action, at) VALUES ('u1', 'karta', 'open', 5)").run();
   db.prepare("INSERT INTO tours (id, date, project, seats, created_at, updated_at) VALUES ('t1', '', 'ЖК', 1, 1, 1)").run();

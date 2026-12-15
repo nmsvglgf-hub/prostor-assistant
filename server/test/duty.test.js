@@ -1,9 +1,9 @@
 // Дежурства: разбор «Текущего графика» из Google-таблицы и выбор смены «сейчас» / «следующая» по Москве.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import { createCore } from '../src/core.js';
+import { testDb } from '../src/db/for-tests.js';
 import { dutyRows } from '../src/modules/duty.js';
 
 const SHEET = `График дежурств менеджеров по новостройкам в выходные дни,,,,,,,,
@@ -24,32 +24,32 @@ test('разбор графика: даты, имя, телефон, время;
 
 test('сейчас дежурит / следующая смена — по московскому времени, только с доступом к дежурствам', async () => {
   let t = Date.UTC(2026, 11, 12, 9, 30); // суббота 12 декабря, 12:30 МСК
-  const core = createCore({ db: new DatabaseSync(':memory:'), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async () => {}, now: () => t });
+  const core = await createCore({ db: await testDb(), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async () => {}, now: () => t });
   await core.createUser({ email: 'a@prostor.test', name: 'А', role: 'agent', password: 'pass-a@prostor.test' }, null, { sendMail: false });
   await core.createUser({ email: 'u@prostor.test', name: 'У', role: 'aup', password: 'pass-u@prostor.test' }, null, { sendMail: false });
-  const agent = core.session((await core.login({ login: 'a@prostor.test', password: 'pass-a@prostor.test' })).token);
-  const aup = core.session((await core.login({ login: 'u@prostor.test', password: 'pass-u@prostor.test' })).token);
-  assert.equal(core.syncDuty(SHEET), 2);
-  assert.equal(core.duty(agent).now.name, 'Мищенков Никита');
-  assert.equal(core.duty(agent).next, null);
+  const agent = await core.session((await core.login({ login: 'a@prostor.test', password: 'pass-a@prostor.test' })).token);
+  const aup = await core.session((await core.login({ login: 'u@prostor.test', password: 'pass-u@prostor.test' })).token);
+  assert.equal(await core.syncDuty(SHEET), 2);
+  assert.equal((await core.duty(agent)).now.name, 'Мищенков Никита');
+  assert.equal((await core.duty(agent)).next, null);
   t = Date.UTC(2026, 11, 12, 11, 0); // 14:00 — смена закончилась
-  assert.equal(core.duty(agent).now, null);
+  assert.equal((await core.duty(agent)).now, null);
   t = Date.UTC(2026, 11, 9, 9, 0); // среда — ближайшая суббота
-  assert.deepEqual([core.duty(agent).now, core.duty(agent).next.date], [null, '2026-12-12']);
-  assert.equal(core.syncDuty('пусто'), 0);
-  assert.equal(core.duty(agent).next.name, 'Мищенков Никита'); // пустой ответ таблицы не стёр график
-  assert.throws(() => core.duty(aup), { code: 'forbidden' });
+  assert.deepEqual([(await core.duty(agent)).now, (await core.duty(agent)).next.date], [null, '2026-12-12']);
+  assert.equal(await core.syncDuty('пусто'), 0);
+  assert.equal((await core.duty(agent)).next.name, 'Мищенков Никита'); // пустой ответ таблицы не стёр график
+  await assert.rejects(() => core.duty(aup), { code: 'forbidden' });
 });
 
 test('ночная смена (конец раньше начала) — «сейчас» и вечером своей даты, и утром следующего дня', async () => {
   let t = Date.UTC(2026, 11, 12, 18, 0); // 12 декабря, 21:00 МСК
-  const core = createCore({ db: new DatabaseSync(':memory:'), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async () => {}, now: () => t });
+  const core = await createCore({ db: await testDb(), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async () => {}, now: () => t });
   await core.createUser({ email: 'a@prostor.test', name: 'А', role: 'agent', password: 'pass-a@prostor.test' }, null, { sendMail: false });
-  const agent = core.session((await core.login({ login: 'a@prostor.test', password: 'pass-a@prostor.test' })).token);
-  core.syncDuty('12.12.2026,Ночной Дежурный,,20:00-08:00\n');
-  assert.equal(core.duty(agent).now?.name, 'Ночной Дежурный');
+  const agent = await core.session((await core.login({ login: 'a@prostor.test', password: 'pass-a@prostor.test' })).token);
+  await core.syncDuty('12.12.2026,Ночной Дежурный,,20:00-08:00\n');
+  assert.equal((await core.duty(agent)).now?.name, 'Ночной Дежурный');
   t = Date.UTC(2026, 11, 13, 4, 0); // 13 декабря, 07:00 МСК
-  assert.equal(core.duty(agent).now?.name, 'Ночной Дежурный');
+  assert.equal((await core.duty(agent)).now?.name, 'Ночной Дежурный');
   t = Date.UTC(2026, 11, 13, 6, 0); // 09:00 — смена кончилась
-  assert.equal(core.duty(agent).now, null);
+  assert.equal((await core.duty(agent)).now, null);
 });

@@ -213,23 +213,23 @@ test('сравнение срезов: место, объём (м² и %), до�
 });
 
 test('API раздела: срезы — только с допуском erz, статус и ручной запуск — только владельцу; история территорий целиком', async () => {
-  const { DatabaseSync } = await import('node:sqlite');
+  const { testDb } = await import('../src/db/for-tests.js');
   const { randomBytes } = await import('node:crypto');
   const { createCore } = await import('../src/core.js');
   const dir = tmp();
   await run(dir, fakeErz({ msk: 136, mo: 105, rf: 2978 }), clock(), { territories: ['msk', 'mo', 'rf'], archive: true });
   let syncs = 0;
   const sent = [];
-  const core = createCore({ db: new DatabaseSync(':memory:'), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async (m) => sent.push(m),
+  const core = await createCore({ db: await testDb(), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async (m) => sent.push(m),
     emailCodes: false, erz: { dir, sync: async () => { syncs++; } } });
   const signIn = async (email, role) => {
     await core.createUser({ email, role });
     const password = sent.findLast((m) => m.to === email).text.match(/Пароль: (\S+)/)[1];
-    return core.session((await core.login({ login: email, password })).token);
+    return await core.session((await core.login({ login: email, password })).token);
   };
   const agent = await signIn('agent@x.test');
   await core.makeOwner('own@x.test');
-  const owner = core.session((await core.login({ login: 'own@x.test', password: sent.findLast((m) => m.to === 'own@x.test').text.match(/Пароль: (\S+)/)[1] })).token);
+  const owner = await core.session((await core.login({ login: 'own@x.test', password: sent.findLast((m) => m.to === 'own@x.test').text.match(/Пароль: (\S+)/)[1] })).token);
 
   const r = await core.erzRating(agent, 'mo'); // у агента раздел открыт по стартовым галочкам
   assert.deepEqual(r.slices.map((s) => s.date), ['2026-10-01', '2026-11-01', '2026-12-01']);
@@ -241,7 +241,7 @@ test('API раздела: срезы — только с допуском erz, �
   assert.equal('lastError' in r.status, false);
   assert.deepEqual((await core.erzRating(agent, 'rf')).slices.map((s) => s.rows.length), [100, 100, 100]);
   await assert.rejects(core.erzRating(agent, 'constructor'), { code: 'not_found' });
-  assert.throws(() => core.erzSync(agent), { code: 'forbidden' });
+  await assert.rejects(() => core.erzSync(agent), { code: 'forbidden' });
   await assert.rejects(core.erzStatus(agent), { code: 'forbidden' });
 
   // Готовый ответ держится, пока не изменился status.json: новый срез на диске без нового статуса не виден, со статусом — виден
@@ -256,8 +256,8 @@ test('API раздела: срезы — только с допуском erz, �
   const aup = await signIn('aup@x.test', 'aup'); // у АУП раздела нет — срезы не отдаются
   await assert.rejects(core.erzRating(aup, 'msk'), { code: 'forbidden' });
 
-  assert.deepEqual(core.erzSync(owner), { started: true });
-  core.erzSync(owner); // повторное нажатие во время сбора второй сбор не запускает
+  assert.deepEqual(await core.erzSync(owner), { started: true });
+  await core.erzSync(owner); // повторное нажатие во время сбора второй сбор не запускает
   await new Promise((res) => setTimeout(res, 10));
   assert.equal(syncs, 1);
   assert.equal((await core.erzStatus(owner)).msk.status, 'ok');

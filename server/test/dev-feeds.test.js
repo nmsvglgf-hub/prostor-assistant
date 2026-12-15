@@ -2,12 +2,12 @@
 // karta-sync не перезаписывает ЖК с нашим фидом.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCore } from '../src/core.js';
+import { testDb } from '../src/db/for-tests.js';
 import { parseYandexFeed, privateHost, fetchFeed } from '../src/dev-feeds.js';
 import { syncKarta } from '../src/karta-sync.js';
 
@@ -57,12 +57,12 @@ test('фиды застройщиков: владелец вставляет с�
   let body = XML, fail = false;
   const fetch = async () => (fail ? { ok: false, status: 500 } : { ok: true, headers: new Map(), arrayBuffer: async () => new TextEncoder().encode(body) });
   const sent = [];
-  const core = createCore({ db: new DatabaseSync(':memory:'), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async (m) => sent.push(m), karta: { dir, fetch } });
+  const core = await createCore({ db: await testDb(), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async (m) => sent.push(m), karta: { dir, fetch } });
   const pass = (to) => sent.findLast((m) => m.to === to).text.match(/Пароль: (\S+)/)[1];
   await core.createUser({ email: 'ag@x.test', role: 'agent' });
-  const agent = core.session((await core.login({ login: 'ag@x.test', password: pass('ag@x.test') })).token);
+  const agent = await core.session((await core.login({ login: 'ag@x.test', password: pass('ag@x.test') })).token);
   await core.makeOwner('own@x.test');
-  const owner = core.session((await core.login({ login: 'own@x.test', password: pass('own@x.test') })).token);
+  const owner = await core.session((await core.login({ login: 'own@x.test', password: pass('own@x.test') })).token);
   const read = (rel) => JSON.parse(readFileSync(join(dir, rel), 'utf8'));
 
   await assert.rejects(core.devFeeds(agent), { code: 'forbidden' });

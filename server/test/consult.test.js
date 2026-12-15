@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, pbkdf2Sync, createCipheriv } from 'node:crypto';
 import { createCore } from '../src/core.js';
+import { testDb } from '../src/db/for-tests.js';
 import { unlockDashboard } from '../src/modules/consult.js';
 
 // Страница как у дашборда консультаций: «Salted__» + соль + AES-256-CBC, ключ и IV — PBKDF2-SHA256
@@ -22,17 +22,17 @@ test('дашборд консультаций: расшифровка парол
 });
 
 test('дашборд консультаций отдаётся только с доступом к разделу; неудачное обновление не стирает прежний', async () => {
-  const core = createCore({ db: new DatabaseSync(':memory:'), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async () => {}, consultPass: 'верный' });
+  const core = await createCore({ db: await testDb(), dataKey: randomBytes(32).toString('base64'), log: () => {}, mail: async () => {}, consultPass: 'верный' });
   const person = async (email, role) => {
     await core.createUser({ email, name: email, role, password: 'pass-' + email }, null, { sendMail: false });
-    return core.session((await core.login({ login: email, password: 'pass-' + email })).token);
+    return await core.session((await core.login({ login: email, password: 'pass-' + email })).token);
   };
   const cons = await person('c@prostor.test', 'consultant'), agent = await person('a@prostor.test', 'agent');
-  assert.equal(core.syncConsult(page(DASH, 'верный')), true);
-  assert.equal(core.consultDashboard(cons).html, DASH);
-  assert.ok(core.consultDashboard(cons).updatedAt);
-  assert.throws(() => core.consultDashboard(agent), { code: 'forbidden' });
-  assert.equal(core.syncConsult(page('<html>чужой</html>', 'другой')), false);
-  assert.equal(core.consultDashboard(cons).html, DASH);
+  assert.equal(await core.syncConsult(page(DASH, 'верный')), true);
+  assert.equal((await core.consultDashboard(cons)).html, DASH);
+  assert.ok((await core.consultDashboard(cons)).updatedAt);
+  await assert.rejects(() => core.consultDashboard(agent), { code: 'forbidden' });
+  assert.equal(await core.syncConsult(page('<html>чужой</html>', 'другой')), false);
+  assert.equal((await core.consultDashboard(cons)).html, DASH);
   assert.ok(!core.routes.some((r) => r.path === '/api/consult/key')); // пароль в браузер больше не отдаётся
 });

@@ -5,13 +5,15 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createCore, MAX_FAILED, LOCK_MS, lockDuration, mskDay } from '../src/core.js';
 import { createApi, rateLimiter } from '../src/http.js';
+import { sqliteDb } from '../src/db/sqlite.js';
+import { testDb } from '../src/db/for-tests.js';
 import { legacyRole } from '../../app/core/catalog.js';
 
-function setup({ failMail = () => false, emailCodes = true } = {}) {
+async function setup({ failMail = () => false, emailCodes = true, db } = {}) {
   let t = Date.UTC(2026, 11, 3, 9, 0);
   const sent = [];
-  const core = createCore({
-    db: new DatabaseSync(':memory:'), dataKey: randomBytes(32).toString('base64'), log: () => {},
+  const core = await createCore({
+    db: db || await testDb(), dataKey: randomBytes(32).toString('base64'), log: () => {},
     mail: async (m) => { if (failMail(m)) throw new Error('smtp down'); sent.push(m); }, corpDomains: ['prostor.test'], emailCodes, now: () => t
   });
   const last = (email, re) => sent.findLast((m) => m.to === email && re.test(m.text)).text;
@@ -20,16 +22,16 @@ function setup({ failMail = () => false, emailCodes = true } = {}) {
   // Полный вход: пароль → код с почты → сессия
   const signIn = async (email, password = passwordFor(email)) => {
     const { challenge, token } = await core.login({ login: email, password });
-    return core.session(token ?? core.verifyLogin({ challenge, code: codeFor(email) }).token);
+    return await core.session(token ?? (await core.verifyLogin({ challenge, code: codeFor(email) })).token);
   };
   const owner = async () => { await core.makeOwner('own@prostor.test'); return signIn('own@prostor.test'); };
   return { core, sent, passwordFor, codeFor, signIn, owner, tick: (ms) => (t += ms) };
 }
 // Подождать фоновую работу (создание аккаунта после ответа)
-const settle = async (cond) => { for (let i = 0; i < 100 && !cond(); i++) await new Promise((r) => setTimeout(r, 10)); };
+const settle = async (cond) => { for (let i = 0; i < 100 && !(await cond()); i++) await new Promise((r) => setTimeout(r, 10)); };
 
 test('доступ только с корпоративной почты; ответ не выдаёт, есть ли аккаунт', async () => {
-  const { core, sent } = setup();
+  const { core, sent } = await setup();
   await assert.rejects(core.requestAccess({ email: 'a@gmail.com' }), { code: 'not_corporate' });
   assert.deepEqual(await core.requestAccess({ email: 'Anna@Prostor.test', name: 'Анна' }), { ok: true });
   await settle(() => sent.length);
@@ -41,28 +43,28 @@ test('доступ только с корпоративной почты; отв
 });
 
 test('вход в два шага: без кода с почты сессии нет', async () => {
-  const { core, passwordFor, codeFor, signIn } = setup();
+  const { core, passwordFor, codeFor, signIn } = await setup();
   await core.createUser({ email: 'b@prostor.test' });
   const { challenge } = await core.login({ login: 'b@prostor.test', password: passwordFor('b@prostor.test') });
-  assert.throws(() => core.session(challenge), { code: 'unauthorized' });
-  assert.throws(() => core.verifyLogin({ challenge, code: '000000' === codeFor('b@prostor.test') ? '111111' : '000000' }), { code: 'bad_code' });
+  await assert.rejects(() => core.session(challenge), { code: 'unauthorized' });
+  await assert.rejects(() => core.verifyLogin({ challenge, code: '000000' === codeFor('b@prostor.test') ? '111111' : '000000' }), { code: 'bad_code' });
   const u = await signIn('b@prostor.test');
-  assert.equal(core.me(u).role, 'agent');
-  assert.ok(core.me(u).lastLogin);
+  assert.equal((await core.me(u)).role, 'agent');
+  assert.ok((await core.me(u)).lastLogin);
 });
 
 test('коды с почты выключены: вход сразу по паролю, телефон меняется без кода', async () => {
-  const { core, passwordFor, sent } = setup({ emailCodes: false });
+  const { core, passwordFor, sent } = await setup({ emailCodes: false });
   await core.createUser({ email: 'n@prostor.test' });
   const { token } = await core.login({ login: 'n@prostor.test', password: passwordFor('n@prostor.test') });
-  assert.equal(core.me(core.session(token)).email, 'n@prostor.test');
+  assert.equal((await core.me(await core.session(token))).email, 'n@prostor.test');
   assert.equal(sent.length, 1);
   assert.doesNotMatch(sent[0].text, /одноразовый код/);
-  assert.deepEqual(await core.requestPhone(core.session(token), { phone: '89001112233' }), { phone: '79001112233' });
+  assert.deepEqual(await core.requestPhone(await core.session(token), { phone: '89001112233' }), { phone: '79001112233' });
 });
 
 test('5 неверных попыток (пароль или код) — блокировка, каждая следующая вдвое дольше', async () => {
-  const { core, passwordFor, tick } = setup();
+  const { core, passwordFor, tick } = await setup();
   await core.createUser({ email: 'c@prostor.test' });
   const bad = () => core.login({ login: 'c@prostor.test', password: 'wrong' });
   for (let i = 1; i < MAX_FAILED; i++) await assert.rejects(bad(), { code: 'bad_credentials' });
@@ -71,7 +73,7 @@ test('5 неверных попыток (пароль или код) — бло�
   tick(LOCK_MS + 1);
   // Неверные коды тоже считаются
   const { challenge } = await core.login({ login: 'c@prostor.test', password: passwordFor('c@prostor.test') });
-  for (let i = 0; i < 4; i++) assert.throws(() => core.verifyLogin({ challenge, code: 'x' }), { code: 'bad_code' });
+  for (let i = 0; i < 4; i++) await assert.rejects(() => core.verifyLogin({ challenge, code: 'x' }), { code: 'bad_code' });
   await assert.rejects(bad(), { code: 'locked' }); // 4 + 1 = 5
   tick(LOCK_MS + 1);
   await assert.rejects(core.login({ login: 'c@prostor.test', password: passwordFor('c@prostor.test') }), { code: 'locked' });
@@ -79,32 +81,32 @@ test('5 неверных попыток (пароль или код) — бло�
 });
 
 test('блокировка за перебор — только для адреса, с которого перебирали; сброс пароля снимает её', async () => {
-  const { core, passwordFor, owner } = setup({ emailCodes: false });
+  const { core, passwordFor, owner } = await setup({ emailCodes: false });
   const own = await owner();
   const { id } = await core.createUser({ email: 'v@prostor.test' });
   for (let i = 1; i < MAX_FAILED; i++) await assert.rejects(core.login({ login: 'v@prostor.test', password: 'wrong' }, '6.6.6.6'), { code: 'bad_credentials' });
   await assert.rejects(core.login({ login: 'v@prostor.test', password: 'wrong' }, '6.6.6.6'), { code: 'locked' });
   await assert.rejects(core.login({ login: 'v@prostor.test', password: passwordFor('v@prostor.test') }, '6.6.6.6'), { code: 'locked' });
-  assert.ok(core.users(own).find((u) => u.id === id).locked);
+  assert.ok((await core.users(own)).find((u) => u.id === id).locked);
   assert.ok((await core.login({ login: 'v@prostor.test', password: passwordFor('v@prostor.test') }, '10.0.0.5')).token); // сотрудник со своего адреса входит
   await core.resetUserPassword(own, id);
-  assert.ok(!core.users(own).find((u) => u.id === id).locked);
+  assert.ok(!(await core.users(own)).find((u) => u.id === id).locked);
   assert.ok((await core.login({ login: 'v@prostor.test', password: passwordFor('v@prostor.test') }, '6.6.6.6')).token);
 });
 
 test('выданный пароль просим сменить при входе; новый пароль не может совпасть со старым', async () => {
-  const { core, passwordFor } = setup({ emailCodes: false });
+  const { core, passwordFor } = await setup({ emailCodes: false });
   await core.createUser({ email: 'w@prostor.test' });
   const old = passwordFor('w@prostor.test');
-  const u = core.session((await core.login({ login: 'w@prostor.test', password: old })).token);
-  assert.equal(core.me(u).mustChange, true);
+  const u = await core.session((await core.login({ login: 'w@prostor.test', password: old })).token);
+  assert.equal((await core.me(u)).mustChange, true);
   await assert.rejects(core.changePassword(u, { oldPassword: old, newPassword: old }), { code: 'same_password' });
   await core.changePassword(u, { oldPassword: old, newPassword: 'свой-пароль-123' });
-  assert.equal(core.me(core.session((await core.login({ login: 'w@prostor.test', password: 'свой-пароль-123' })).token)).mustChange, false);
+  assert.equal((await core.me(await core.session((await core.login({ login: 'w@prostor.test', password: 'свой-пароль-123' })).token))).mustChange, false);
 });
 
 test('20 неверных паролей одновременно — блокировка, а не одна ошибка на всех', async () => {
-  const { core } = setup({ emailCodes: false });
+  const { core } = await setup({ emailCodes: false });
   await core.createUser({ email: 'p@prostor.test' });
   const r = await Promise.allSettled(Array.from({ length: 20 }, () => core.login({ login: 'p@prostor.test', password: 'wrong' })));
   assert.ok(r.some((x) => x.reason?.code === 'locked'));
@@ -112,14 +114,14 @@ test('20 неверных паролей одновременно — блоки
 
 test('сбой почты: аккаунт не создаётся, код не выдаётся, пароль не меняется', async () => {
   let down = false;
-  const { core, signIn, owner, passwordFor } = setup({ failMail: () => down });
+  const { core, signIn, owner, passwordFor } = await setup({ failMail: () => down });
   const own = await owner();
   down = true;
   await assert.rejects(core.createUser({ email: 'd@prostor.test' }), { code: 'mail_failed' });
-  assert.ok(!core.users(own).some((u) => u.email === 'd@prostor.test'));
-  const { job } = core.bulkRegister(own, { lines: 'e@prostor.test\nf@prostor.test\ng@prostor.test; Г; Разработчик' });
-  await settle(() => core.bulkStatus(own, job).done);
-  assert.deepEqual(core.bulkStatus(own, job).results.map((r) => r.error), ['mail_failed', 'mail_failed', 'bad_role']);
+  assert.ok(!(await core.users(own)).some((u) => u.email === 'd@prostor.test'));
+  const { job } = await core.bulkRegister(own, { lines: 'e@prostor.test\nf@prostor.test\ng@prostor.test; Г; Разработчик' });
+  await settle(async () => (await core.bulkStatus(own, job)).done);
+  assert.deepEqual((await core.bulkStatus(own, job)).results.map((r) => r.error), ['mail_failed', 'mail_failed', 'bad_role']);
   await assert.rejects(core.resetUserPassword(own, own.id), { code: 'mail_failed' });
   await assert.rejects(core.login({ login: 'own@prostor.test', password: passwordFor('own@prostor.test') }), { code: 'mail_failed' });
   down = false;
@@ -127,49 +129,49 @@ test('сбой почты: аккаунт не создаётся, код не �
 });
 
 test('кто что видит — галочки по ролям; разработчик видит всё; меняет только владелец', async () => {
-  const { core, signIn, owner } = setup();
+  const { core, signIn, owner } = await setup();
   const own = await owner();
   for (const [e, role] of [['ag@prostor.test', 'agent'], ['co@prostor.test', 'consultant'], ['rp@prostor.test', 'rop'], ['dv@prostor.test', 'developer']]) await core.addUser(own, { email: e, role });
   const [ag, co, rp, dv] = await Promise.all(['ag', 'co', 'rp', 'dv'].map((n) => signIn(`${n}@prostor.test`)));
-  const sees = (u, m) => core.me(u).modules.includes(m);
+  const sees = async (u, m) => (await core.me(u)).modules.includes(m);
   // Раздел только для РОП и консультанта
-  core.setAccess(own, { role: 'agent', module: 'deals', allowed: false });
-  core.setAccess(own, { role: 'consultant', module: 'brief', allowed: true });
-  assert.ok(!sees(ag, 'deals') && sees(co, 'deals') && sees(rp, 'deals'));
-  assert.ok(!sees(ag, 'brief') && sees(co, 'brief') && sees(rp, 'brief'));
+  await core.setAccess(own, { role: 'agent', module: 'deals', allowed: false });
+  await core.setAccess(own, { role: 'consultant', module: 'brief', allowed: true });
+  assert.ok(!(await sees(ag, 'deals')) && await sees(co, 'deals') && await sees(rp, 'deals'));
+  assert.ok(!(await sees(ag, 'brief')) && await sees(co, 'brief') && await sees(rp, 'brief'));
   // Разработчик видит всё, даже то, что ни одной роли не открыто
-  core.setAccess(own, { role: 'rop', module: 'karta', allowed: false });
+  await core.setAccess(own, { role: 'rop', module: 'karta', allowed: false });
   // …кроме вкладок центра управления: источники данных, фиды застройщиков, фиксация и сам центр — только владельцу
-  assert.deepEqual(core.me(dv).modules.length, core.me(own).modules.length - 4);
-  assert.ok(!sees(dv, 'dev-feeds') && core.me(own).modules.includes('dev-feeds'));
-  assert.ok(!sees(dv, 'sources') && core.me(own).modules.includes('sources'));
-  assert.throws(() => core.setAccess(own, { role: 'rop', module: 'sources', allowed: true }), { code: 'bad_request' });
-  assert.throws(() => core.setAccess(own, { role: 'developer', module: 'karta', allowed: false }), { code: 'bad_request' });
-  assert.throws(() => core.setAccess(rp, { role: 'agent', module: 'stats', allowed: true }), { code: 'forbidden' });
-  assert.throws(() => core.users(rp), { code: 'forbidden' });
-  assert.ok(core.access(own).log.some((l) => l.action === 'access.revoke' && l.target === 'deals'));
+  assert.deepEqual((await core.me(dv)).modules.length, (await core.me(own)).modules.length - 4);
+  assert.ok(!(await sees(dv, 'dev-feeds')) && (await core.me(own)).modules.includes('dev-feeds'));
+  assert.ok(!(await sees(dv, 'sources')) && (await core.me(own)).modules.includes('sources'));
+  await assert.rejects(() => core.setAccess(own, { role: 'rop', module: 'sources', allowed: true }), { code: 'bad_request' });
+  await assert.rejects(() => core.setAccess(own, { role: 'developer', module: 'karta', allowed: false }), { code: 'bad_request' });
+  await assert.rejects(() => core.setAccess(rp, { role: 'agent', module: 'stats', allowed: true }), { code: 'forbidden' });
+  await assert.rejects(() => core.users(rp), { code: 'forbidden' });
+  assert.ok((await core.access(own)).log.some((l) => l.action === 'access.revoke' && l.target === 'deals'));
   // Вид сборки не выше роли сотрудника
   assert.equal(legacyRole('deals', 'agent'), 'agent');
   assert.equal(legacyRole('stats', 'consultant'), 'agent');
   assert.equal(legacyRole('consult-dash', 'agent'), 'consultant'); // ниже нет — ближайшая выше
 });
 
-test('переход со старых «уровней» на галочки сохраняет настройки', () => {
+test('переход со старых «уровней» на галочки сохраняет настройки', async () => {
   const db = new DatabaseSync(':memory:');
   db.exec("CREATE TABLE module_levels (module TEXT PRIMARY KEY, role TEXT NOT NULL); INSERT INTO module_levels VALUES ('stats', 'rop'), ('brief', 'consultant'), ('karta', 'developer')");
-  createCore({ db, dataKey: randomBytes(32).toString('base64'), mail: async () => {} });
+  await createCore({ db: sqliteDb(db), dataKey: randomBytes(32).toString('base64'), mail: async () => {} });
   const rows = db.prepare("SELECT role, module FROM role_modules WHERE module IN ('stats', 'brief', 'karta') ORDER BY module, role").all().map((r) => `${r.module}:${r.role}`);
   // karta:agent — шаг 9: карту агентам открыли позже (решение владельца 2026-12-09)
   assert.deepEqual(rows, ['brief:consultant', 'brief:rop', 'karta:agent', 'stats:rop']);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'module_levels'").get().n, 0);
   // Повторный запуск ничего не перезаписывает, даже если владелец снял все галочки
   db.exec('DELETE FROM role_modules');
-  createCore({ db, dataKey: randomBytes(32).toString('base64'), mail: async () => {} });
+  await createCore({ db: sqliteDb(db), dataKey: randomBytes(32).toString('base64'), mail: async () => {} });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM role_modules').get().n, 0);
 });
 
 test('разработчик добавляет сотрудника: свой пароль или сгенерированный, с письмом или без', async () => {
-  const { core, signIn, owner, sent } = setup();
+  const { core, signIn, owner, sent } = await setup();
   const own = await owner();
   const before = sent.length;
   const r = await core.addUser(own, { email: 'g@prostor.test', name: 'Глеб', role: 'rop', sendMail: false });
@@ -180,7 +182,7 @@ test('разработчик добавляет сотрудника: свой �
   await core.addUser(own, { email: 'h@prostor.test', password: 'MyOwnPass123' });
   assert.match(sent.at(-1).text, /Пароль: MyOwnPass123/);
   const rop = await signIn('g@prostor.test', r.password);
-  core.setAccess(own, { role: 'rop', module: 'dev-console', allowed: true });
+  await core.setAccess(own, { role: 'rop', module: 'dev-console', allowed: true });
   await assert.rejects(core.addUser(rop, { email: 'i@prostor.test', role: 'developer' }), { code: 'forbidden' });
   // Сбросить пароль владельцу может только владелец
   await assert.rejects(core.resetUserPassword(rop, own.id), { code: 'forbidden' });
@@ -188,51 +190,51 @@ test('разработчик добавляет сотрудника: свой �
 });
 
 test('телефон меняется только по коду с почты', async () => {
-  const { core, signIn, codeFor } = setup();
+  const { core, signIn, codeFor } = await setup();
   await core.createUser({ email: 'p@prostor.test' });
   const u = await signIn('p@prostor.test');
   await assert.rejects(core.requestPhone(u, { phone: '123' }), { code: 'bad_phone' });
   const { challenge } = await core.requestPhone(u, { phone: '8 (900) 111-22-33' });
-  assert.throws(() => core.confirmPhone(u, { challenge, code: 'x' }), { code: 'bad_code' });
-  assert.equal(core.me(u).phone, null);
-  assert.deepEqual(core.confirmPhone(u, { challenge, code: codeFor('p@prostor.test') }), { phone: '79001112233' });
+  await assert.rejects(() => core.confirmPhone(u, { challenge, code: 'x' }), { code: 'bad_code' });
+  assert.equal((await core.me(u)).phone, null);
+  assert.deepEqual(await core.confirmPhone(u, { challenge, code: codeFor('p@prostor.test') }), { phone: '79001112233' });
 });
 
 test('клики считаются по дням по Москве; старые события чистятся', async () => {
-  const { core, signIn, owner, tick } = setup();
+  const { core, signIn, owner, tick } = await setup();
   const own = await owner();
   await core.createUser({ email: 'ag@prostor.test' });
   const ag = await signIn('ag@prostor.test');
   tick(Date.UTC(2026, 11, 3, 22, 30) - Date.UTC(2026, 11, 3, 9, 0)); // 01:30 по Москве 4 декабря
-  core.track(ag, { events: [
+  await core.track(ag, { events: [
     { module: 'promo', action: 'open' }, { module: 'promo', action: 'click', label: 'Создать промо' },
     { module: 'dev-console', action: 'open' }, { module: 'promo', action: 'hack' }
   ] });
-  const s = core.stats(own, { days: 7 });
+  const s = await core.stats(own, { days: 7 });
   assert.deepEqual(s.modules.map((m) => ({ ...m })), [{ module: 'promo', opens: 1, clicks: 1, users: 1 }]);
   assert.deepEqual(s.daily.map((d) => d.day), ['2026-12-04']);
   assert.equal(mskDay(Date.UTC(2026, 11, 3, 20, 59)), '2026-12-03');
-  assert.equal(core.userActivity(own, ag.id).top[0].label, 'Создать промо');
+  assert.equal((await core.userActivity(own, ag.id)).top[0].label, 'Создать промо');
   tick(91 * 86400000);
-  core.track(ag, { events: [] });
-  assert.equal(core.userActivity(own, ag.id).recent.length, 0);
-  assert.equal(core.userActivity(own, ag.id).modules[0].clicks, 1); // сводка по дням остаётся
+  await core.track(ag, { events: [] });
+  assert.equal((await core.userActivity(own, ag.id)).recent.length, 0);
+  assert.equal((await core.userActivity(own, ag.id)).modules[0].clicks, 1); // сводка по дням остаётся
 });
 
 test('центр управления: только владельцы, последнего владельца не убрать', async () => {
-  const { core, signIn, owner } = setup();
+  const { core, signIn, owner } = await setup();
   const own = await owner();
   await core.createUser({ email: 'ag@prostor.test' });
   const ag = await signIn('ag@prostor.test');
-  assert.throws(() => core.access(ag), { code: 'forbidden' });
-  assert.throws(() => core.setUser(ag, ag.id, { isOwner: true }), { code: 'forbidden' });
-  assert.throws(() => core.setUser(own, own.id, { isOwner: false }), { code: 'last_owner' });
+  await assert.rejects(() => core.access(ag), { code: 'forbidden' });
+  await assert.rejects(() => core.setUser(ag, ag.id, { isOwner: true }), { code: 'forbidden' });
+  await assert.rejects(() => core.setUser(own, own.id, { isOwner: false }), { code: 'last_owner' });
   // Ошибка — правка не применена целиком: роль не сменилась
-  assert.throws(() => core.setUser(own, own.id, { role: 'agent', blocked: true }), { code: 'last_owner' });
-  assert.equal(core.me(own).role, 'developer');
-  core.setUser(own, ag.id, { blocked: true });
-  assert.throws(() => core.session('anything'), { code: 'unauthorized' });
-  assert.ok(core.access(own).log.some((l) => l.action === 'user.block'));
+  await assert.rejects(() => core.setUser(own, own.id, { role: 'agent', blocked: true }), { code: 'last_owner' });
+  assert.equal((await core.me(own)).role, 'developer');
+  await core.setUser(own, ag.id, { blocked: true });
+  await assert.rejects(() => core.session('anything'), { code: 'unauthorized' });
+  assert.ok((await core.access(own)).log.some((l) => l.action === 'user.block'));
 });
 
 test('лимит запросов — по связке «адрес + почта»', () => {
@@ -247,7 +249,7 @@ test('лимит запросов — по связке «адрес + почт�
 });
 
 test('HTTP: страницы по адресам, вход в два шага, разделы ПРОСТОРа только после входа и без учёта регистра', async () => {
-  const { core, passwordFor, codeFor } = setup();
+  const { core, passwordFor, codeFor } = await setup();
   await core.createUser({ email: 'h@prostor.test' });
   const server = createApi(core, { staticDir: fileURLToPath(new URL('../../app/', import.meta.url)) }).listen(0);
   const base = `http://localhost:${server.address().port}`;
@@ -279,10 +281,10 @@ test('HTTP: страницы по адресам, вход в два шага, �
 });
 
 test('HTTP: файлы данных сборки — только тем, у кого открыт читающий их раздел; сборка — только во встроенном окне', async () => {
-  const { core, owner, passwordFor } = setup({ emailCodes: false });
+  const { core, owner, passwordFor } = await setup({ emailCodes: false });
   const own = await owner();
   await core.createUser({ email: 'ag@prostor.test' });
-  for (const m of ['deals', 'rental', 'karta', 'erz']) core.setAccess(own, { role: 'agent', module: m, allowed: false });
+  for (const m of ['deals', 'rental', 'karta', 'erz']) await core.setAccess(own, { role: 'agent', module: m, allowed: false });
   const server = createApi(core, { staticDir: fileURLToPath(new URL('../../app/', import.meta.url)) }).listen(0);
   const base = `http://localhost:${server.address().port}`;
   try {
@@ -298,9 +300,9 @@ test('HTTP: файлы данных сборки — только тем, у к�
     assert.equal(await get(file('erz')), 403);
     assert.equal(await get(file('rewards')), 403); // КВ застройщиков у агента нет
     assert.equal(await get(file('index')), 200);
-    core.setAccess(own, { role: 'agent', module: 'commission', allowed: true });
+    await core.setAccess(own, { role: 'agent', module: 'commission', allowed: true });
     assert.equal(await get(file('rewards')), 200);
-    core.setAccess(own, { role: 'agent', module: 'rental', allowed: true }); // аренда читает сделки
+    await core.setAccess(own, { role: 'agent', module: 'rental', allowed: true }); // аренда читает сделки
     assert.equal(await get(file('deals')), 200);
     assert.equal(await get('/legacy/index.html', { 'sec-fetch-dest': 'document' }), 403);
     assert.equal(await get('/legacy/index.html', { 'sec-fetch-dest': 'iframe' }), 200);
@@ -312,33 +314,33 @@ test('копия базы: одна в день по Москве, старые 
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { backupNow } = await import('../src/backup.js');
-  const { core, owner } = setup();
+  const { core, owner } = await setup({ db: sqliteDb() }); // копии файла — только у SQLite
   await owner();
   const dir = mkdtempSync(join(tmpdir(), 'pa-backup-'));
   for (const d of ['2026-11-01', '2026-11-02', '2026-11-03']) writeFileSync(join(dir, `assistant-${d}.db`), '');
   let t = Date.UTC(2026, 11, 3, 22, 0); // 01:00 по Москве — уже 4 декабря
-  const file = backupNow(core, dir, 2, () => t);
+  const file = await backupNow(core, dir, 2, () => t);
   assert.match(file, /assistant-2026-12-04\.db$/);
-  assert.equal(backupNow(core, dir, 2, () => t), null);
+  assert.equal(await backupNow(core, dir, 2, () => t), null);
   assert.deepEqual(readdirSync(dir).sort(), ['assistant-2026-11-03.db', 'assistant-2026-12-04.db']);
   assert.equal(new DatabaseSync(file).prepare('SELECT COUNT(*) AS n FROM users').get().n, 1);
 });
 
 test('центр управления берёт сотрудников своим адресом: разработчику без владельца — нет', async () => {
-  const { core, signIn, owner } = setup();
+  const { core, signIn, owner } = await setup();
   const own = await owner();
   await core.addUser(own, { email: 'dv@prostor.test', role: 'developer' });
   const dv = await signIn('dv@prostor.test');
-  assert.equal(core.people(own).length, 2);
-  assert.throws(() => core.people(dv), { code: 'forbidden' });
-  assert.equal(core.users(dv).length, 2); // консоль разработчика при этом работает
+  assert.equal((await core.people(own)).length, 2);
+  await assert.rejects(() => core.people(dv), { code: 'forbidden' });
+  assert.equal((await core.users(dv)).length, 2); // консоль разработчика при этом работает
 });
 
 test('HTTP: карта новостроек — данные, фото и фиды только с доступом к разделу', async () => {
-  const { core, owner, passwordFor } = setup({ emailCodes: false });
+  const { core, owner, passwordFor } = await setup({ emailCodes: false });
   const own = await owner();
   await core.createUser({ email: 'ag@prostor.test' });
-  core.setAccess(own, { role: 'agent', module: 'karta', allowed: false });
+  await core.setAccess(own, { role: 'agent', module: 'karta', allowed: false });
   const server = createApi(core, { staticDir: fileURLToPath(new URL('../../app/', import.meta.url)) }).listen(0);
   const base = `http://localhost:${server.address().port}`;
   try {
@@ -353,11 +355,11 @@ test('HTTP: карта новостроек — данные, фото и фид
     assert.notEqual((await get('/modules/karta/img/1.jpg')).status, 403); // обложки ЖК нужны и брокер-турам
     assert.notEqual((await get('/modules/karta/gal/1.json')).status, 403);
     assert.equal((await get('/modules/karta/feeds/index.json')).status, 403); // фиды — только с картой
-    core.setAccess(own, { role: 'agent', module: 'tours', allowed: false });
+    await core.setAccess(own, { role: 'agent', module: 'tours', allowed: false });
     assert.equal((await get('/modules/karta/img/1.jpg')).status, 403);
     assert.equal((await get('/modules/karta/gal/1.json')).status, 403);
     assert.equal((await get('/modules/karta/page.html')).status, 200); // разметка без данных
-    core.setAccess(own, { role: 'agent', module: 'karta', allowed: true });
+    await core.setAccess(own, { role: 'agent', module: 'karta', allowed: true });
     const data = await (await get('/modules/karta/data/karta.json')).json();
     assert.ok(data.DATA.items.length > 400 && data.DATA.items.every((it) => typeof it.la === 'number' && typeof it.lo === 'number'));
     // обложки ещё нет на сервере (karta-sync не забрал) — запасной адрес сборки ПРОСТОРа
@@ -367,60 +369,60 @@ test('HTTP: карта новостроек — данные, фото и фид
 });
 
 test('роли: АУП есть сразу; добавить, переименовать, закрепить и удалить может только владелец', async () => {
-  const { core, signIn, owner } = setup();
+  const { core, signIn, owner } = await setup();
   const own = await owner();
-  const titles = () => core.access(own).roles.map((r) => r.title);
-  assert.deepEqual(titles(), ['Агент', 'Консультант', 'РОП', 'АУП', 'Фиксатор', 'Разработчик']);
-  assert.ok(core.access(own).access.aup.includes('dashboard'));
+  const titles = async () => (await core.access(own)).roles.map((r) => r.title);
+  assert.deepEqual(await titles(), ['Агент', 'Консультант', 'РОП', 'АУП', 'Фиксатор', 'Разработчик']);
+  assert.ok((await core.access(own)).access.aup.includes('dashboard'));
 
-  const { id } = core.addRole(own, { title: '  Юрист ' });
-  assert.ok(titles().includes('Юрист'));
-  assert.throws(() => core.addRole(own, { title: 'юрист' }), { code: 'role_exists' });
-  assert.throws(() => core.addRole(own, { title: ' ' }), { code: 'bad_request' });
-  core.setRole(own, id, { title: 'Юристы' });
-  core.setAccess(own, { role: id, module: 'stats', allowed: true });
+  const { id } = await core.addRole(own, { title: '  Юрист ' });
+  assert.ok((await titles()).includes('Юрист'));
+  await assert.rejects(() => core.addRole(own, { title: 'юрист' }), { code: 'role_exists' });
+  await assert.rejects(() => core.addRole(own, { title: ' ' }), { code: 'bad_request' });
+  await core.setRole(own, id, { title: 'Юристы' });
+  await core.setAccess(own, { role: id, module: 'stats', allowed: true });
 
   // Сотрудник новой роли видит отмеченное; пока он есть — роль не удалить
   await core.addUser(own, { email: 'yu@prostor.test', role: id });
   const yu = await signIn('yu@prostor.test');
-  assert.deepEqual(core.me(yu).modules, ['stats']);
-  assert.equal(core.me(yu).roleTitle, 'Юристы');
-  assert.throws(() => core.deleteRole(own, id), { code: 'role_in_use' });
-  core.setUser(own, yu.id, { role: 'aup' });
+  assert.deepEqual((await core.me(yu)).modules, ['stats']);
+  assert.equal((await core.me(yu)).roleTitle, 'Юристы');
+  await assert.rejects(() => core.deleteRole(own, id), { code: 'role_in_use' });
+  await core.setUser(own, yu.id, { role: 'aup' });
 
   // Закреплённая не удаляется; «Агент» и «Разработчик» — никогда
-  core.setRole(own, id, { pinned: true });
-  assert.throws(() => core.deleteRole(own, id), { code: 'role_pinned' });
-  core.setRole(own, id, { pinned: false });
-  assert.throws(() => core.deleteRole(own, 'developer'), { code: 'bad_role' });
-  core.setRole(own, 'agent', { pinned: false });
-  assert.throws(() => core.deleteRole(own, 'agent'), { code: 'role_default' });
-  assert.throws(() => core.addRole(yu, { title: 'Хакер' }), { code: 'forbidden' });
+  await core.setRole(own, id, { pinned: true });
+  await assert.rejects(() => core.deleteRole(own, id), { code: 'role_pinned' });
+  await core.setRole(own, id, { pinned: false });
+  await assert.rejects(() => core.deleteRole(own, 'developer'), { code: 'bad_role' });
+  await core.setRole(own, 'agent', { pinned: false });
+  await assert.rejects(() => core.deleteRole(own, 'agent'), { code: 'role_default' });
+  await assert.rejects(() => core.addRole(yu, { title: 'Хакер' }), { code: 'forbidden' });
 
-  core.deleteRole(own, id);
-  assert.ok(!titles().includes('Юристы'));
-  assert.ok(!(id in core.access(own).access));
-  assert.throws(() => core.setUser(own, yu.id, { role: id }), { code: 'bad_role' });
-  assert.ok(core.access(own).log.some((l) => l.action === 'role.delete' && l.detail === 'Юристы'));
+  await core.deleteRole(own, id);
+  assert.ok(!(await titles()).includes('Юристы'));
+  assert.ok(!(id in (await core.access(own)).access));
+  await assert.rejects(() => core.setUser(own, yu.id, { role: id }), { code: 'bad_role' });
+  assert.ok((await core.access(own)).log.some((l) => l.action === 'role.delete' && l.detail === 'Юристы'));
 });
 
 test('разработчик смотрит платформу глазами другой роли и возвращается к своей', async () => {
-  const { core, passwordFor } = setup({ emailCodes: false });
+  const { core, passwordFor } = await setup({ emailCodes: false });
   await core.makeOwner('dev@prostor.test');
   const { token } = await core.login({ login: 'dev@prostor.test', password: passwordFor('dev@prostor.test') });
-  const own = core.me(core.session(token));
+  const own = await core.me(await core.session(token));
   assert.ok(own.modules.includes('control'));
-  const asAgent = core.viewAs(token, { role: 'agent' });
+  const asAgent = await core.viewAs(token, { role: 'agent' });
   assert.equal(asAgent.role, 'agent');
   assert.equal(asAgent.realRole, 'developer');
   assert.equal(asAgent.isOwner, false);
   assert.ok(!asAgent.modules.includes('control') && !asAgent.modules.includes('dev-console'));
-  await assert.rejects(async () => core.devFeeds(core.session(token)), { code: 'forbidden' }); // права API — тоже агента, не владельца
-  assert.equal(core.viewAs(token, { role: 'fixer' }).role, 'fixer'); // из любой роли — в другую
-  assert.throws(() => core.viewAs(token, { role: 'nope' }), { code: 'bad_role' });
-  assert.deepEqual(core.viewAs(token, { role: '' }).modules, own.modules);
+  await assert.rejects(async () => core.devFeeds(await core.session(token)), { code: 'forbidden' }); // права API — тоже агента, не владельца
+  assert.equal((await core.viewAs(token, { role: 'fixer' })).role, 'fixer'); // из любой роли — в другую
+  await assert.rejects(() => core.viewAs(token, { role: 'nope' }), { code: 'bad_role' });
+  assert.deepEqual((await core.viewAs(token, { role: '' })).modules, own.modules);
   // обычный сотрудник переключателем не пользуется
   await core.createUser({ email: 'ag@prostor.test' });
   const t2 = (await core.login({ login: 'ag@prostor.test', password: passwordFor('ag@prostor.test') })).token;
-  assert.throws(() => core.viewAs(t2, { role: 'rop' }), { code: 'forbidden' });
+  await assert.rejects(() => core.viewAs(t2, { role: 'rop' }), { code: 'forbidden' });
 });

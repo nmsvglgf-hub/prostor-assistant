@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import { MODULES, PAGES, ROLES, ROLE_IDS, ACCESS_ROLES, DEFAULT_ACCESS, LEGACY_ROLES } from '../../app/core/catalog.js';
 import { createCore } from '../src/core.js';
+import { sqliteDb } from '../src/db/sqlite.js';
 import { MIGRATIONS } from '../src/migrations.js';
 
 const modulesDir = new URL('../../app/modules/', import.meta.url);
@@ -37,9 +38,9 @@ test('роли описаны полностью, стартовые галоч�
   }
 });
 
-test('ядро: у методов модулей нет одинаковых имён, адреса API не повторяются, база доводится до последней версии', () => {
+test('ядро: у методов модулей нет одинаковых имён, адреса API не повторяются, база доводится до последней версии', async () => {
   const db = new DatabaseSync(':memory:');
-  const core = createCore({ db, dataKey: randomBytes(32).toString('base64'), mail: async () => {} });
+  const core = await createCore({ db: sqliteDb(db), dataKey: randomBytes(32).toString('base64'), mail: async () => {} });
   const keys = core.routes.map((r) => `${r.method} ${r.path}`);
   assert.equal(new Set(keys).size, keys.length, 'один адрес объявлен в двух модулях');
   for (const r of core.routes) assert.equal(typeof r.run, 'function', `${r.method} ${r.path} без обработчика`);
