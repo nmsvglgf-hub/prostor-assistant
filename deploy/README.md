@@ -19,7 +19,7 @@ Node раздаёт и страницы (`app/`), и API (`/api/*`) — это �
 | Этап | Что | Правки кода | Риск |
 |---|---|---|---|
 | A | Linux + nginx + Node, база пока SQLite на Linux | нет | низкий |
-| B | Слой базы → MS SQL, перенос данных, переключение | да (ядро и модули, см. B3) | средний |
+| B | Слой базы → MS SQL, перенос данных, переключение | сделаны в ветке `mssql` (B3) | средний |
 
 ## 1. Пакеты на Linux-машину
 
@@ -51,8 +51,9 @@ sudo apt update && sudo ACCEPT_EULA=Y apt install -y mssql-tools18 unixodbc-dev
 echo 'export PATH="$PATH:/opt/mssql-tools18/bin"' | sudo tee /etc/profile.d/mssql-tools.sh
 ```
 
-npm-зависимостей сейчас нет. На этапе B добавляется одна — драйвер **`mssql`** (на основе `tedious`, чистый JavaScript, ODBC не нужен).
-Это первая зависимость проекта: добавлять только с согласия владельца (правило AGENTS.md).
+Единственная npm-зависимость — драйвер **`mssql`** (на основе `tedious`, чистый JavaScript, ODBC не нужен; согласован владельцем).
+Ставится из `package-lock.json` после каждого обновления кода: `cd /opt/prostor-assistant && sudo -u prostor npm ci --omit=dev`.
+Без `PA_MSSQL_SERVER` драйвер не загружается — на SQLite сервер работает и без `node_modules`.
 
 **Исходящий доступ с Linux-машины** (сервер сам ходит за данными):
 
@@ -182,9 +183,13 @@ sqlcmd -S <сервер> -U <админ> -d prostor_assistant -C -b -f 65001 -i 
 Типы: время — `BIGINT` (мс UTC), флаги — `INT` 0/1, текст — `NVARCHAR`, шифротексты и JSON — `NVARCHAR(MAX)`.
 `seq` заменяет SQLite `rowid` там, где код сортирует по порядку вставки.
 
-### B3. Код: слой базы под MS SQL
+### B3. Код: слой базы под MS SQL — сделано
 
-Сейчас ядро синхронное: `ctx.one/all/run/tx` в `server/src/core.js` вызывают `node:sqlite`. Драйверы MS SQL асинхронные,
+Итог (ветка `mssql`): слой `server/src/db/` (`sqlite.js`, `mssql.js`), выбор по `PA_MSSQL_SERVER` в `env.js`, ядро и модули асинхронные,
+SQL общий для обоих движков (правила — `docs/ARCHITECTURE.md`, «Два движка»), `backup.js` при MS SQL не запускается.
+Ниже — исходный план, по нему сделано.
+
+Было: ядро синхронное: `ctx.one/all/run/tx` в `server/src/core.js` вызывают `node:sqlite`. Драйверы MS SQL асинхронные,
 поэтому правка затрагивает ядро и все модули, которые ходят в базу. Порядок:
 
 1. **Адаптер.** `server/src/db/` — два исполнения одного асинхронного интерфейса `{ one, all, run, tx }`: `sqlite.js` (для тестов,
@@ -213,7 +218,13 @@ sqlcmd -S <сервер> -U <админ> -d prostor_assistant -C -b -f 65001 -i 
    После правок — `rg -n "OR IGNORE|OR REPLACE|ON CONFLICT|LIMIT|RETURNING|rowid|PRAGMA|\|\|" server/src` (в SQL-строках `||` — склейка, в T-SQL `+`).
 6. **backup.js** — не запускать при MS SQL (копии делает SQL Server).
 7. **Тесты.** `node --test server/` идёт на адаптере SQLite и обязан проходить целиком. Плюс один интеграционный прогон тех же тестов
-   на тестовой базе MS SQL (переменная, например `PA_TEST_MSSQL`), прежде чем переключать рабочий сервер.
+   на тестовой базе MS SQL, прежде чем переключать рабочий сервер. Отдельная база с «test» в имени, та же схема, логин с правом
+   читать и писать (тесты очищают все таблицы перед каждым ядром):
+   ```bash
+   sqlcmd -S <сервер> -U <админ> -d prostor_test -C -b -f 65001 -i deploy/mssql/schema.sql
+   PA_TEST_MSSQL='Server=<сервер>,1433;Database=prostor_test;User Id=<логин>;Password=<пароль>;Encrypt=true;TrustServerCertificate=true' \
+     npm run test:mssql      # = node --test --test-concurrency=1 server/
+   ```
 8. Обновить `docs/ARCHITECTURE.md` (раздел «База»), `docs/MODULES.md` и `README.md`.
 
 ### B4. Перенос данных и переключение
@@ -227,8 +238,21 @@ sqlcmd -S <сервер> -U <админ> -d prostor_assistant -C -b -f 65001 -i 
    ```
    Всё идёт одной транзакцией: при ошибке ничего не записано. В конце `sqlcmd` печатает число строк по таблицам — сравнить с `/tmp/counts.txt`.
    Затем удалить `/tmp/data.sql` (в нём шифротексты и хеши паролей).
-4. В `server/.env` прописать `PA_MSSQL_*`, `PA_DATA_KEY` — **тот же**. Запустить службу, пройти «Проверку».
+4. `npm ci --omit=dev`. В `server/.env` прописать `PA_MSSQL_SERVER`, `PA_MSSQL_DB`, `PA_MSSQL_USER`, `PA_MSSQL_PASS`, `PA_MSSQL_TRUST_CERT=1`
+   (самоподписанный сертификат) и `PA_DATA_KEY` — **тот же**. Запустить службу, пройти «Проверку». Схема другой версии —
+   служба не стартует, в журнале «Схема MS SQL версии N, код ждёт M».
 5. Откат: убрать `PA_MSSQL_SERVER` из `.env` и перезапустить — приложение вернётся на SQLite-копию (изменения после переключения в ней не окажутся).
+
+## Миграции
+
+Структуру SQLite сервер доводит сам (`migrations.js`), у MS SQL её меняет администратор: у приложения нет прав DDL.
+Новое изменение базы пишется в двух вариантах одним коммитом:
+1. SQLite — `server/src/schema.sql` + шаг в конец `MIGRATIONS` (`server/src/migrations.js`);
+2. MS SQL — то же в `deploy/mssql/schema.sql` (с новым числом в `INSERT INTO schema_version`) и файл `deploy/mssql/migrate-<номер>.sql`:
+   изменение для существующей базы и последней строкой `UPDATE schema_version SET version = <номер>;`.
+
+Выкладка: `sqlcmd … -i deploy/mssql/migrate-<номер>.sql` → обновить код → перезапустить службу. Сервер сверяет `schema_version`
+с числом шагов `MIGRATIONS` и со старой схемой не запускается.
 
 ## Проверка (после каждого этапа)
 

@@ -34,7 +34,9 @@
 
 Каждый модуль получает [ctx](ARCHITECTURE.md#ядро-ctx), возвращает `{ api, routes }` и подключается в [core.js](../server/src/core.js).
 [http.js](../server/src/http.js) обслуживает `routes`. Таблицы ниже используются модулем, но не являются его приватной базой.
-Схема и миграции: [schema.sql](../server/src/schema.sql) ↔ [migrations.js](../server/src/migrations.js).
+Схема и миграции: [schema.sql](../server/src/schema.sql) ↔ [migrations.js](../server/src/migrations.js) (SQLite) и
+[deploy/mssql/schema.sql](../deploy/mssql/schema.sql) (MS SQL). Запросы идут через слой [db/](../server/src/db/) — `ctx.one/all/run/tx`, всё асинхронное;
+тесты ядра — на SQLite в памяти, с `PA_TEST_MSSQL` — на тестовой базе MS SQL ([for-tests.js](../server/src/db/for-tests.js), [db.test.js](../server/test/db.test.js)).
 
 ### auth
 
@@ -192,7 +194,8 @@
 | [ctx/core.js](../server/src/core.js) | Все серверные модули выше → HTTP → core/tours/structure tests |
 | [ui.js](../app/core/ui.js) | Экраны, импортирующие изменённый помощник; поиск имени через rg → тексты ошибок → UI |
 | [http.js](../server/src/http.js) | Все API и статические данные карты/сборки → core tests; транспорт не переносить в бизнес-модули |
-| [schema.sql](../server/src/schema.sql) | Миграция для существующей базы → модули, читающие таблицу → их тесты |
+| [schema.sql](../server/src/schema.sql) | Миграция для существующей базы → то же для MS SQL ([deploy/mssql](../deploy/mssql/schema.sql)) → модули, читающие таблицу → их тесты |
+| [db/sqlite.js](../server/src/db/sqlite.js), [db/mssql.js](../server/src/db/mssql.js) | Все модули через ctx → db.test, все тесты ядра; при MS SQL — прогон с `PA_TEST_MSSQL` |
 | [drops.js](../app/core/drops.js), [тема](../app/core/cube-theme.css) | Оболочка и встроенные окна → UI на ПК/телефоне, уменьшение движения |
 
 Полная проверка — `node --test server/`; границы импортов — [module-boundaries.test.js](../server/test/module-boundaries.test.js).

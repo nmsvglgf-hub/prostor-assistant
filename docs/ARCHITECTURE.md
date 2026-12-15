@@ -1,7 +1,8 @@
 # Архитектура
 
 Отдельный продукт ПРОСТОРа, не cube CRM, но модули устроены как в cube CRM, чтобы их можно было перенести.
-Стек: Node ≥ 22 без зависимостей (`node:http`, `node:sqlite`, `node:crypto`, `node:tls`), фронт — ES-модули без сборщика.
+Стек: Node ≥ 22.13 (`node:http`, `node:sqlite`, `node:crypto`, `node:tls`), одна npm-зависимость — драйвер `mssql` (только для MS SQL),
+фронт — ES-модули без сборщика.
 
 ## Слои
 
@@ -16,13 +17,14 @@
              ├─ http.js       адреса из модулей, cookie-сессия, лимиты, статика с gzip/ETag, допуск к данным
              ├─ core.js       собирает ctx и подключает server/src/modules/*; сам обновляет общий лист менеджеров (syncManagers)
              ├─ modules/*.js  export default (ctx) => ({ api, routes }); друг друга не вызывают
-             ├─ schema.sql + migrations.js   база SQLite (server/.data/assistant.db)
-             └─ backup.js     копия базы раз в день (14 шт.)
+             ├─ db/sqlite.js | db/mssql.js   слой базы: один асинхронный интерфейс, выбор — env.js (PA_MSSQL_SERVER)
+             ├─ schema.sql + migrations.js   структура SQLite (server/.data/assistant.db); MS SQL — deploy/mssql/schema.sql
+             └─ backup.js     копия файла SQLite раз в день (14 шт.); у MS SQL копии делает SQL Server
 ```
 
 ## Поток запроса
 
-`http.js` находит маршрут из `core.routes` → лимит попыток → `r.user()` по cookie → метод модуля →
+`http.js` находит маршрут из `core.routes` → лимит попыток → `await r.user()` по cookie → метод модуля →
 `ctx.need(user, '<раздел>')` проверяет допуск → JSON. Ошибки — `CoreError(code, status)` из `kit.js`.
 
 ## Права
@@ -40,6 +42,24 @@
 Просроченные подборки, сессии, коды и сырые клики чистит `ctx.cleanup`.
 Новая база — `schema.sql`; существующие доводятся шагами `MIGRATIONS` (номер = `user_version`).
 
+### Два движка: SQLite и MS SQL
+
+`server/src/db/` — один асинхронный интерфейс в двух исполнениях: `one(sql, …args)` → строка, `all` → строки, `run` → `{ changes }`,
+`tx(fn)` → результат `fn`; плейсхолдеры — `?`. [env.js](../server/src/env.js) берёт [mssql.js](../server/src/db/mssql.js), если задан
+`PA_MSSQL_SERVER` (рабочий сервер), иначе [sqlite.js](../server/src/db/sqlite.js) (разработка, тесты, откат).
+- Все методы ядра и модулей асинхронные; `createCore` тоже (`await createCore(…)`).
+- `tx(fn)`: в MS SQL — транзакция `SERIALIZABLE` (лист ожидания туров, блокировки входа); все запросы внутри `fn`, в том числе
+  через `ctx.audit`/`ctx.notify`, идут через неё (AsyncLocalStorage). Внутри — только последовательные `await`, без `Promise.all`;
+  `fn` меняет только базу: жертва взаимоблокировки повторяется до 3 раз. В SQLite запросы снаружи ждут конца транзакции.
+- MS SQL: `?` → `@p1…`, BIGINT (время, IDENTITY) приходит числом, как в SQLite. Структуру ставит администратор
+  ([deploy/mssql/schema.sql](../deploy/mssql/schema.sql)), у приложения нет прав DDL: ядро только сверяет `schema_version` с `MIGRATIONS.length`
+  и иначе не запускается. `schema.sql`/`migrations.js` выполняются только на SQLite.
+- Диалект. Общий SQL пишется так, чтобы работал в обоих (`INSERT … SELECT … WHERE NOT EXISTS` вместо `INSERT OR IGNORE`, `MAX()` вместо `LIMIT 1`).
+  Где нельзя — `ctx.mssql ? '…' : '…'`: upsert — `MERGE … WITH (HOLDLOCK)` против `ON CONFLICT`, `RETURNING` → `OUTPUT inserted.…`.
+  Порядок вставки — `${ctx.seq}` (`rowid` / `seq`), «первые n» — `${ctx.limit(n)}` в конце после `ORDER BY`. Склейка строк `||`/`+`
+  и `PRAGMA` в модулях не используются.
+- Строки MS SQL сравнивает без учёта хвостовых пробелов, сортирует по collation `Cyrillic_General_100_CS_AS` — не опираться на бинарный порядок.
+
 ## Внешнее
 
 - Карта: MapLibre + OpenFreeMap (без ключа); данные карты тянут `karta-sync.js` и `karta-photos.js`.
@@ -56,7 +76,7 @@ flowchart LR
   Client --> HTTP[HTTP: cookie и маршрут]
   HTTP --> Feature[api/routing функционального модуля]
   Feature --> Context[ctx: права, данные, аудит]
-  Context --> DB[(SQLite)]
+  Context --> DB[(SQLite / MS SQL)]
   Context --> Mail[Почтовый адаптер]
   Catalog[core/catalog.js] --> Shell[Оболочка и меню]
   Catalog --> Context
@@ -72,7 +92,7 @@ flowchart LR
 ## Ядро ctx
 
 Контракт задан объектом `ctx` в [core.js](../server/src/core.js); не создавать вторую реализацию или отдельный реестр.
-- Данные: `one/all/run/tx`, `cipher`, `byId/byEmail/emailOf/publicUser`.
+- Данные (всё асинхронное): `one/all/run/tx`, `seq/limit/mssql` (диалект, см. [База](#два-движка-sqlite-и-ms-sql)), `cipher`, `byId/byEmail/emailOf/publicUser`.
 - Доступ: `roles/role/modulesOf/need/owner/corporate`.
 - Инфраструктура: `send/audit/cleanup/now/log/appUrl/emailCodes`; `db` передаётся существующим контрактом.
 - Возвращаемое модулем `api` собирается в ядро; `routes` содержит HTTP-обработчики модуля.
@@ -90,9 +110,9 @@ flowchart LR
    Новый общий код размещается в существующем ядре/общей библиотеке, без зависимости общего слоя от функции.
 3. Экран использует своё поддерево и `app/core/`; не импортирует реализацию другого экрана или серверный код.
    Связь между функциями — через имеющийся API и общие контракты, без прямого вызова чужих внутренностей.
-4. Пользователь и доступ проверяются на сервере: `r.user()` → `ctx.need` / `ctx.owner` и предметные ограничения.
+4. Пользователь и доступ проверяются на сервере: `await r.user()` → `await ctx.need` / `ctx.owner` и предметные ограничения.
    Видимость меню и роль внутри legacy не заменяют эту проверку.
-5. Схема новой базы и миграции существующей меняются вместе. `users` и роли — общие данные;
+5. Схема новой базы и миграции существующей меняются вместе — в двух вариантах, SQLite и MS SQL ([CONVENTIONS.md](CONVENTIONS.md)). `users` и роли — общие данные;
    модули не создают собственные копии аккаунтов и не обходят шифрование/аудит ядра.
 
 [module-boundaries.test.js](../server/test/module-boundaries.test.js) проверяет границы литеральных ES-импортов.
