@@ -31,27 +31,27 @@ export function cleanLot(l) {
 
 export default (ctx) => {
   const api = {
-    createPresentation(user, body = {}) {
-      ctx.need(user, 'karta');
-      if (ctx.one('SELECT COUNT(*) AS n FROM presentations WHERE created_by = ? AND created_at > ?', user.id, ctx.now() - 86400000).n >= MAX_PER_DAY) throw new CoreError('too_many_requests', 429);
+    async createPresentation(user, body = {}) {
+      await ctx.need(user, 'karta');
+      if ((await ctx.one('SELECT COUNT(*) AS n FROM presentations WHERE created_by = ? AND created_at > ?', user.id, ctx.now() - 86400000)).n >= MAX_PER_DAY) throw new CoreError('too_many_requests', 429);
       const lots = Array.isArray(body.lots) ? body.lots : [];
       if (!lots.length || lots.length > MAX_LOTS) throw new CoreError('bad_request');
       const agent = body.contacts === false ? null : { name: user.name || '', phone: user.phone_enc ? ctx.cipher.decrypt(user.phone_enc) : '' };
       const data = { title: str(body.title, 120) || 'Подборка квартир', client: str(body.client, 120), agent, lots: lots.map(cleanLot), createdAt: ctx.now() };
       const id = randomBytes(12).toString('base64url'); // 96 бит — ссылку не подобрать перебором
-      ctx.run('DELETE FROM presentations WHERE expires_at < ?', ctx.now());
-      ctx.run('INSERT INTO presentations (id, data, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)', id, JSON.stringify(data), user.id, ctx.now(), ctx.now() + KEEP_MS);
+      await ctx.run('DELETE FROM presentations WHERE expires_at < ?', ctx.now());
+      await ctx.run('INSERT INTO presentations (id, data, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)', id, JSON.stringify(data), user.id, ctx.now(), ctx.now() + KEEP_MS);
       return { id, expiresAt: ctx.now() + KEEP_MS };
     },
     // Без входа: только по ссылке, только пока не истекла
-    presentation(id) {
-      const row = /^[\w-]{16}$/.test(String(id)) && ctx.one('SELECT data, expires_at FROM presentations WHERE id = ?', String(id));
+    async presentation(id) {
+      const row = /^[\w-]{16}$/.test(String(id)) && await ctx.one('SELECT data, expires_at FROM presentations WHERE id = ?', String(id));
       if (!row || row.expires_at < ctx.now()) throw new CoreError('not_found', 404);
       return JSON.parse(row.data);
     }
   };
   const routes = [
-    { method: 'POST', path: '/api/karta/presentations', maxBody: MAX_BODY, run: (r) => api.createPresentation(r.user(), r.body) },
+    { method: 'POST', path: '/api/karta/presentations', maxBody: MAX_BODY, run: async (r) => api.createPresentation(await r.user(), r.body) },
     { method: 'GET', path: '/api/karta/p/:id', run: (r) => api.presentation(r.params.id) }
   ];
   return { api, routes };

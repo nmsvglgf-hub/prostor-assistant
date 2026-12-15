@@ -14,14 +14,22 @@ export default function auth(ctx) {
   // Чужой перебор с другого адреса не запирает сотрудника: он входит со своего (решение после аудита 2026-12-11).
   // shortcut: злоумышленник с множеством адресов получает по 5 попыток на адрес; при выданных паролях (12 знаков) это не подбор
   // Счётчик растёт в самой базе: параллельные неверные пароли не перезаписывают друг друга
-  const lockOf = (u, ip) => one('SELECT locked_until FROM login_locks WHERE user_id = ? AND ip = ?', u.id, ip)?.locked_until > now();
-  function failAttempt(u, ip, code) {
-    const { failed } = one(`INSERT INTO login_locks (user_id, ip, failed, at) VALUES (?, ?, 1, ?)
-      ON CONFLICT (user_id, ip) DO UPDATE SET failed = failed + 1, at = excluded.at RETURNING failed`, u.id, ip, now());
+  const lockOf = async (u, ip) => (await one('SELECT locked_until FROM login_locks WHERE user_id = ? AND ip = ?', u.id, ip))?.locked_until > now();
+  const BUMP = ctx.mssql
+    ? `MERGE login_locks WITH (HOLDLOCK) AS l USING (SELECT ? AS user_id, ? AS ip, ? AS at) AS s ON l.user_id = s.user_id AND l.ip = s.ip
+      WHEN MATCHED THEN UPDATE SET failed = l.failed + 1, at = s.at
+      WHEN NOT MATCHED THEN INSERT (user_id, ip, failed, at) VALUES (s.user_id, s.ip, 1, s.at) OUTPUT inserted.failed;`
+    : `INSERT INTO login_locks (user_id, ip, failed, at) VALUES (?, ?, 1, ?)
+      ON CONFLICT (user_id, ip) DO UPDATE SET failed = failed + 1, at = excluded.at RETURNING failed`;
+  const LOCKOUT = ctx.mssql
+    ? 'UPDATE login_locks SET failed = 0, lockouts = lockouts + 1 OUTPUT inserted.lockouts WHERE user_id = ? AND ip = ?'
+    : 'UPDATE login_locks SET failed = 0, lockouts = lockouts + 1 WHERE user_id = ? AND ip = ? RETURNING lockouts';
+  async function failAttempt(u, ip, code) {
+    const { failed } = await one(BUMP, u.id, ip, now());
     if (failed >= MAX_FAILED) {
-      const { lockouts } = one('UPDATE login_locks SET failed = 0, lockouts = lockouts + 1 WHERE user_id = ? AND ip = ? RETURNING lockouts', u.id, ip);
-      run('UPDATE login_locks SET locked_until = ? WHERE user_id = ? AND ip = ?', now() + lockDuration(lockouts), u.id, ip);
-      ctx.audit(null, 'user.locked', u.id, `${lockouts} · ${ip}`);
+      const { lockouts } = await one(LOCKOUT, u.id, ip);
+      await run('UPDATE login_locks SET locked_until = ? WHERE user_id = ? AND ip = ?', now() + lockDuration(lockouts), u.id, ip);
+      await ctx.audit(null, 'user.locked', u.id, `${lockouts} · ${ip}`);
       throw new CoreError('locked', 429);
     }
     throw new CoreError(code, 401);
@@ -31,32 +39,32 @@ export default function auth(ctx) {
   async function issueCode(u, kind, subject, text, payload = null) {
     const token = newToken();
     const code = generateCode();
-    run('DELETE FROM codes WHERE user_id = ? AND kind = ?', u.id, kind);
-    run('INSERT INTO codes (token_hash, user_id, kind, code_hash, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+    await run('DELETE FROM codes WHERE user_id = ? AND kind = ?', u.id, kind);
+    await run('INSERT INTO codes (token_hash, user_id, kind, code_hash, payload, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
       sha256(token), u.id, kind, c.index(`${kind}:${token}:${code}`), payload, now() + CODE_MS);
-    try { await ctx.send(ctx.emailOf(u), subject, text(code)); } catch (e) { run('DELETE FROM codes WHERE token_hash = ?', sha256(token)); throw e; }
+    try { await ctx.send(ctx.emailOf(u), subject, text(code)); } catch (e) { await run('DELETE FROM codes WHERE token_hash = ?', sha256(token)); throw e; }
     return token;
   }
   // Проверка кода: 5 попыток на код, просроченный или исчерпанный код удаляется
-  function takeCode(token, kind, code, onWrong) {
-    const row = one('SELECT * FROM codes WHERE token_hash = ? AND kind = ?', sha256(String(token || '')), kind);
+  async function takeCode(token, kind, code, onWrong) {
+    const row = await one('SELECT * FROM codes WHERE token_hash = ? AND kind = ?', sha256(String(token || '')), kind);
     if (!row || row.expires_at < now()) throw new CoreError('code_expired', 400);
     if (row.code_hash !== c.index(`${kind}:${token}:${String(code || '').trim()}`)) {
-      if (row.attempts + 1 >= MAX_FAILED) run('DELETE FROM codes WHERE token_hash = ?', row.token_hash);
-      else run('UPDATE codes SET attempts = attempts + 1 WHERE token_hash = ?', row.token_hash);
-      onWrong?.(row);
+      if (row.attempts + 1 >= MAX_FAILED) await run('DELETE FROM codes WHERE token_hash = ?', row.token_hash);
+      else await run('UPDATE codes SET attempts = attempts + 1 WHERE token_hash = ?', row.token_hash);
+      await onWrong?.(row);
       throw new CoreError('bad_code', 401);
     }
-    run('DELETE FROM codes WHERE token_hash = ?', row.token_hash);
+    await run('DELETE FROM codes WHERE token_hash = ?', row.token_hash);
     return row;
   }
 
-  function startSession(u, ip) {
-    ctx.cleanup();
-    run('DELETE FROM login_locks WHERE user_id = ? AND ip = ?', u.id, ip);
-    run('UPDATE users SET last_login = ?, last_seen = ? WHERE id = ?', now(), now(), u.id);
+  async function startSession(u, ip) {
+    await ctx.cleanup();
+    await run('DELETE FROM login_locks WHERE user_id = ? AND ip = ?', u.id, ip);
+    await run('UPDATE users SET last_login = ?, last_seen = ? WHERE id = ?', now(), now(), u.id);
     const token = newToken();
-    run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', sha256(token), u.id, now() + SESSION_MS);
+    await run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', sha256(token), u.id, now() + SESSION_MS);
     return { token };
   }
 
@@ -66,12 +74,12 @@ export default function auth(ctx) {
     // ip — адрес запроса (http.js); для блокировки за перебор
     async login({ login, password }, ip = '') {
       const e = normalizeEmail(login);
-      const u = e && ctx.byEmail(e);
+      const u = e && await ctx.byEmail(e);
       const pass = String(password || '');
       if (!u) { await verifyPassword(pass, DUMMY_HASH); throw new CoreError('bad_credentials', 401); }
       // Заблокирован — та же задержка, что у проверки пароля: по времени ответа не отличить от обычной попытки
-      if (lockOf(u, ip)) { await verifyPassword(pass, DUMMY_HASH); throw new CoreError('locked', 429); }
-      if (!(await verifyPassword(pass, u.pass_hash))) failAttempt(u, ip, 'bad_credentials');
+      if (await lockOf(u, ip)) { await verifyPassword(pass, DUMMY_HASH); throw new CoreError('locked', 429); }
+      if (!(await verifyPassword(pass, u.pass_hash))) await failAttempt(u, ip, 'bad_credentials');
       // Блокировку показываем только после верного пароля — иначе по ответу можно перебирать почты
       if (u.blocked) throw new CoreError('blocked', 403);
       if (!emailCodes) return startSession(u, ip);
@@ -81,50 +89,50 @@ export default function auth(ctx) {
     },
 
     // Шаг 2: код с почты. Неверный код считается как неверный пароль.
-    verifyLogin({ challenge, code }, ip = '') {
-      const row = takeCode(challenge, 'login', code, (r) => failAttempt(ctx.byId(r.user_id), ip, 'bad_code'));
-      const u = ctx.byId(row.user_id);
-      if (lockOf(u, ip)) throw new CoreError('locked', 429);
+    async verifyLogin({ challenge, code }, ip = '') {
+      const row = await takeCode(challenge, 'login', code, async (r) => failAttempt(await ctx.byId(r.user_id), ip, 'bad_code'));
+      const u = await ctx.byId(row.user_id);
+      if (await lockOf(u, ip)) throw new CoreError('locked', 429);
       if (u.blocked) throw new CoreError('blocked', 403);
       return startSession(u, ip);
     },
 
     // Сотрудник по токену сессии (внутренний объект со строкой базы)
-    session(token) {
-      const s = token && one('SELECT * FROM sessions WHERE token_hash = ?', sha256(String(token)));
+    async session(token) {
+      const s = token && await one('SELECT * FROM sessions WHERE token_hash = ?', sha256(String(token)));
       if (!s || s.expires_at < now()) throw new CoreError('unauthorized', 401);
-      const u = one('SELECT * FROM users WHERE id = ?', s.user_id);
+      const u = await one('SELECT * FROM users WHERE id = ?', s.user_id);
       if (!u || u.blocked) throw new CoreError('unauthorized', 401);
-      if (!u.last_seen || now() - u.last_seen > SEEN_STEP_MS) run('UPDATE users SET last_seen = ? WHERE id = ?', now(), u.id);
+      if (!u.last_seen || now() - u.last_seen > SEEN_STEP_MS) await run('UPDATE users SET last_seen = ? WHERE id = ?', now(), u.id);
       // Разработчик в режиме «смотреть как»: всё ядро видит его с выбранной ролью и без прав владельца.
       // view_from — настоящая роль, по ней доступен только сам переключатель (viewAs)
-      const as = s.view_as && ctx.role(u.role)?.seesAll && ctx.role(s.view_as);
+      const as = s.view_as && (await ctx.role(u.role))?.seesAll && await ctx.role(s.view_as);
       return as && !as.seesAll ? { ...u, role: as.id, is_owner: 0, view_from: u.role } : u;
     },
 
-    me: (u) => ({ ...ctx.publicUser(u), mustChange: !!u.must_change, phone: c.decrypt(u.phone_enc), modules: ctx.modulesOf(u), roles: ctx.roles().map(({ id, title, ownerGrants }) => ({ id, title, ownerGrants })),
+    me: async (u) => ({ ...(await ctx.publicUser(u)), mustChange: !!u.must_change, phone: c.decrypt(u.phone_enc), modules: await ctx.modulesOf(u), roles: (await ctx.roles()).map(({ id, title, ownerGrants }) => ({ id, title, ownerGrants })),
       realRole: u.view_from || u.role }),
 
     // Переключатель «смотреть как»: только для роли, которая видит всё. role '' или своя — вернуться к своему виду
-    viewAs(token, { role } = {}) {
-      const u = api.session(token);
-      if (!ctx.role(u.view_from || u.role)?.seesAll) throw new CoreError('forbidden', 403);
-      const r = role ? ctx.role(String(role)) : null;
+    async viewAs(token, { role } = {}) {
+      const u = await api.session(token);
+      if (!(await ctx.role(u.view_from || u.role))?.seesAll) throw new CoreError('forbidden', 403);
+      const r = role ? await ctx.role(String(role)) : null;
       if (role && !r) throw new CoreError('bad_role');
-      run('UPDATE sessions SET view_as = ? WHERE token_hash = ?', r && !r.seesAll ? r.id : null, sha256(String(token)));
-      ctx.audit(u, 'user.view_as', u.id, r && !r.seesAll ? r.id : '');
-      return api.me(api.session(token));
+      await run('UPDATE sessions SET view_as = ? WHERE token_hash = ?', r && !r.seesAll ? r.id : null, sha256(String(token)));
+      await ctx.audit(u, 'user.view_as', u.id, r && !r.seesAll ? r.id : '');
+      return api.me(await api.session(token));
     },
 
-    logout(token) { run('DELETE FROM sessions WHERE token_hash = ?', sha256(String(token))); },
+    async logout(token) { await run('DELETE FROM sessions WHERE token_hash = ?', sha256(String(token))); },
 
     async changePassword(u, { oldPassword, newPassword }) {
       if (typeof newPassword !== 'string' || newPassword.length < 10) throw new CoreError('weak_password');
       if (!(await verifyPassword(String(oldPassword || ''), u.pass_hash))) throw new CoreError('bad_credentials', 401);
       if (newPassword === oldPassword) throw new CoreError('same_password');
-      run('UPDATE users SET pass_hash = ?, must_change = 0 WHERE id = ?', await hashPassword(newPassword), u.id);
-      run('DELETE FROM sessions WHERE user_id = ?', u.id);
-      ctx.notify(u.id, { kind: 'account', title: 'Пароль изменён', body: 'Если это были не вы — сразу напишите владельцу ассистента.', link: '/profile' });
+      await run('UPDATE users SET pass_hash = ?, must_change = 0 WHERE id = ?', await hashPassword(newPassword), u.id);
+      await run('DELETE FROM sessions WHERE user_id = ?', u.id);
+      await ctx.notify(u.id, { kind: 'account', title: 'Пароль изменён', body: 'Если это были не вы — сразу напишите владельцу ассистента.', link: '/profile' });
       return { ok: true };
     },
 
@@ -133,8 +141,8 @@ export default function auth(ctx) {
       const p = normalizePhone(phone);
       if (!p) throw new CoreError('bad_phone');
       if (!emailCodes) {
-        run('UPDATE users SET phone_enc = ? WHERE id = ?', c.encrypt(p), u.id);
-        ctx.audit(u, 'user.phone', u.id);
+        await run('UPDATE users SET phone_enc = ? WHERE id = ?', c.encrypt(p), u.id);
+        await ctx.audit(u, 'user.phone', u.id);
         return { phone: p };
       }
       const challenge = await issueCode(u, 'phone', 'Смена телефона — «Ассистент по новостройкам»',
@@ -142,11 +150,11 @@ export default function auth(ctx) {
       return { challenge };
     },
 
-    confirmPhone(u, { challenge, code }) {
-      const row = takeCode(challenge, 'phone', code);
+    async confirmPhone(u, { challenge, code }) {
+      const row = await takeCode(challenge, 'phone', code);
       if (row.user_id !== u.id) throw new CoreError('code_expired', 400);
-      run('UPDATE users SET phone_enc = ? WHERE id = ?', row.payload, u.id);
-      ctx.audit(u, 'user.phone', u.id);
+      await run('UPDATE users SET phone_enc = ? WHERE id = ?', row.payload, u.id);
+      await ctx.audit(u, 'user.phone', u.id);
       return { phone: c.decrypt(row.payload) };
     }
   };
@@ -155,12 +163,12 @@ export default function auth(ctx) {
   const routes = [
     { method: 'POST', path: '/api/auth/login', limit: 'login', session: 'set', run: (r) => api.login(r.body, r.ip) },
     { method: 'POST', path: '/api/auth/code', limit: 'challenge', session: 'set', run: (r) => api.verifyLogin(r.body, r.ip) },
-    { method: 'POST', path: '/api/auth/logout', session: 'clear', run: (r) => (api.logout(r.token), { ok: true }) },
-    { method: 'POST', path: '/api/auth/password', session: 'clear', run: (r) => api.changePassword(r.user(), r.body) },
-    { method: 'GET', path: '/api/me', run: (r) => api.me(r.user()) },
+    { method: 'POST', path: '/api/auth/logout', session: 'clear', run: async (r) => (await api.logout(r.token), { ok: true }) },
+    { method: 'POST', path: '/api/auth/password', session: 'clear', run: async (r) => api.changePassword(await r.user(), r.body) },
+    { method: 'GET', path: '/api/me', run: async (r) => api.me(await r.user()) },
     { method: 'POST', path: '/api/me/view-as', run: (r) => api.viewAs(r.token, r.body) },
-    { method: 'POST', path: '/api/me/phone', run: (r) => api.requestPhone(r.user(), r.body) },
-    { method: 'POST', path: '/api/me/phone/confirm', run: (r) => api.confirmPhone(r.user(), r.body) }
+    { method: 'POST', path: '/api/me/phone', run: async (r) => api.requestPhone(await r.user(), r.body) },
+    { method: 'POST', path: '/api/me/phone/confirm', run: async (r) => api.confirmPhone(await r.user(), r.body) }
   ];
   return { api, routes };
 }

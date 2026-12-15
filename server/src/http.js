@@ -143,18 +143,18 @@ export function createApi(core, { staticDir = null, secureCookie = false, trustP
       // Имя, которое диск понимает иначе, чем проверка ниже (ſ, K, лигатуры), — не отдаём: допуск проверяется по low
       if (low !== rel.toLowerCase()) return send(404, { error: 'not_found' });
       if (low.startsWith('legacy/') && !PUBLIC_LEGACY.test(low)) {
-        const user = me(req);
+        const user = await me(req);
         // Сборку открываем только во встроенном окне оболочки, а не отдельной страницей со своим меню и всеми разделами.
         // shortcut: мешает случайному обходу, но не тому, кто скачает файлы сборки сам; полностью закроет перенос разделов в свои модули
         if (low === 'legacy/index.html' && req.headers['sec-fetch-dest'] === 'document') return send(403, { error: 'forbidden' });
         // Файл данных — только тем, у кого открыт раздел, который его читает
         const data = Object.entries(LEGACY_DATA).find(([prefix]) => low.startsWith(`legacy/assets/${prefix}-`));
-        if (data && !core.me(user).modules.some((m) => data[1].includes(m))) return send(403, { error: 'forbidden' });
+        if (data && !(await core.me(user)).modules.some((m) => data[1].includes(m))) return send(403, { error: 'forbidden' });
       }
       // Данные своего раздела (modules/<id>/data, у карты ещё фото и фиды) — только тем, у кого раздел открыт
       const own = low.match(/^modules\/([^/]+)\/(data|img|gal|feeds|media)\//);
       // Фото ЖК (обложки img/, галереи gal/ и их файлы media/) показывают и брокер-туры, и КВ застройщиков — у АУП и консультанта карты может не быть
-      if (own && !core.me(me(req)).modules.some((m) => m === own[1] || (own[1] === 'karta' && ['img', 'gal', 'media'].includes(own[2]) && ['tours', 'commission'].includes(m)))) return send(403, { error: 'forbidden' });
+      if (own && !(await core.me(await me(req))).modules.some((m) => m === own[1] || (own[1] === 'karta' && ['img', 'gal', 'media'].includes(own[2]) && ['tours', 'commission'].includes(m)))) return send(403, { error: 'forbidden' });
       const file = await files(rel);
       if (!file && own?.[1] === 'karta' && ['img', 'feeds'].includes(own[2])) {
         res.writeHead(302, { location: KARTA_ORIGIN + 'karta/' + rel.slice('modules/karta/'.length) + url.search });

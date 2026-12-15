@@ -35,8 +35,8 @@ export default (ctx) => {
       return next.length;
     },
     // now — смена идёт прямо сейчас (по Москве); next — ближайшая следующая. Без времени смена — весь день.
-    duty(u) {
-      ctx.need(u, 'duty');
+    async duty(u) {
+      await ctx.need(u, 'duty');
       const t = ctx.now(), today = mskDay(t), d = new Date(t + MSK_OFFSET_MS), mins = d.getUTCHours() * 60 + d.getUTCMinutes();
       const yesterday = mskDay(t - 86400000);
       // Ночная смена (конец раньше начала, «20:00–08:00») идёт с вечера своей даты до утра следующего дня
@@ -50,5 +50,5 @@ export default (ctx) => {
       return { now: rows.find(live) || null, next: rows.find(ahead) || null, syncedAt, sheet: DUTY_SHEET };
     }
   };
-  return { api, routes: [{ method: 'GET', path: '/api/duty', run: (r) => api.duty(r.user()) }] };
+  return { api, routes: [{ method: 'GET', path: '/api/duty', run: async (r) => api.duty(await r.user()) }] };
 };

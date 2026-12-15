@@ -31,42 +31,42 @@ const text = (v, max, required = false) => {
   return s;
 };
 
-export default function fixations(ctx) {
+export default async function fixations(ctx) {
   const { one, all, run, cipher: c } = ctx;
   const dir = ctx.karta?.dir || KARTA_DIR;
   const newLimit = rateLimiter(30, 60 * 60 * 1000, ctx.now); // заявок в час от сотрудника — от случайных повторов и скриптов
   // Имена и контакты — один запрос и одна расшифровка на сотрудника за список, а не на каждую строку
-  const memo = (fn) => { const m = new Map(); return (id) => (m.has(id) ? m.get(id) : m.set(id, fn(id)).get(id)); };
-  const nameOf0 = (id) => { const u = id && one('SELECT name, email_enc FROM users WHERE id = ?', id); return u ? u.name || c.decrypt(u.email_enc) : ''; };
+  const memo = (fn) => { const m = new Map(); return (id) => (m.has(id) ? m.get(id) : m.set(id, fn(id)).get(id)); }; // хранит обещание — запрос один
+  const nameOf0 = async (id) => { const u = id && await one('SELECT name, email_enc FROM users WHERE id = ?', id); return u ? u.name || c.decrypt(u.email_enc) : ''; };
   // Имя файла хранится отдельно: в списке не расшифровываем сам файл (до 3 МБ). Старые строки дописываются при первом чтении.
-  const fileName = (r) => {
+  const fileName = async (r) => {
     if (!r.file_enc) return '';
     if (r.file_name_enc) return c.decrypt(r.file_name_enc);
     const name = JSON.parse(c.decrypt(r.file_enc)).name;
-    run('UPDATE fixations SET file_name_enc = ? WHERE id = ?', c.encrypt(name), r.id);
+    await run('UPDATE fixations SET file_name_enc = ? WHERE id = ?', c.encrypt(name), r.id);
     return name;
   };
 
-  const view = (r, desk, nameOf = nameOf0, agentOf = agentOf0) => ({
+  const view = async (r, desk, nameOf = nameOf0, agentOf = agentOf0) => ({
     id: r.id, client: c.decrypt(r.client_enc), phone: c.decrypt(r.phone_enc), developer: r.developer, zk: r.zk,
     kind: r.kind, budget: r.budget, notes: c.decrypt(r.notes_enc) || '', status: r.status, until: r.until,
-    answer: c.decrypt(r.answer_enc) || '', fileName: fileName(r), request: c.decrypt(r.request_enc) || '', stage: r.stage,
-    source: r.source, fixer: nameOf(r.fixer_id), createdAt: r.created_at, answeredAt: r.answered_at,
-    ...(desk ? { agent: agentOf(r.agent_id) } : {})
+    answer: c.decrypt(r.answer_enc) || '', fileName: await fileName(r), request: c.decrypt(r.request_enc) || '', stage: r.stage,
+    source: r.source, fixer: await nameOf(r.fixer_id), createdAt: r.created_at, answeredAt: r.answered_at,
+    ...(desk ? { agent: await agentOf(r.agent_id) } : {})
   });
   // Фиксатору — как связаться с агентом
-  const agentOf0 = (id) => {
-    const u = one('SELECT name, email_enc, phone_enc FROM users WHERE id = ?', id);
+  const agentOf0 = async (id) => {
+    const u = await one('SELECT name, email_enc, phone_enc FROM users WHERE id = ?', id);
     return u ? { name: u.name, email: c.decrypt(u.email_enc), phone: c.decrypt(u.phone_enc) || '' } : { name: '', email: '', phone: '' };
   };
   // Заявки до карточек (миграция 16) получают индекс телефона при запуске
-  for (const r of all('SELECT id, phone_enc FROM fixations WHERE phone_idx IS NULL')) run('UPDATE fixations SET phone_idx = ? WHERE id = ?', c.index(c.decrypt(r.phone_enc)), r.id);
+  for (const r of await all('SELECT id, phone_enc FROM fixations WHERE phone_idx IS NULL')) await run('UPDATE fixations SET phone_idx = ? WHERE id = ?', c.index(c.decrypt(r.phone_enc)), r.id);
 
   // Заявки (свежие первыми) → карточки клиентов; имя клиента — из последней заявки, свежая активность — выше
-  const cards = (rows, toView) => {
+  const cards = async (rows, toView) => {
     const m = new Map();
     for (const r of rows) {
-      const f = toView(r), k = r.phone_idx;
+      const f = await toView(r), k = r.phone_idx;
       if (!m.has(k)) m.set(k, { phone: f.phone, client: f.client, updatedAt: 0, fixations: [] });
       const card = m.get(k);
       card.fixations.push(f);
@@ -74,11 +74,12 @@ export default function fixations(ctx) {
     }
     return [...m.values()].sort((a, b) => b.updatedAt - a.updatedAt);
   };
-  const row = (id) => one('SELECT * FROM fixations WHERE id = ?', String(id)) || (() => { throw new CoreError('not_found', 404); })();
+  const row = async (id) => (await one('SELECT * FROM fixations WHERE id = ?', String(id))) || (() => { throw new CoreError('not_found', 404); })();
+  const NEWEST = `ORDER BY created_at DESC, ${ctx.seq} DESC`;
 
   // Ответ по заявке: фиксатор (by) или застройщик по API (by = null, source = 'api')
-  function settle(id, { status, until, answer, file }, by, source = 'manual') {
-    const r = row(id);
+  async function settle(id, { status, until, answer, file }, by, source = 'manual') {
+    const r = await row(id);
     if (!STATUSES.includes(status)) throw new CoreError('bad_request');
     let day = null;
     if (status === 'unique') {
@@ -95,19 +96,19 @@ export default function fixations(ctx) {
     }
     const final = status !== 'work';
     // Новый срок — напоминания о нём начинаются заново
-    run(`UPDATE fixations SET status = ?, until = ?, answer_enc = ?, file_enc = ?, file_name_enc = ?, source = ?, fixer_id = ?, answered_at = ?, reminded = 0 WHERE id = ?`,
+    await run(`UPDATE fixations SET status = ?, until = ?, answer_enc = ?, file_enc = ?, file_name_enc = ?, source = ?, fixer_id = ?, answered_at = ?, reminded = 0 WHERE id = ?`,
       status, day, c.encrypt(text(answer, 2000)), fileEnc, nameEnc, source, by?.id || r.fixer_id, final ? ctx.now() : r.answered_at, r.id);
     // Окончательный ответ можно поправить, но прежний остаётся в журнале
     const was = r.status === 'unique' || r.status === 'not_unique' ? ` (было: ${r.status}${r.until ? ' до ' + r.until : ''})` : '';
-    ctx.audit(by, 'fixation.' + status, r.id, r.zk + was);
-    ctx.notify(r.agent_id, { kind: 'fixation', title: ANSWER_TITLE[status] + (day ? ` до ${ruDay(day)}` : ''), body: `${c.decrypt(r.client_enc)} · ${r.zk}`, link: '/fixation' });
-    return view(row(r.id), true);
+    await ctx.audit(by, 'fixation.' + status, r.id, r.zk + was);
+    await ctx.notify(r.agent_id, { kind: 'fixation', title: ANSWER_TITLE[status] + (day ? ` до ${ruDay(day)}` : ''), body: `${c.decrypt(r.client_enc)} · ${r.zk}`, link: '/fixation' });
+    return view(await row(r.id), true);
   }
 
   const api = {
     // Застройщики и их ЖК — из карты новостроек; поле в форме свободное, список только подсказывает
     async fixationOptions(user) {
-      ctx.need(user, 'fixation');
+      await ctx.need(user, 'fixation');
       const devs = await kartaDevelopers(dir);
       return {
         kinds: KINDS,
@@ -117,16 +118,16 @@ export default function fixations(ctx) {
     },
 
     // Карточки клиентов из своих заявок
-    myFixations(user) {
-      ctx.need(user, 'fixation');
+    async myFixations(user) {
+      await ctx.need(user, 'fixation');
       const names = memo(nameOf0);
-      return cards(all('SELECT * FROM fixations WHERE agent_id = ? ORDER BY created_at DESC, rowid DESC', user.id), (r) => view(r, false, names));
+      return cards(await all(`SELECT * FROM fixations WHERE agent_id = ? ${NEWEST}`, user.id), (r) => view(r, false, names));
     },
 
     // Клиент (имя, телефон, примечание) и один или несколько ЖК: objects = [{ developer, zk, kind, budget }]
     // или те же поля прямо в теле. Телефон уже есть в карточке — заявки ложатся в неё. Возвращает карточку клиента.
-    createFixation(user, b = {}) {
-      ctx.need(user, 'fixation');
+    async createFixation(user, b = {}) {
+      await ctx.need(user, 'fixation');
       const phone = normalizePhone(b.phone);
       if (!phone) throw new CoreError('bad_phone');
       const client = text(b.client, 120, true), notes = c.encrypt(text(b.notes, 2000)), idx = c.index(phone);
@@ -137,85 +138,88 @@ export default function fixations(ctx) {
         if (kind && !KINDS.includes(kind)) throw new CoreError('bad_request');
         return { developer: text(o?.developer, 200, true), zk: text(o?.zk, 200, true), kind, budget: text(o?.budget, 60) };
       });
-      // Тот же клиент в тот же ЖК — повтор: своя заявка ещё ждёт ответа или клиент уже уникален (срок не вышел)
+      // Тот же клиент в тот же ЖК — повтор: своя заявка ещё ждёт ответа или клиент уже уникален (срок не вышел).
+      // Проверка и запись — в одной транзакции: два одинаковых запроса подряд не создадут дубль
       const key = (z) => z.toLowerCase().replace(/ё/g, 'е').replace(/^жк\s+/, '');
-      const busy = new Set(all('SELECT zk, status, until FROM fixations WHERE agent_id = ? AND phone_idx = ?', user.id, idx)
-        .filter((r) => OPEN.includes(r.status) || (r.status === 'unique' && r.until >= mskDay(ctx.now()))).map((r) => key(r.zk)));
-      for (const o of objects) {
-        if (busy.has(key(o.zk))) throw new CoreError('fixation_duplicate');
-        busy.add(key(o.zk)); // и внутри одной отправки
-      }
-      try { objects.forEach(() => newLimit(user.id)); } catch { throw new CoreError('too_many_fixations', 429); }
-      ctx.tx(() => objects.forEach((o) => run(`INSERT INTO fixations (id, agent_id, client_enc, phone_enc, phone_idx, developer, zk, kind, budget, notes_enc, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, randomUUID(), user.id, c.encrypt(client), c.encrypt(phone), idx, o.developer, o.zk, o.kind, o.budget, notes, ctx.now())));
-      ctx.audit(user, 'fixation.create', idx.slice(0, 12), objects.map((o) => o.zk).join(', '));
-      ctx.notify(ctx.usersWith('fixation-desk'), { kind: 'fixation', title: objects.length > 1 ? `Новые заявки на фиксацию: ${objects.length}` : 'Новая заявка на фиксацию',
+      await ctx.tx(async () => {
+        const busy = new Set((await all('SELECT zk, status, until FROM fixations WHERE agent_id = ? AND phone_idx = ?', user.id, idx))
+          .filter((r) => OPEN.includes(r.status) || (r.status === 'unique' && r.until >= mskDay(ctx.now()))).map((r) => key(r.zk)));
+        for (const o of objects) {
+          if (busy.has(key(o.zk))) throw new CoreError('fixation_duplicate');
+          busy.add(key(o.zk)); // и внутри одной отправки
+        }
+        try { objects.forEach(() => newLimit(user.id)); } catch { throw new CoreError('too_many_fixations', 429); }
+        for (const o of objects) await run(`INSERT INTO fixations (id, agent_id, client_enc, phone_enc, phone_idx, developer, zk, kind, budget, notes_enc, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, randomUUID(), user.id, c.encrypt(client), c.encrypt(phone), idx, o.developer, o.zk, o.kind, o.budget, notes, ctx.now());
+      });
+      await ctx.audit(user, 'fixation.create', idx.slice(0, 12), objects.map((o) => o.zk).join(', '));
+      await ctx.notify(await ctx.usersWith('fixation-desk'), { kind: 'fixation', title: objects.length > 1 ? `Новые заявки на фиксацию: ${objects.length}` : 'Новая заявка на фиксацию',
         body: `${client} · ${objects.map((o) => o.zk).join(', ')} · от ${user.name || 'агента'}`, link: '/fixation-desk' });
-      return cards(all('SELECT * FROM fixations WHERE agent_id = ? AND phone_idx = ? ORDER BY created_at DESC, rowid DESC', user.id, idx), (r) => view(r, false))[0];
+      return (await cards(await all(`SELECT * FROM fixations WHERE agent_id = ? AND phone_idx = ? ${NEWEST}`, user.id, idx), (r) => view(r, false)))[0];
     },
 
     // shortcut: все заявки одним списком без постраничной выдачи — хватит на тысячи; больше — добавить фильтр по датам на сервере
-    fixationDesk(user) {
-      ctx.need(user, 'fixation-desk');
+    async fixationDesk(user) {
+      await ctx.need(user, 'fixation-desk');
       const names = memo(nameOf0), agents = memo(agentOf0);
-      return cards(all('SELECT * FROM fixations ORDER BY created_at DESC, rowid DESC'), (r) => view(r, true, names, agents));
+      return cards(await all(`SELECT * FROM fixations ${NEWEST}`), (r) => view(r, true, names, agents));
     },
 
     // Агент по своей заявке: extend — продлить уникальность (статус unique), dispute — оспорить «не уникален».
     // Заявка снова ждёт фиксатора; комментарий агента виден фиксатору.
-    requestFixation(user, id, { action, comment } = {}) {
-      ctx.need(user, 'fixation');
-      const r = row(id);
+    async requestFixation(user, id, { action, comment } = {}) {
+      await ctx.need(user, 'fixation');
+      const r = await row(id);
       if (r.agent_id !== user.id) throw new CoreError('not_found', 404);
       const need = { extend: 'unique', dispute: 'not_unique' }[action];
       if (!need) throw new CoreError('bad_request');
       if (r.status !== need) throw new CoreError('fixation_state', 409);
       const note = text(comment, 2000, action === 'dispute'); // спор без объяснения фиксатору не разобрать
-      run('UPDATE fixations SET status = ?, request_enc = ? WHERE id = ?', action, c.encrypt(note), r.id);
-      ctx.audit(user, 'fixation.' + action, r.id, r.zk);
-      ctx.notify(ctx.usersWith('fixation-desk'), { kind: 'fixation', title: action === 'extend' ? 'Агент просит продлить уникальность' : 'Агент оспаривает «не уникален»',
+      await run('UPDATE fixations SET status = ?, request_enc = ? WHERE id = ?', action, c.encrypt(note), r.id);
+      await ctx.audit(user, 'fixation.' + action, r.id, r.zk);
+      await ctx.notify(await ctx.usersWith('fixation-desk'), { kind: 'fixation', title: action === 'extend' ? 'Агент просит продлить уникальность' : 'Агент оспаривает «не уникален»',
         body: `${c.decrypt(r.client_enc)} · ${r.zk} · ${user.name || 'агент'}${note ? ': ' + note : ''}`, link: '/fixation-desk' });
-      return view(row(r.id), false);
+      return view(await row(r.id), false);
     },
 
     // Этап сделки по своей фиксации ('' — снять)
-    setFixationStage(user, id, { stage } = {}) {
-      ctx.need(user, 'fixation');
-      const r = row(id);
+    async setFixationStage(user, id, { stage } = {}) {
+      await ctx.need(user, 'fixation');
+      const r = await row(id);
       if (r.agent_id !== user.id) throw new CoreError('not_found', 404);
       if (stage !== '' && !STAGES.includes(stage)) throw new CoreError('bad_request');
-      run('UPDATE fixations SET stage = ? WHERE id = ?', stage, r.id);
-      ctx.audit(user, 'fixation.stage', r.id, `${r.zk}: ${stage || '—'}`);
-      return view(row(r.id), false);
+      await run('UPDATE fixations SET stage = ? WHERE id = ?', stage, r.id);
+      await ctx.audit(user, 'fixation.stage', r.id, `${r.zk}: ${stage || '—'}`);
+      return view(await row(r.id), false);
     },
 
     // Раз в час (main.js): агенту — за 7 и за 1 день до конца уникальности и когда она истекла. Каждое — один раз на срок:
     // reminded хранит последнее отправленное (7 → 1 → -1), новый срок от фиксатора его обнуляет.
     // Истёкшие давнее 3 дней не трогаем — иначе первый запуск разбудил бы весь архив.
-    fixationReminders() {
+    async fixationReminders() {
       const today = mskDay(ctx.now()), shift = (n) => mskDay(ctx.now() + n * 864e5);
       let sent = 0;
-      for (const r of all("SELECT id, agent_id, client_enc, zk, until, reminded FROM fixations WHERE status IN ('unique', 'extend') AND until BETWEEN ? AND ?", shift(-3), shift(7))) {
+      for (const r of await all("SELECT id, agent_id, client_enc, zk, until, reminded FROM fixations WHERE status IN ('unique', 'extend') AND until BETWEEN ? AND ?", shift(-3), shift(7))) {
         const step = r.until < today ? -1 : r.until <= shift(1) ? 1 : 7;
         if (r.reminded !== 0 && r.reminded <= step) continue;
-        run('UPDATE fixations SET reminded = ? WHERE id = ?', step, r.id);
+        await run('UPDATE fixations SET reminded = ? WHERE id = ?', step, r.id);
         const title = step === -1 ? `Уникальность истекла ${ruDay(r.until)}` : `Уникальность заканчивается ${ruDay(r.until)}`;
-        ctx.notify(r.agent_id, { kind: 'fixation', title, body: `${c.decrypt(r.client_enc)} · ${r.zk}. ${step === -1 ? 'Отправьте заявку заново, если клиент ещё в работе.' : 'Можно попросить продлить в карточке клиента.'}`, link: '/fixation' });
+        await ctx.notify(r.agent_id, { kind: 'fixation', title, body: `${c.decrypt(r.client_enc)} · ${r.zk}. ${step === -1 ? 'Отправьте заявку заново, если клиент ещё в работе.' : 'Можно попросить продлить в карточке клиента.'}`, link: '/fixation' });
         sent++;
       }
       return { sent };
     },
 
-    answerFixation(user, id, body = {}) {
-      ctx.need(user, 'fixation-desk');
+    async answerFixation(user, id, body = {}) {
+      await ctx.need(user, 'fixation-desk');
       return settle(id, body, user);
     },
 
     // Файл ответа: агенту — только по своей заявке, фиксатору — по любой
-    fixationFile(user, id) {
-      const r = row(id);
-      if (!ctx.modulesOf(user).includes('fixation-desk')) {
-        ctx.need(user, 'fixation');
+    async fixationFile(user, id) {
+      const r = await row(id);
+      if (!(await ctx.modulesOf(user)).includes('fixation-desk')) {
+        await ctx.need(user, 'fixation');
         if (r.agent_id !== user.id) throw new CoreError('not_found', 404);
       }
       if (!r.file_enc) throw new CoreError('not_found', 404);
@@ -224,14 +228,14 @@ export default function fixations(ctx) {
   };
 
   const routes = [
-    { method: 'GET', path: '/api/fixations', run: (r) => api.myFixations(r.user()) },
-    { method: 'POST', path: '/api/fixations', run: (r) => api.createFixation(r.user(), r.body) },
-    { method: 'GET', path: '/api/fixations/options', run: (r) => api.fixationOptions(r.user()) },
-    { method: 'GET', path: '/api/fixations/desk', run: (r) => api.fixationDesk(r.user()) },
-    { method: 'POST', path: '/api/fixations/:id/request', run: (r) => api.requestFixation(r.user(), r.params.id, r.body) },
-    { method: 'PUT', path: '/api/fixations/:id/stage', run: (r) => api.setFixationStage(r.user(), r.params.id, r.body) },
-    { method: 'PATCH', path: '/api/fixations/:id', maxBody: MAX_BODY, run: (r) => api.answerFixation(r.user(), r.params.id, r.body) },
-    { method: 'GET', path: '/api/fixations/:id/file', run: (r) => api.fixationFile(r.user(), r.params.id) }
+    { method: 'GET', path: '/api/fixations', run: async (r) => api.myFixations(await r.user()) },
+    { method: 'POST', path: '/api/fixations', run: async (r) => api.createFixation(await r.user(), r.body) },
+    { method: 'GET', path: '/api/fixations/options', run: async (r) => api.fixationOptions(await r.user()) },
+    { method: 'GET', path: '/api/fixations/desk', run: async (r) => api.fixationDesk(await r.user()) },
+    { method: 'POST', path: '/api/fixations/:id/request', run: async (r) => api.requestFixation(await r.user(), r.params.id, r.body) },
+    { method: 'PUT', path: '/api/fixations/:id/stage', run: async (r) => api.setFixationStage(await r.user(), r.params.id, r.body) },
+    { method: 'PATCH', path: '/api/fixations/:id', maxBody: MAX_BODY, run: async (r) => api.answerFixation(await r.user(), r.params.id, r.body) },
+    { method: 'GET', path: '/api/fixations/:id/file', run: async (r) => api.fixationFile(await r.user(), r.params.id) }
   ];
   return { api, routes };
 }

@@ -61,8 +61,8 @@ export default function commission(ctx) {
     syncCommission(text) { const next = commissionRows(text); if (next.length) rows = next; return next.length; },
 
     // Раздел: застройщики по алфавиту, у каждого ЖК — КВ, условия, ЖК карты (фото, переход на карту) и менеджеры
-    commission(u) {
-      ctx.need(u, 'commission');
+    async commission(u) {
+      await ctx.need(u, 'commission');
       const by = new Map();
       for (const r of rows) {
         const z = zkOf(r);
@@ -74,14 +74,14 @@ export default function commission(ctx) {
     },
 
     // Для карточки ЖК на карте: { номер ЖК карты: КВ }
-    commissionByZk(u) {
-      ctx.need(u, 'commission');
+    async commissionByZk(u) {
+      await ctx.need(u, 'commission');
       return kvByZk();
     }
   };
   const routes = [
-    { method: 'GET', path: '/api/commission', run: (r) => api.commission(r.user()) },
-    { method: 'GET', path: '/api/commission/zk', run: (r) => api.commissionByZk(r.user()) }
+    { method: 'GET', path: '/api/commission', run: async (r) => api.commission(await r.user()) },
+    { method: 'GET', path: '/api/commission/zk', run: async (r) => api.commissionByZk(await r.user()) }
   ];
   return { api, routes };
 }

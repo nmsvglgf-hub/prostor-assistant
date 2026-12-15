@@ -35,7 +35,7 @@ export default (ctx, { dir = ASSETS } = {}) => {
   const api = {
     // Последние limit сделок и число за 30 дней до самой свежей даты в файле (файл — снимок, обновляется со сборкой)
     async recentDeals(u, limit = 6) {
-      ctx.need(u, 'deals');
+      await ctx.need(u, 'deals');
       const { list, fetchedAt } = await load();
       const last = list[0]?.date;
       const from = last ? new Date(Date.parse(last) - 30 * DAY).toISOString().slice(0, 10) : '';
@@ -43,5 +43,5 @@ export default (ctx, { dir = ASSETS } = {}) => {
       return { deals: list.slice(0, limit).map(({ zk, square, price }) => ({ zk, square, price })), month: last ? list.filter((d) => d.date > from).length : 0, fetchedAt };
     }
   };
-  return { api, routes: [{ method: 'GET', path: '/api/deals/recent', run: (r) => api.recentDeals(r.user()) }] };
+  return { api, routes: [{ method: 'GET', path: '/api/deals/recent', run: async (r) => api.recentDeals(await r.user()) }] };
 };

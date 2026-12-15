@@ -9,20 +9,21 @@ import { DUTY_SHEET_CSV } from './modules/duty.js';
 import { KV_SHEET_CSV } from './modules/commission.js';
 import { CONSULT_URL } from './modules/consult.js';
 
-const core = openCore();
+const core = await openCore();
+// Ежедневная копия файла базы — только у SQLite (при MS SQL копии делает SQL Server, scheduleBackups ничего не делает)
 scheduleBackups(core, process.env.PA_BACKUP_DIR || fileURLToPath(new URL('../.data/backups/', import.meta.url)), +process.env.PA_BACKUP_KEEP || 14);
 // Брокер-туры: новые строки Google-плана и списки участников с листов туров попадают в раздел сами — при запуске и раз в час
 const get = (url) => fetch(url, { signal: AbortSignal.timeout(60000) }).then((r) => r.ok ? r.text() : Promise.reject(new Error('http ' + r.status)));
 const syncTours = async () => {
   try {
-    core.syncTours(await get(TOUR_SHEET_CSV));
+    await core.syncTours(await get(TOUR_SHEET_CSV));
     const sheets = [];
     // Один недоступный лист (удалён, закрыт) не мешает остальным: пропускаем его, его архив на сервере остаётся
     for (const { gid, name } of sheetIndex(await get(TOUR_SHEET_INDEX))) {
       const text = await get(tourSheetCsv(gid)).catch((e) => console.error(`Брокер-туры, лист «${name}»:`, e.message));
       if (text) sheets.push({ gid, name, text });
     }
-    core.syncTourLists(sheets);
+    await core.syncTourLists(sheets);
   } catch (e) { console.error('Брокер-туры, Google-таблица:', e.message); }
 };
 syncTours();
@@ -55,7 +56,7 @@ const syncFeeds = () => core.syncDevFeeds().catch((e) => console.error('Фиды
 syncFeeds();
 setInterval(syncFeeds, 6 * 60 * 60 * 1000).unref();
 // Фиксация: напоминания агентам о конце срока уникальности — при запуске и раз в час (каждое — один раз на срок)
-const remind = () => { try { core.fixationReminders(); } catch (e) { console.error('Напоминания о фиксации:', e.message); } };
+const remind = () => core.fixationReminders().catch((e) => console.error('Напоминания о фиксации:', e.message));
 remind();
 setInterval(remind, 60 * 60 * 1000).unref();
 const port = +process.env.PORT || 8790;

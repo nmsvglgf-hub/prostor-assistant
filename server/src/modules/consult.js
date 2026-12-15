@@ -33,8 +33,8 @@ export default (ctx) => {
       if (next) { html = next; at = ctx.now(); }
       return !!next;
     },
-    consultDashboard(u) {
-      ctx.need(u, 'consult-dash');
+    async consultDashboard(u) {
+      await ctx.need(u, 'consult-dash');
       if (!html && !triedLocal) {
         triedLocal = true;
         try { if (api.syncConsult(readFileSync(LOCAL, 'utf8'))) at = 0; } catch {}
@@ -43,5 +43,5 @@ export default (ctx) => {
       return { html, updatedAt: at || null };
     }
   };
-  return { api, routes: [{ method: 'GET', path: '/api/consult/dashboard', run: (r) => api.consultDashboard(r.user()) }] };
+  return { api, routes: [{ method: 'GET', path: '/api/consult/dashboard', run: async (r) => api.consultDashboard(await r.user()) }] };
 };

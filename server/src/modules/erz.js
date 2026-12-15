@@ -22,7 +22,7 @@ export default (ctx) => {
 
   const api = {
     async erzRating(user, territory) {
-      ctx.need(user, 'erz');
+      await ctx.need(user, 'erz');
       const T = Object.hasOwn(TERRITORIES, territory) && TERRITORIES[territory];
       if (!T) throw new CoreError('not_found', 404);
       const key = (await stat(join(dir, 'status.json')).catch(() => null))?.mtimeMs;
@@ -45,17 +45,17 @@ export default (ctx) => {
       return { running: !!running, ...(await readStatus(dir)) };
     },
     // Долгий сбор (минуты) не держит запрос: ответ сразу, ход — в erzStatus
-    erzSync(user) {
+    async erzSync(user) {
       ctx.owner(user);
-      ctx.audit(user, 'erz.sync', 'erz');
+      await ctx.audit(user, 'erz.sync', 'erz');
       if (!running) running = Promise.resolve().then(sync).catch((e) => ctx.log('ЕРЗ:', e.message)).finally(() => (running = null));
       return { started: true };
     }
   };
   const routes = [
-    { method: 'GET', path: '/api/erz/:territory', run: (r) => api.erzRating(r.user(), r.params.territory) },
-    { method: 'GET', path: '/api/control/erz', run: (r) => api.erzStatus(r.user()) },
-    { method: 'POST', path: '/api/control/erz/sync', run: (r) => api.erzSync(r.user()) }
+    { method: 'GET', path: '/api/erz/:territory', run: async (r) => api.erzRating(await r.user(), r.params.territory) },
+    { method: 'GET', path: '/api/control/erz', run: async (r) => api.erzStatus(await r.user()) },
+    { method: 'POST', path: '/api/control/erz/sync', run: async (r) => api.erzSync(await r.user()) }
   ];
   return { api, routes };
 };

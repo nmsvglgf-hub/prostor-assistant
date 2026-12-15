@@ -8,5 +8,7 @@ if (cmd !== 'owner' || !email) {
   console.log('Использование: node server/src/admin.js owner почта@домен [Имя]');
   process.exit(1);
 }
-await openCore().makeOwner(email, name.join(' '));
+const core = await openCore();
+await core.makeOwner(email, name.join(' '));
+await core.close(); // соединение с MS SQL иначе держит процесс
 console.log(`Готово: ${email} — владелец центра управления.`);

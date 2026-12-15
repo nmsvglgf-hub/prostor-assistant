@@ -10,8 +10,8 @@ const SOON_DAYS = 7; // «скоро истекает» — как первое 
 export default function cabinet(ctx) {
   const { all, cipher: c } = ctx;
 
-  function fixation(u, today) {
-    const rows = all('SELECT id, client_enc, phone_idx, zk, status, until, stage, created_at FROM fixations WHERE agent_id = ? ORDER BY created_at DESC', u.id);
+  async function fixation(u, today) {
+    const rows = await all('SELECT id, client_enc, phone_idx, zk, status, until, stage, created_at FROM fixations WHERE agent_id = ? ORDER BY created_at DESC', u.id);
     const soon = mskDay(ctx.now() + SOON_DAYS * 864e5);
     const live = (r) => ['unique', 'extend'].includes(r.status) && r.until >= today;
     // Дошла до сделки — есть этап сделки (кроме отказа); база — все, кого хоть раз признали уникальным
@@ -32,23 +32,25 @@ export default function cabinet(ctx) {
   }
 
   // Будущие туры, куда записан: место в общем списке → едет или в листе ожидания
-  function tours(u, today) {
-    return all(`SELECT t.id, t.date, t.time, t.project, t.seats, t.status FROM tours t JOIN tour_signups s ON s.tour_id = t.id
-      WHERE s.user_id = ? AND t.date >= ? ORDER BY t.date, t.time`, u.id, today).map((t) => {
-      const place = all('SELECT user_id FROM tour_signups WHERE tour_id = ? ORDER BY at, rowid', t.id).findIndex((s) => s.user_id === u.id);
-      return { id: t.id, date: t.date, time: t.time, project: t.project, cancelled: t.status === 'cancelled', going: !t.seats || place < t.seats };
-    });
+  async function tours(u, today) {
+    const out = [];
+    for (const t of await all(`SELECT t.id, t.date, t.time, t.project, t.seats, t.status FROM tours t JOIN tour_signups s ON s.tour_id = t.id
+      WHERE s.user_id = ? AND t.date >= ? ORDER BY t.date, t.time`, u.id, today)) {
+      const place = (await all(`SELECT user_id FROM tour_signups WHERE tour_id = ? ORDER BY at, ${ctx.seq}`, t.id)).findIndex((s) => s.user_id === u.id);
+      out.push({ id: t.id, date: t.date, time: t.time, project: t.project, cancelled: t.status === 'cancelled', going: !t.seats || place < t.seats });
+    }
+    return out;
   }
 
   const api = {
-    cabinet(u) {
-      const today = mskDay(ctx.now()), mods = ctx.modulesOf(u);
+    async cabinet(u) {
+      const today = mskDay(ctx.now()), mods = await ctx.modulesOf(u);
       return {
-        name: u.name, roleTitle: ctx.role(u.role)?.title || u.role, since: u.created_at,
-        ...(mods.includes('fixation') ? { fixation: fixation(u, today) } : {}),
-        ...(mods.includes('tours') ? { tours: tours(u, today) } : {})
+        name: u.name, roleTitle: (await ctx.role(u.role))?.title || u.role, since: u.created_at,
+        ...(mods.includes('fixation') ? { fixation: await fixation(u, today) } : {}),
+        ...(mods.includes('tours') ? { tours: await tours(u, today) } : {})
       };
     }
   };
-  return { api, routes: [{ method: 'GET', path: '/api/cabinet', run: (r) => api.cabinet(r.user()) }] };
+  return { api, routes: [{ method: 'GET', path: '/api/cabinet', run: async (r) => api.cabinet(await r.user()) }] };
 }

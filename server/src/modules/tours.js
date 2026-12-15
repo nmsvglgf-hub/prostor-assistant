@@ -98,26 +98,26 @@ export default function tours(ctx) {
     const m = managersOf(ctx.managers, { n: z.n, d: zks().find((k) => k.i === z.i)?.d || '' })[0];
     return m ? { zk: z.i, developer: m.developer, project: m.project, name: m.name, phone: m.phone, rating: m.rating, stars: m.stars, actual: m.actual } : null;
   };
-  const staff = () => all("SELECT id, name, role, phone_enc FROM users WHERE blocked = 0 AND name != '' ORDER BY name")
+  const staff = async () => (await all("SELECT id, name, role, phone_enc FROM users WHERE blocked = 0 AND name != '' ORDER BY name"))
     .filter((u) => u.role === 'consultant' || TOUR_RESPONSIBLE.some((n) => named(words(n), u.name)));
   const today = () => mskDay(ctx.now());
   const canManage = (u) => TOUR_MANAGERS.includes(u.role);
-  const manager = (u) => { ctx.need(u, 'tours'); if (!canManage(u)) throw new CoreError('forbidden', 403); };
-  const tourOf = (id) => one('SELECT * FROM tours WHERE id = ?', String(id)) || (() => { throw new CoreError('not_found', 404); })();
+  const manager = async (u) => { await ctx.need(u, 'tours'); if (!canManage(u)) throw new CoreError('forbidden', 403); };
+  const tourOf = async (id) => (await one('SELECT * FROM tours WHERE id = ?', String(id))) || (() => { throw new CoreError('not_found', 404); })();
   // Уведомления: кто записан и кто из них едет (первые seats по времени записи; лимит не задан — едут все)
-  const signed = (t) => all('SELECT user_id FROM tour_signups WHERE tour_id = ? ORDER BY at, rowid', t.id).map((s) => s.user_id);
-  const going = (t) => new Set(signed(t).slice(0, t.seats || undefined));
+  const signed = async (t) => (await all(`SELECT user_id FROM tour_signups WHERE tour_id = ? ORDER BY at, ${ctx.seq}`, t.id)).map((s) => s.user_id);
+  const going = async (t) => new Set((await signed(t)).slice(0, t.seats || undefined));
   const label = (t) => `${t.project}${t.date ? ', ' + t.date.split('-').reverse().join('.') : ''}${t.time ? ' в ' + t.time : ''}`;
   const tell = (ids, title, t) => ctx.notify(ids, { kind: 'tours', title, body: label(t), link: '/tours' });
   // Сдвиг списка (кто-то ушёл, мест стало больше или меньше): каждому, у кого поменялось «едет / ожидание»
-  const moved = (before, t) => {
-    const now = going(t);
-    tell([...now].filter((id) => !before.has(id)), 'Место освободилось — вы едете на брокер-тур', t);
-    tell([...before].filter((id) => !now.has(id) && signed(t).includes(id)), 'Мест стало меньше — вы в листе ожидания', t);
+  const moved = async (before, t) => {
+    const now = await going(t), list = await signed(t);
+    await tell([...now].filter((id) => !before.has(id)), 'Место освободилось — вы едете на брокер-тур', t);
+    await tell([...before].filter((id) => !now.has(id) && list.includes(id)), 'Мест стало меньше — вы в листе ожидания', t);
   };
 
   // Поля тура из формы. partial — правка: проверяются только присланные поля.
-  function fields(b = {}, partial = false) {
+  async function fields(b = {}, partial = false) {
     const f = {};
     const has = (k) => !partial || b[k] !== undefined;
     if (has('date')) { f.date = str(b.date, 10); if (!isDate(f.date)) throw new CoreError('bad_request'); }
@@ -136,7 +136,7 @@ export default function tours(ctx) {
     }
     if (b.responsibleId !== undefined) {
       // Ответственный — только из списка; имя записывается и в responsible, чтобы его видели и там, где читают текст
-      const r = b.responsibleId ? staff().find((u) => u.id === String(b.responsibleId)) : null;
+      const r = b.responsibleId ? (await staff()).find((u) => u.id === String(b.responsibleId)) : null;
       if (b.responsibleId && !r) throw new CoreError('bad_request');
       f.responsible_id = r?.id ?? null; f.responsible = r?.name ?? '';
     }
@@ -146,20 +146,20 @@ export default function tours(ctx) {
 
   const api = {
     // Все туры (их десятки в год — отдаём целиком) с записями. Телефоны и явку видят только организаторы.
-    tours(u) {
-      ctx.need(u, 'tours');
+    async tours(u) {
+      await ctx.need(u, 'tours');
       const boss = canManage(u);
       // Ответственный: по привязке, а у туров из плана — по имени из графы «Сопровождающий». Телефон видят все — чтобы связаться
-      const team = staff();
+      const team = await staff();
       const respOf = (t) => {
         const r = (t.responsible_id && team.find((p) => p.id === t.responsible_id)) || (t.responsible && team.find((p) => named(words(t.responsible), p.name)));
         return r ? { id: r.id, name: r.name, phone: ctx.cipher.decrypt(r.phone_enc) || '' } : null;
       };
-      const signups = all(`SELECT s.tour_id, s.user_id, s.attended, u.name, u.phone_enc FROM tour_signups s JOIN users u ON u.id = s.user_id
-        ORDER BY s.at, s.rowid`);
+      const signups = await all(`SELECT s.tour_id, s.user_id, s.attended, u.name, u.phone_enc FROM tour_signups s JOIN users u ON u.id = s.user_id
+        ORDER BY s.at, s.${ctx.seq}`);
       // Список с листа тура: имена и явку видят все, телефоны, офис и «кто записал» — организаторы
-      const sheet = all('SELECT * FROM tour_people ORDER BY sheet, n');
-      const list = all('SELECT t.*, c.name AS author FROM tours t LEFT JOIN users c ON c.id = t.created_by ORDER BY t.date, t.time, t.created_at').map((t) => {
+      const sheet = await all('SELECT * FROM tour_people ORDER BY sheet, n');
+      const list = (await all('SELECT t.*, c.name AS author FROM tours t LEFT JOIN users c ON c.id = t.created_by ORDER BY t.date, t.time, t.created_at')).map((t) => {
         const zk = zkOf(t);
         const people = signups.filter((s) => s.tour_id === t.id).map((s) => ({
           id: s.user_id, name: s.name || 'Без имени', mine: s.user_id === u.id,
@@ -181,15 +181,15 @@ export default function tours(ctx) {
       return { today: today(), canManage: boss, tours: list, ...(boss ? { zks: zks(), staff: team.map((p) => ({ id: p.id, name: p.name })) } : {}) };
     },
 
-    createTour(u, body) {
-      manager(u);
-      const f = fields(body);
+    async createTour(u, body) {
+      await manager(u);
+      const f = await fields(body);
       if (f.date && f.date < today()) throw new CoreError('tour_past');
       const id = 't-' + randomUUID().slice(0, 8), at = ctx.now();
-      run(`INSERT INTO tours (id, date, time, project, developer, address, notes, seats, responsible, responsible_id, zks, status, stage, created_by, created_at, updated_at)
+      await run(`INSERT INTO tours (id, date, time, project, developer, address, notes, seats, responsible, responsible_id, zks, status, stage, created_by, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`, id, f.date, f.time, f.project, f.developer, f.address, f.notes, f.seats, f.responsible ?? '', f.responsible_id ?? null, f.zks ?? '', f.stage, u.id, at, at);
-      ctx.audit(u, 'tour.create', id, `${f.date} ${f.project}`);
-      tell(ctx.usersWith('tours').filter((x) => x !== u.id), 'Новый брокер-тур — можно записаться', tourOf(id));
+      await ctx.audit(u, 'tour.create', id, `${f.date} ${f.project}`);
+      await tell((await ctx.usersWith('tours')).filter((x) => x !== u.id), 'Новый брокер-тур — можно записаться', await tourOf(id));
       return { id };
     },
 
@@ -197,125 +197,127 @@ export default function tours(ctx) {
 
     // Синхронизация с Google-таблицей (вызывает main.js, не сотрудник): добавляются только строки, которых ещё не было.
     // Тур, уже пришедший из таблицы (тот же ключ) или заведённый вручную (та же дата и ЖК), не трогаем — правки в ассистенте главнее.
-    syncTours: (text) => ctx.tx(() => {
+    syncTours: (text) => ctx.tx(async () => {
       let added = 0;
       for (const row of sheetTours(text)) {
         let f;
-        try { f = fields(row); } catch { continue; }
-        if (one('SELECT 1 FROM tours WHERE sheet_key = ?', row.key)) continue;
-        const same = one('SELECT id, time, stage FROM tours WHERE date = ? AND project = ? AND sheet_key IS NULL', f.date, f.project);
+        try { f = await fields(row); } catch (e) { if (e instanceof CoreError) continue; throw e; }
+        if (await one('SELECT 1 AS x FROM tours WHERE sheet_key = ?', row.key)) continue;
+        const same = await one('SELECT id, time, stage FROM tours WHERE date = ? AND project = ? AND sheet_key IS NULL', f.date, f.project);
         if (same) {
           // Тот же тур уже заведён (ручным переносом): привязываем к строке таблицы и дозаполняем только пустой статус и точки сбора
-          run('UPDATE tours SET sheet_key = ?, stage = ?, time = ? WHERE id = ?', row.key, same.stage || f.stage,
+          await run('UPDATE tours SET sheet_key = ?, stage = ?, time = ? WHERE id = ?', row.key, same.stage || f.stage,
             f.time.startsWith(same.time) ? f.time : same.time, same.id);
           continue;
         }
         const at = ctx.now();
-        run(`INSERT INTO tours (id, date, time, project, developer, address, notes, seats, responsible, status, stage, sheet_key, created_by, created_at, updated_at)
+        await run(`INSERT INTO tours (id, date, time, project, developer, address, notes, seats, responsible, status, stage, sheet_key, created_by, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`, 't-' + randomUUID().slice(0, 8), f.date, f.time, f.project, f.developer, f.address, f.notes,
           f.seats, f.responsible, row.status, f.stage, row.key, at, at);
         added++;
       }
-      if (added) ctx.audit(null, 'tour.import', '', `${added} из Google-таблицы`);
+      if (added) await ctx.audit(null, 'tour.import', '', `${added} из Google-таблицы`);
       return { added };
     }),
 
     // Списки участников с листов туров (вызывает main.js): sheets — [{ gid, text }]. Лист привязывается к туру один раз:
     // по дате и слову из названия ЖК; нет такого тура в плане — тур заводится из листа (прошедший — со статусом «состоялся»).
-    syncTourLists: (sheets) => ctx.tx(() => {
+    syncTourLists: (sheets) => ctx.tx(async () => {
       let people = 0, added = 0;
       for (const { gid, name, text } of sheets) {
         const l = tourList(text, name, today());
         if (!l || !isDate(l.date) || !l.people.length) continue; // пустой лист архив не стирает
-        let id = one('SELECT tour_id FROM tour_people WHERE sheet = ? LIMIT 1', gid)?.tour_id || one('SELECT id FROM tours WHERE sheet_key = ?', 'list:' + gid)?.id;
+        let id = (await one('SELECT MAX(tour_id) AS tour_id FROM tour_people WHERE sheet = ?', gid))?.tour_id || (await one('SELECT id FROM tours WHERE sheet_key = ?', 'list:' + gid))?.id;
         if (!id) {
           // «Пэйв» в листе и «Пейв» в плане — одно и то же: сравниваем без регистра и с е вместо э/ё, по началу слова
           const norm = (s) => s.toLowerCase().replace(/[эё]/g, 'е');
           const words = (norm(l.title).match(/[a-zа-я0-9]{3,}/g) || []).filter((w) => !['брокер', 'групп', 'тур', 'автобусный'].includes(w)).map((w) => w.slice(0, 5));
-          id = all('SELECT id, project FROM tours WHERE date = ?', l.date).find((t) => words.some((w) => norm(t.project).includes(w)))?.id;
+          id = (await all('SELECT id, project FROM tours WHERE date = ?', l.date)).find((t) => words.some((w) => norm(t.project).includes(w)))?.id;
         }
         if (!id) {
           id = 't-' + randomUUID().slice(0, 8);
           const at = ctx.now();
-          run(`INSERT INTO tours (id, date, time, project, seats, status, stage, sheet_key, created_by, created_at, updated_at)
+          await run(`INSERT INTO tours (id, date, time, project, seats, status, stage, sheet_key, created_by, created_at, updated_at)
             VALUES (?, ?, '', ?, 0, 'open', ?, ?, NULL, ?, ?)`, id, l.date, l.title.replace(/^ЖК\s+/i, '') || 'Брокер-тур', l.date < today() ? 'done' : '', 'list:' + gid, at, at);
           added++;
         }
-        run('DELETE FROM tour_people WHERE sheet = ?', gid);
+        await run('DELETE FROM tour_people WHERE sheet = ?', gid);
         for (const p of l.people) {
-          run(`INSERT INTO tour_people (tour_id, sheet, n, name, phone_enc, office, added_by, tg, came, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          await run(`INSERT INTO tour_people (tour_id, sheet, n, name, phone_enc, office, added_by, tg, came, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             id, gid, p.n, p.name, ctx.cipher.encrypt(p.phone), p.office, p.by, p.tg, p.came, p.note);
           people++;
         }
       }
-      if (added) ctx.audit(null, 'tour.import', '', `${added} из листов туров`);
+      if (added) await ctx.audit(null, 'tour.import', '', `${added} из листов туров`);
       return { added, people };
     }),
 
     // Правка, отмена (status: 'cancelled') и возврат тура. Меньше мест, чем записано, — лишние уходят в лист ожидания.
-    updateTour(u, id, body) {
-      manager(u);
-      const t = tourOf(id), f = fields(body, true);
+    async updateTour(u, id, body) {
+      await manager(u);
+      const t = await tourOf(id), f = await fields(body, true);
       if (f.date && f.date !== t.date && f.date < today()) throw new CoreError('tour_past'); // прошедший тур поправить можно, перенести в прошлое — нет
       const keys = Object.keys(f);
       if (!keys.length) return { ok: true };
-      const before = going(t);
-      run(`UPDATE tours SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...keys.map((k) => f[k]), ctx.now(), t.id);
+      const before = await going(t);
+      await run(`UPDATE tours SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...keys.map((k) => f[k]), ctx.now(), t.id);
       const action = f.status === 'cancelled' ? 'tour.cancel' : f.status === 'open' && t.status !== 'open' ? 'tour.reopen' : 'tour.update';
-      ctx.audit(u, action, t.id, `${f.date || t.date} ${f.project || t.project}`);
+      await ctx.audit(u, action, t.id, `${f.date || t.date} ${f.project || t.project}`);
       // Записавшимся — об отмене, возврате и переносе; о сдвиге списка — тем, кого он задел
-      const t2 = tourOf(t.id), who = signed(t2);
-      if (t2.status !== t.status) tell(who, t2.status === 'cancelled' ? 'Брокер-тур отменён' : 'Брокер-тур снова в плане', t2);
-      else if (t2.status === 'open' && (t2.date !== t.date || t2.time !== t.time)) tell(who, 'Брокер-тур перенесён', t2);
-      if (t2.seats !== t.seats) moved(before, t2);
+      const t2 = await tourOf(t.id), who = await signed(t2);
+      if (t2.status !== t.status) await tell(who, t2.status === 'cancelled' ? 'Брокер-тур отменён' : 'Брокер-тур снова в плане', t2);
+      else if (t2.status === 'open' && (t2.date !== t.date || t2.time !== t.time)) await tell(who, 'Брокер-тур перенесён', t2);
+      if (t2.seats !== t.seats) await moved(before, t2);
       return { ok: true };
     },
 
     // Запись: повторная ничего не меняет (дубля быть не может). Мест нет — сотрудник встаёт в лист ожидания.
-    signUp: (u, id) => ctx.tx(() => {
-      ctx.need(u, 'tours');
-      const t = tourOf(id);
+    signUp: (u, id) => ctx.tx(async () => {
+      await ctx.need(u, 'tours');
+      const t = await tourOf(id);
       if (t.status !== 'open' || !t.date || t.date < today()) throw new CoreError('tour_closed');
       if (!ctx.cipher.decrypt(u.phone_enc)) throw new CoreError('phone_required');
-      const added = run('INSERT OR IGNORE INTO tour_signups (tour_id, user_id, at) VALUES (?, ?, ?)', t.id, u.id, ctx.now()).changes;
-      const place = all('SELECT user_id FROM tour_signups WHERE tour_id = ? ORDER BY at, rowid', t.id).findIndex((s) => s.user_id === u.id);
+      // Повторная запись ничего не добавляет (как INSERT OR IGNORE, но одинаково в SQLite и MS SQL)
+      const added = (await run('INSERT INTO tour_signups (tour_id, user_id, at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM tour_signups WHERE tour_id = ? AND user_id = ?)',
+        t.id, u.id, ctx.now(), t.id, u.id)).changes;
+      const place = (await signed(t)).indexOf(u.id);
       const status = !t.seats || place < t.seats ? 'going' : 'wait'; // лимит не задан — едут все, как в списке туров
-      if (added) ctx.audit(u, status === 'going' ? 'tour.signup' : 'tour.wait', t.id, `${t.date} ${t.project}`);
+      if (added) await ctx.audit(u, status === 'going' ? 'tour.signup' : 'tour.wait', t.id, `${t.date} ${t.project}`);
       return { status };
     }),
 
-    leave(u, id) {
-      ctx.need(u, 'tours');
-      const t = tourOf(id);
+    async leave(u, id) {
+      await ctx.need(u, 'tours');
+      const t = await tourOf(id);
       if (t.date && t.date < today()) throw new CoreError('tour_closed');
-      const before = going(t);
-      if (!run('DELETE FROM tour_signups WHERE tour_id = ? AND user_id = ?', t.id, u.id).changes) throw new CoreError('not_found', 404);
-      ctx.audit(u, 'tour.leave', t.id, `${t.date} ${t.project}`);
+      const before = await going(t);
+      if (!(await run('DELETE FROM tour_signups WHERE tour_id = ? AND user_id = ?', t.id, u.id)).changes) throw new CoreError('not_found', 404);
+      await ctx.audit(u, 'tour.leave', t.id, `${t.date} ${t.project}`);
       before.delete(u.id);
-      moved(before, t);
+      await moved(before, t);
       return { ok: true };
     },
 
     // Явка: отмечает организатор в день тура или позже. attended: true / false / null (снять отметку)
-    attend(u, id, userId, { attended }) {
-      manager(u);
-      const t = tourOf(id);
+    async attend(u, id, userId, { attended }) {
+      await manager(u);
+      const t = await tourOf(id);
       if (!t.date || t.date > today()) throw new CoreError('tour_not_started');
       if (![true, false, null].includes(attended)) throw new CoreError('bad_request');
       const v = attended === null ? null : attended ? 1 : 0;
-      if (!run('UPDATE tour_signups SET attended = ? WHERE tour_id = ? AND user_id = ?', v, t.id, String(userId)).changes) throw new CoreError('not_found', 404);
-      ctx.audit(u, 'tour.attend', t.id, `${t.date} ${t.project}: ${one('SELECT name FROM users WHERE id = ?', String(userId))?.name || userId} ${attended === null ? '—' : attended ? 'был' : 'не был'}`);
+      if (!(await run('UPDATE tour_signups SET attended = ? WHERE tour_id = ? AND user_id = ?', v, t.id, String(userId))).changes) throw new CoreError('not_found', 404);
+      await ctx.audit(u, 'tour.attend', t.id, `${t.date} ${t.project}: ${(await one('SELECT name FROM users WHERE id = ?', String(userId)))?.name || userId} ${attended === null ? '—' : attended ? 'был' : 'не был'}`);
       return { ok: true };
     }
   };
 
   const routes = [
-    { method: 'GET', path: '/api/tours', run: (r) => api.tours(r.user()) },
-    { method: 'POST', path: '/api/tours', run: (r) => api.createTour(r.user(), r.body) },
-    { method: 'PATCH', path: '/api/tours/:id', run: (r) => api.updateTour(r.user(), r.params.id, r.body) },
-    { method: 'POST', path: '/api/tours/:id/signup', run: (r) => api.signUp(r.user(), r.params.id) },
-    { method: 'DELETE', path: '/api/tours/:id/signup', run: (r) => api.leave(r.user(), r.params.id) },
-    { method: 'PUT', path: '/api/tours/:id/attendance/:user', run: (r) => api.attend(r.user(), r.params.id, r.params.user, r.body) }
+    { method: 'GET', path: '/api/tours', run: async (r) => api.tours(await r.user()) },
+    { method: 'POST', path: '/api/tours', run: async (r) => api.createTour(await r.user(), r.body) },
+    { method: 'PATCH', path: '/api/tours/:id', run: async (r) => api.updateTour(await r.user(), r.params.id, r.body) },
+    { method: 'POST', path: '/api/tours/:id/signup', run: async (r) => api.signUp(await r.user(), r.params.id) },
+    { method: 'DELETE', path: '/api/tours/:id/signup', run: async (r) => api.leave(await r.user(), r.params.id) },
+    { method: 'PUT', path: '/api/tours/:id/attendance/:user', run: async (r) => api.attend(await r.user(), r.params.id, r.params.user, r.body) }
   ];
   return { api, routes };
 }

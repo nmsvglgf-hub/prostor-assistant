@@ -15,16 +15,16 @@ export default (ctx) => {
 
   // Скачать и разложить фид одного застройщика; итог (или ошибка) — в базу
   const syncOne = (developer) => serial(async () => {
-    const row = ctx.one('SELECT url FROM developer_feeds WHERE developer = ?', developer);
+    const row = await ctx.one('SELECT url FROM developer_feeds WHERE developer = ?', developer);
     if (!row) return;
     const zks = (await kartaDevelopers(dir))[developer] || [];
     try {
       const r = await applyDeveloperFeed(developer, await fetchFeed(row.url, get), zks, dir, ctx.now());
-      ctx.run('UPDATE developer_feeds SET synced_at = ?, ok = 1, error = NULL, zk = ?, flats = ?, unmatched = ? WHERE developer = ?',
+      await ctx.run('UPDATE developer_feeds SET synced_at = ?, ok = 1, error = NULL, zk = ?, flats = ?, unmatched = ? WHERE developer = ?',
         ctx.now(), JSON.stringify(r.zk), r.flats, JSON.stringify(r.unmatched), developer);
     } catch (e) {
       // Старые квартиры на карте остаются до следующей удачной загрузки — карта не пустеет из-за сбоя у застройщика
-      ctx.run('UPDATE developer_feeds SET synced_at = ?, ok = 0, error = ? WHERE developer = ?', ctx.now(), String(e.message).slice(0, 300), developer);
+      await ctx.run('UPDATE developer_feeds SET synced_at = ?, ok = 0, error = ? WHERE developer = ?', ctx.now(), String(e.message).slice(0, 300), developer);
       ctx.log(`Фид «${developer}»:`, e.message);
     }
   });
@@ -33,7 +33,7 @@ export default (ctx) => {
     async devFeeds(user) {
       ctx.owner(user);
       const [devs, { has, own }] = await Promise.all([kartaDevelopers(dir), feedState(dir)]);
-      const rows = Object.fromEntries(ctx.all('SELECT * FROM developer_feeds').map((r) => [r.developer, r]));
+      const rows = Object.fromEntries((await ctx.all('SELECT * FROM developer_feeds')).map((r) => [r.developer, r]));
       return Object.entries(devs).sort(([a], [b]) => a.localeCompare(b, 'ru')).map(([name, zks]) => {
         const r = rows[name];
         const list = zks.map((z) => ({ ...z, feed: has(z.i), own: own[z.i] === name }));
@@ -52,32 +52,37 @@ export default (ctx) => {
       if (!Object.hasOwn(await kartaDevelopers(dir), developer)) throw new CoreError('not_found', 404);
       if (url && (url.length > 2000 || !okUrl(url))) throw new CoreError('bad_url');
       if (!url) {
-        ctx.run('DELETE FROM developer_feeds WHERE developer = ?', developer);
+        await ctx.run('DELETE FROM developer_feeds WHERE developer = ?', developer);
         await serial(() => dropDeveloperFeed(developer, dir));
       } else {
-        ctx.run(`INSERT INTO developer_feeds (developer, url, updated_by, updated_at) VALUES (?, ?, ?, ?)
+        await ctx.run(ctx.mssql
+          ? `MERGE developer_feeds WITH (HOLDLOCK) AS f USING (SELECT ? AS developer, ? AS url, ? AS updated_by, ? AS updated_at) AS s ON f.developer = s.developer
+            WHEN MATCHED THEN UPDATE SET url = s.url, updated_by = s.updated_by, updated_at = s.updated_at, ok = NULL, error = NULL
+            WHEN NOT MATCHED THEN INSERT (developer, url, updated_by, updated_at) VALUES (s.developer, s.url, s.updated_by, s.updated_at);`
+          : `INSERT INTO developer_feeds (developer, url, updated_by, updated_at) VALUES (?, ?, ?, ?)
           ON CONFLICT (developer) DO UPDATE SET url = excluded.url, updated_by = excluded.updated_by, updated_at = excluded.updated_at, ok = NULL, error = NULL`,
         developer, url, user.id, ctx.now());
         await syncOne(developer);
       }
-      ctx.audit(user, url ? 'feed.set' : 'feed.drop', developer, url ? new URL(url).host : '');
+      await ctx.audit(user, url ? 'feed.set' : 'feed.drop', developer, url ? new URL(url).host : '');
       return (await api.devFeeds(user)).find((d) => d.name === developer);
     },
     async syncDevFeed(user, developer) {
       ctx.owner(user);
-      if (!ctx.one('SELECT 1 FROM developer_feeds WHERE developer = ?', developer)) throw new CoreError('not_found', 404);
+      developer = String(developer ?? ''); // из тела запроса: число в MS SQL сравнивалось бы с текстом как число
+      if (!(await ctx.one('SELECT 1 AS x FROM developer_feeds WHERE developer = ?', developer))) throw new CoreError('not_found', 404);
       await syncOne(developer);
       return (await api.devFeeds(user)).find((d) => d.name === developer);
     },
     // По расписанию (main.js): все ссылки по очереди
     async syncDevFeeds() {
-      for (const { developer } of ctx.all('SELECT developer FROM developer_feeds')) await syncOne(developer);
+      for (const { developer } of await ctx.all('SELECT developer FROM developer_feeds')) await syncOne(developer);
     }
   };
   const routes = [
-    { method: 'GET', path: '/api/control/feeds', run: (r) => api.devFeeds(r.user()) },
-    { method: 'PUT', path: '/api/control/feeds', run: (r) => api.saveDevFeed(r.user(), r.body) },
-    { method: 'POST', path: '/api/control/feeds/sync', run: (r) => api.syncDevFeed(r.user(), r.body?.developer) }
+    { method: 'GET', path: '/api/control/feeds', run: async (r) => api.devFeeds(await r.user()) },
+    { method: 'PUT', path: '/api/control/feeds', run: async (r) => api.saveDevFeed(await r.user(), r.body) },
+    { method: 'POST', path: '/api/control/feeds/sync', run: async (r) => api.syncDevFeed(await r.user(), r.body?.developer) }
   ];
   return { api, routes };
 };
