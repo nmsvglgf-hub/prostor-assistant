@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, pbkdf2Sync, createCipheriv } from 'node:crypto';
 import { createCore } from '../src/core.js';
-import { unlockDashboard } from '../src/modules/consult.js';
+import { unlockDashboard, mergeConsultants } from '../src/modules/consult.js';
 
 // Страница как у дашборда консультаций: «Salted__» + соль + AES-256-CBC, ключ и IV — PBKDF2-SHA256
 const page = (html, pass, iter = 1000) => {
@@ -35,4 +35,18 @@ test('дашборд консультаций отдаётся только с �
   assert.equal(core.syncConsult(page('<html>чужой</html>', 'другой')), false);
   assert.equal(core.consultDashboard(cons).html, DASH);
   assert.ok(!core.routes.some((r) => r.path === '/api/consult/key')); // пароль в браузер больше не отдаётся
+});
+
+test('«Карина» и «Карина Жукаева» — один консультант: встречи под одним ключом и именем', () => {
+  const data = { meta: { updated: 'x', consultants: { 'e.madzaeva': 'Алёна', 'a.yushka': 'Карина', 'k.zhukaeva': 'Карина Жукаева' } },
+    meetings: [{ consultant: 'a.yushka', cname: 'Карина', brief: 'текст </script> внутри' }, { consultant: 'k.zhukaeva', cname: 'Карина Жукаева' }, { consultant: 'e.madzaeva', cname: 'Алёна' }] };
+  const html = `<html><script>\nconst DATA = ${JSON.stringify(data)};\nconst M = DATA.meetings;\n</script></html>`;
+  const out = mergeConsultants(html);
+  const got = JSON.parse(out.match(/\nconst DATA = (.*);\n/)[1]);
+  assert.deepEqual(got.meta.consultants, { 'e.madzaeva': 'Алёна', 'k.zhukaeva': 'Карина Жукаева' });
+  assert.deepEqual(got.meetings.map((r) => [r.consultant, r.cname]), [['k.zhukaeva', 'Карина Жукаева'], ['k.zhukaeva', 'Карина Жукаева'], ['e.madzaeva', 'Алёна']]);
+  assert.equal(got.meetings[0].brief, 'текст </script> внутри');
+  assert.equal(out.split('</script>').length, 2); // текст встречи не закрывает <script> страницы
+  assert.ok(out.endsWith('\nconst M = DATA.meetings;\n</script></html>'));
+  assert.equal(mergeConsultants('<html>без данных</html>'), '<html>без данных</html>');
 });

@@ -24,12 +24,35 @@ export function unlockDashboard(page, pass) {
   } catch { return null; }
 }
 
+// Один консультант под двумя учётками записи встреч: встречи «откуда» считаются за «куда» (решение владельца 2026-12-14:
+// «Карина» и «Карина Жукаева» — один человек). Новая пара — строка здесь.
+export const CONSULT_SAME = { 'a.yushka': 'k.zhukaeva' };
+
+// Данные дашборда — строка `const DATA = {...};` (meta.consultants: ключ → имя, meetings[].consultant / cname).
+// Не нашли или не разобрали — страница как есть: лучше двойной консультант, чем пустой дашборд.
+export function mergeConsultants(html, same = CONSULT_SAME) {
+  const m = html.match(/\nconst DATA = (.*)\n/);
+  if (!m) return html;
+  let data;
+  try { data = JSON.parse(m[1].replace(/;\s*$/, '')); } catch { return html; }
+  const names = data?.meta?.consultants;
+  if (!names || !Array.isArray(data.meetings)) return html;
+  for (const [from, to] of Object.entries(same)) {
+    if (!(from in names) || !(to in names)) continue;
+    for (const r of data.meetings) if (r.consultant === from) { r.consultant = to; r.cname = names[to]; }
+    delete names[from];
+  }
+  // < экранируем: строка встаёт внутрь <script>, «</script>» в тексте встречи закрыл бы его
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
+  return html.slice(0, m.index) + '\nconst DATA = ' + json + ';\n' + html.slice(m.index + m[0].length);
+}
+
 export default (ctx) => {
   let html = '', at = 0, triedLocal = false;
   const api = {
     // page — HTML страницы дашборда; true — расшифровали и заменили. Неудача не стирает прежний дашборд
     syncConsult(page) {
-      const next = unlockDashboard(page, ctx.consultPass);
+      const open = unlockDashboard(page, ctx.consultPass), next = open && mergeConsultants(open);
       if (next) { html = next; at = ctx.now(); }
       return !!next;
     },
