@@ -114,6 +114,8 @@ export function createApi(core, { staticDir = null, secureCookie = false, trustP
         if (!m) continue;
         // Защита от подделки запроса с чужого сайта: простая HTML-форма не умеет слать application/json
         if (req.method !== 'GET' && !(req.headers['content-type'] || '').startsWith('application/json')) throw new CoreError('bad_content_type', 415);
+        // Большое тело (до 4 МБ) — только после входа: без этого любой посетитель заставляет сервер держать мегабайты в памяти
+        if (r.maxBody) me(req);
         const body = req.method === 'GET' ? {} : await readJson(req, r.maxBody); // свой предел — у маршрутов с картинками (презентации карты)
         // Ограничение частоты: адрес + поле (почта), см. rateLimiter
         const ip = ipOf(req);

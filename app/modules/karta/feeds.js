@@ -299,7 +299,7 @@
       + '<dl class="zk-kv">' + rows.map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>'
       + (f.feat && f.feat.length ? '<div class="toks">' + f.feat.map((x) => '<span class="tok">' + esc(x) + '</span>').join('') + '</div>' : '')
       + (f.desc ? '<p class="fm-desc">' + esc(f.desc) + '</p>' : '')
-      + (f.url ? '<a class="btn pri wide" href="' + esc(f.url) + '" target="_blank" rel="noopener">Открыть на сайте застройщика ↗</a>' : '')
+      + (safeUrl(f.url) ? '<a class="btn pri wide" href="' + safeUrl(f.url) + '" target="_blank" rel="noopener">Открыть на сайте застройщика ↗</a>' : '')
       + '<p class="pg-src">По фиду застройщика от ' + esc(feedWhen(data)) + '.' + (f.pb === 'site' ? ' Базовая цена — с сайта застройщика.' : '') + ' Бронь и цену уточняйте у застройщика.</p></div>'
       + '<section class="fp-calc"><h3>Расчёты</h3><div class="fp-calc-b">' + calcHtml(f, data.zk) + '</div></section></div>';
     window.KARTA_FLAT = f.id; if (window.kartaSave) window.kartaSave();
@@ -462,7 +462,7 @@
       + '<div class="fd-prices">' + (f.p0 ? '<div class="fd-pl"><span>Базовая цена</span><s>' + rub(f.p0) + '</s></div><div class="fd-fin"><small>Цена со скидкой' + (f.pe ? ' до ' + esc(String(f.pe).slice(8, 10) + '.' + String(f.pe).slice(5, 7)) : '') + '</small><b>' + rub(f.p) + '</b><span class="fd-save">выгода ' + rub(f.p0 - f.p) + '</span></div>'
         : '<div class="fd-fin"><small>Цена</small><b>' + rub(f.p) + '</b></div>') + '</div>'
       + '<div class="fd-meta">' + esc([bLbl(f.b || '—'), f.no ? '№ ' + f.no : '', f.d].filter(Boolean).join(' · ')) + '</div></div>'
-      + (f.url ? '<a class="fd-site" href="' + esc(f.url) + '" target="_blank" rel="noopener">Открыть на сайте застройщика ↗</a>' : '') + '</article>';
+      + (safeUrl(f.url) ? '<a class="fd-site" href="' + safeUrl(f.url) + '" target="_blank" rel="noopener">Открыть на сайте застройщика ↗</a>' : '') + '</article>';
     const cardsList = () => {
       let l = all.filter(match).filter((f) => (!st.ct || f.r === st.ct) && (!st.cb || f.b === st.cb) && (!st.cq || (f.done ? 'Сдан' : f.q) === st.cq));
       if (st.sort === 'disc') l = l.slice().sort((a, b) => (b.p0 ? b.p0 - b.p : 0) - (a.p0 ? a.p0 - a.p : 0) || a.p - b.p);
@@ -609,7 +609,7 @@
     const instSec = box(tz ? (zkTermsHtml(it.i, ['install', 'stages']) || none) : has.install ? kvs([['Оплата', esc(it.pay || '—')], ...inst.map((p) => [p[0], esc(p[1])])]) + '<p class="zk-none">Условия рассрочки — нет информации.</p>' : none); if (instSec.textContent.trim() !== 'Нет информации') blocks.push(head('install', 'Рассрочка'), instSec);
     // Р-157: презентации и материалы застройщика — ссылки (папки на Google Диске застройщика)
     const mats = (window.KARTA_MATS || {})[String(it.i)];
-    if (mats) blocks.push(head('files', 'Презентации'), box('<div class="zk-mats">' + mats.links.map((l) => '<a class="zk-mat" href="' + esc(l.url) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg><span>' + esc(l.title) + '</span><i>↗</i></a>').join('') + '</div><p class="pg-src">' + esc(mats.source) + '. Открывается на Google Диске; нужен доступ к папке.</p>'));
+    if (mats) blocks.push(head('files', 'Презентации'), box('<div class="zk-mats">' + mats.links.filter((l) => safeUrl(l.url)).map((l) => '<a class="zk-mat" href="' + safeUrl(l.url) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg><span>' + esc(l.title) + '</span><i>↗</i></a>').join('') + '</div><p class="pg-src">' + esc(mats.source) + '. Открывается на Google Диске; нужен доступ к папке.</p>'));
     blocks.forEach((b) => (tail ? tail.before(b) : inn.appendChild(b)));
     nav.querySelectorAll('a').forEach((a) => { if (!document.getElementById('zk-' + a.dataset.id)) a.remove(); });
     miniMap(mapSec.querySelector('.zk-mini'), it);

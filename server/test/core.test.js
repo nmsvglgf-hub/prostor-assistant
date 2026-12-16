@@ -262,6 +262,9 @@ test('HTTP: страницы по адресам, вход в два шага, �
     assert.match((await fetch(base + '/')).headers.get('content-security-policy'), /object-src 'none'; base-uri 'self'; frame-ancestors 'self'/);
     const big = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'x'.repeat(70000) }) });
     assert.equal(big.status, 413);
+    // Маршрут с большим телом без входа отвечает 401 до чтения тела
+    const anon = await fetch(base + '/api/karta/presentations', { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(3_000_000) });
+    assert.equal(anon.status, 401);
     const step1 = await post('/api/auth/login', { login: 'h@prostor.test', password: passwordFor('h@prostor.test') });
     assert.equal(step1.headers.get('set-cookie'), null);
     const { challenge } = await step1.json();
