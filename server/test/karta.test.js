@@ -105,14 +105,20 @@ test('фото ЖК с сайта Брусники: виды и галерея �
     if (url.endsWith('/api/blocks/1934/')) return J(tile);
     if (url.endsWith('/api/scroll-lists/122/')) return J({ blocks: [{ id: 1 }, { id: 2 }] });
     if (url.includes('/api/blocks/?ids=1&ids=2')) return J({ results: blocks });
-    return url === cdn('c') ? Buffer.from('<svg/>') : jpg; // svg вместо фото — пропускается
+    if (url === cdn('c')) return Buffer.from('<svg/>'); // svg вместо фото — пропускается
+    return url === cdn('a') ? jpg : Buffer.concat([jpg, Buffer.from(url)]);
   };
-  const r = await syncSitePhotos(out, () => {}, get);
+  const r = await syncSitePhotos(out, () => {}, get, ['brusnika']);
   const res = JSON.parse(readFileSync(join(out, 'feeds/site-photos.json'), 'utf8'));
   assert.equal(BRUSNIKA[23], 'mons');
   assert.equal(res[23].length, 2); // вид и «Проект»; svg отброшен
   assert.match(res[23][0], /^\/modules\/karta\/media\/[0-9a-f]{32}\.jpg$/);
   assert.deepEqual(res[26], ['/old.jpg']); // сайт не ответил — прежний список
-  assert.equal(r.saved, 1); // одинаковые файлы — один
-  assert.equal(readdirSync(join(out, 'media')).length, 1);
+  assert.equal(r.saved, 2);
+  assert.equal(readdirSync(join(out, 'media')).length, 2);
+  // то же фото под другим адресом (вид = слайд «Проекта») — в списке один раз, файл один
+  const same = async (url) => (url.startsWith('https://cdn.brusnika.ru/') && url !== cdn('c') ? jpg : get(url));
+  const out2 = mkdtempSync(join(tmpdir(), 'karta-ph-')); // чистая папка: в первой фото уже известны по адресам
+  await syncSitePhotos(out2, () => {}, same, ['brusnika']);
+  assert.equal(JSON.parse(readFileSync(join(out2, 'feeds/site-photos.json'), 'utf8'))[23].length, 1);
 });

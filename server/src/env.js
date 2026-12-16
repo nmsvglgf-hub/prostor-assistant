@@ -8,6 +8,7 @@
 //   PA_BACKUP_DIR     — папка ежедневных копий базы (по умолчанию server/.data/backups), PA_BACKUP_KEEP — сколько дней хранить
 //   PA_TRUST_PROXY    — 1: сервер за своим обратным прокси, адрес сотрудника брать из X-Forwarded-For (иначе не включать)
 //   PA_EMAIL_CODES    — 1: коды на корпоративную почту при входе и смене телефона (сейчас выключено)
+//   PA_KARTA_SITES    — 0: не обновлять раз в час данные ЖК с сайтов застройщиков (karta-photos.js); данные остаются
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';

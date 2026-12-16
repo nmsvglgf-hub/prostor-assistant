@@ -139,6 +139,19 @@
   let siteP = null;
   const sitePhotos = () => (siteP ||= fetch('feeds/site-photos.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
   const loadZkPhotos = (zk) => sitePhotos().then((s) => (s[zk] && s[zk].length ? Object.assign(s[zk].slice(), { site: true }) : media(zk).then((m) => Object.values((m && m.z) || {}))));
+  // ЖК без фида: фото, описание, характеристики и цены с сайта застройщика (karta-photos.js → feeds/site-data.json).
+  // Грузится сразу при открытии карты: карточка ЖК рисуется без ожидания; не загрузилось — остаётся TrendAgent.
+  let SD = {}, sdReady = false;
+  const siteDataP = fetch('feeds/site-data.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((d) => { SD = d && typeof d === 'object' ? d : {}; sdReady = true; });
+  // ЖК без фида с квартирами с сайта застройщика: feeds/s<id>.json (вид фида), см. server/src/karta-photos.js
+  const SF = new Set();
+  const sfP = fetch('feeds/site-flats.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).then((a) => a.forEach((x) => SF.add(x))).catch(() => {});
+  const isSite = (data) => data && data.source === 'site';
+  const siteOf = (it) => (it && !IDS.has(it.i) && SD[it.i]) || null;
+  const sdWhen = (sd) => (sd.at || '').split('-').reverse().join('.');
+  const SD_MIN_PHOTOS = 4; // 1–3 фото с сайта беднее галереи TrendAgent — тогда остаётся она
+  const sdPhotos = (sd) => (sd && sd.photos && sd.photos.length >= SD_MIN_PHOTOS ? sd.photos.slice() : null);
+  const sdHost = (sd) => { try { return new URL(sd.src).host.replace(/^www\./, ''); } catch (e) { return 'сайт застройщика'; } };
   const planCache = {};
   // Планировки Брусники — исходный вектор с её CDN (ключ планировки = имя файла); в фиде лишь картинка 446 px.
   // Не загрузилась (у квартиры PNG, CDN недоступен) — подставляется копия из фида (см. обработчик error ниже).
@@ -281,12 +294,12 @@
     const views = [['Планировка', pl || f.pk ? 'P' : ''], ['С мебелью', f.plan2], ['На этаже', f.pos], ['Вид из окна', f.view]].filter((x) => x[1]);
     const rows = [['ЖК', data.name], ['Корпус', f.b], ['Секция', f.sec], ['Квартира', f.no ? '№ ' + f.no : ''], ['Этаж', f.fl != null ? f.fl + (f.fls ? ' из ' + f.fls : '') : ''],
       ['Общая площадь', f.a != null ? sq(f.a) : ''], ['Жилая', f.la != null ? sq(f.la) : ''], ['Кухня', f.ka != null ? sq(f.ka) : ''], ['Отделка', f.d], ['Балкон / лоджия', f.bal || (f.lg ? f.lg + ' лодж.' : '')],
-      ['Срок сдачи', f.done ? 'Сдан' : f.q], ['Потолки', f.ch ? String(f.ch).replace('.', ',') + ' м' : ''], ['Лот', f.lot]].filter((r) => r[1]);
+      ['Срок сдачи', f.done ? 'Сдан' : f.q], ['Потолки', f.ch ? String(f.ch).replace('.', ',') + ' м' : ''], ['Вид из окон', f.vw], ['Лот', f.lot]].filter((r) => r[1]);
     // Р-136: квартира — отдельная страница на весь экран (не всплывающее окно); внизу место под расчёты.
     const el = document.createElement('div'); el.className = 'fm-back fp';
     el.innerHTML = '<div class="fp-top"><button class="btn fm-x" type="button">← К ЖК ' + esc(data.name || '') + '</button><span class="fp-crumb">' + esc(data.name || '') + ' · ' + esc(TYPES[f.r] || f.r) + ', ' + sq(f.a) + (f.no ? ' · № ' + esc(f.no) : '') + '</span></div>'
       + '<div class="fm" role="dialog" aria-modal="true" aria-label="Квартира">'
-      + '<div class="fm-plan">' + (pl ? '<img src="' + esc(pl) + '" alt="Планировка">' : '<span class="fd-noplan">' + (f.pk ? 'Планировка загружается…' : 'Планировки нет в фиде') + '</span>')
+      + '<div class="fm-plan">' + (pl ? '<img src="' + esc(pl) + '" alt="Планировка">' : '<span class="fd-noplan">' + (f.pk ? 'Планировка загружается…' : (isSite(data) ? 'Планировки нет на сайте' : 'Планировки нет в фиде')) + '</span>')
       + (views.length > 1 ? '<div class="fm-tabs">' + views.map((v, i) => '<button type="button" data-v="' + esc(v[1]) + '" aria-pressed="' + (i === 0) + '">' + v[0] + '</button>').join('') + '</div>' : '') + '</div>'
       + '<div class="fm-b"><div class="eyebrow">' + esc(data.name || '') + '</div><h2>' + esc(TYPES[f.r] || f.r) + ', ' + sq(f.a) + '</h2>'
       // Р-133: две цены с подписями — базовая и со скидкой
@@ -300,7 +313,7 @@
       + (f.feat && f.feat.length ? '<div class="toks">' + f.feat.map((x) => '<span class="tok">' + esc(x) + '</span>').join('') + '</div>' : '')
       + (f.desc ? '<p class="fm-desc">' + esc(f.desc) + '</p>' : '')
       + (f.url ? '<a class="btn pri wide" href="' + esc(f.url) + '" target="_blank" rel="noopener">Открыть на сайте застройщика ↗</a>' : '')
-      + '<p class="pg-src">По фиду застройщика от ' + esc(feedWhen(data)) + '.' + (f.pb === 'site' ? ' Базовая цена — с сайта застройщика.' : '') + ' Бронь и цену уточняйте у застройщика.</p></div>'
+      + '<p class="pg-src">' + (isSite(data) ? 'С сайта застройщика, ' : 'По фиду застройщика от ') + esc(feedWhen(data)) + '.' + (f.pb === 'site' ? ' Базовая цена — с сайта застройщика.' : '') + ' Бронь и цену уточняйте у застройщика.</p></div>'
       + '<section class="fp-calc"><h3>Расчёты</h3><div class="fp-calc-b">' + calcHtml(f, data.zk) + '</div></section></div>';
     window.KARTA_FLAT = f.id; if (window.kartaSave) window.kartaSave();
     const back = document.activeElement; // фокус после закрытия — туда, откуда открыли
@@ -389,7 +402,8 @@
     // Сайт застройщика — из фида (meta.site, иначе сайт ссылки на квартиру). Блок есть только у ЖК с фидом: подключат фид — появится и кнопка
     const site = devSite(data);
     sec.innerHTML = '<div class="fd-hd"><h2>Квартиры в продаже</h2>' + (safeUrl(site) ? '<a class="btn fd-dev" href="' + safeUrl(site) + '" target="_blank" rel="noopener">Перейти на сайт застройщика ↗</a>' : '') + '</div>'
-      + '<p class="fd-upd">Обновлено по фиду застройщика от <b>' + esc(feedWhen(data)) + '</b> · обновляется автоматически каждый день</p>'
+      + (isSite(data) ? '<p class="fd-upd">Обновлено с сайта застройщика <b>' + esc(feedWhen(data)) + '</b> · обновляется автоматически каждый час</p>'
+        : '<p class="fd-upd">Обновлено по фиду застройщика от <b>' + esc(feedWhen(data)) + '</b> · обновляется автоматически каждый день</p>')
       + '<p class="fd-upd fd-note" hidden></p>'
       + '<div class="fd-top"><label class="fd-q">' + ICON.q + '<input type="search" placeholder="Поиск по номеру квартиры" aria-label="Поиск по номеру квартиры"></label><span class="fd-cnt"></span></div>'
       + '<div class="fd-top"><div class="fd-tabs" role="group" aria-label="Вид"><button type="button" data-view="table" aria-pressed="true">' + ICON.table + 'Таблица</button><button type="button" data-view="chess" aria-pressed="false">' + ICON.chess + 'Квартиры на шахматке</button></div>'
@@ -402,7 +416,7 @@
       + (qs.length > 1 ? '<select data-k="cq" aria-label="Срок сдачи"><option value="">Все сроки сдачи</option>' + qs.map((q) => '<option value="' + esc(q) + '">' + esc(q) + '</option>').join('') + '</select>' : '')
       + '<select data-k="sort" aria-label="Сортировка"><option value="p">Сначала дешевле</option><option value="-p">Сначала дороже</option><option value="a">По площади</option><option value="ppm">По цене за м²</option><option value="fl">По этажу</option>' + (all.some((f) => f.p0) ? '<option value="disc">Сначала со скидкой</option>' : '') + '</select></div></div>'
       + '<div class="fd-cards"></div><button class="btn fd-cmore" type="button" hidden></button></div>'
-      + '<p class="pg-src">Фид застройщика' + (data.source === 'file' ? ' (файл)' : '') + '. Только свободные квартиры; бронь и цену уточняйте у застройщика.</p>';
+      + '<p class="pg-src">' + (isSite(data) ? 'Сайт застройщика, планировки — с его сайта' : 'Фид застройщика' + (data.source === 'file' ? ' (файл)' : '')) + '. Только свободные квартиры; бронь и цену уточняйте у застройщика.</p>';
     const body = sec.querySelector('.fd-body');
 
     let plans = {};
@@ -849,6 +863,36 @@
   }
   function pillFor(it) { setPill(null); if (it && IDS.has(it.i)) load(it.i).then((d) => { const pg = document.getElementById('page'); const cur = (pg && !pg.hidden && window.KARTA_PAGE_IT) || selected; if (cur === it) setPill(d); }); }
 
+  // Галерея страницы ЖК: фото фида или сайта застройщика вместо фото TrendAgent
+  function pageGal(pg, it, ph, srcText) {
+    if (!ph.length || pg.hidden) return;
+    let gal = pg.querySelector('#gal');
+    if (!gal) { gal = document.createElement('div'); gal.className = 'gal'; gal.id = 'gal'; (pg.querySelector('.zk-nav') || pg.querySelector('.pg-addr')).after(gal); }
+    gal.innerHTML = '<img class="g0" src="' + esc(ph[0]) + '" alt="' + esc(it.n) + '"><div class="gth">' + ph.map((src, k) => '<button type="button" data-k="' + k + '"' + (k ? '' : ' class="on"') + ' aria-label="Фото ' + (k + 1) + '"><img src="' + esc(src) + '" alt="" loading="lazy" decoding="async"></button>').join('') + '</div><p class="pg-src">' + srcText + '</p>';
+    gal.querySelector('.gth').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; gal.querySelector('.g0').src = ph[+b.dataset.k]; gal.querySelectorAll('.gth button').forEach((x) => x.classList.toggle('on', x === b)); };
+  }
+  // ЖК без фида: данные с сайта застройщика — фото в галерею, описание, характеристики, особенности и цены — раздел после «Об объекте»
+  function sitePage(it) {
+    const sd = siteOf(it), pg = document.getElementById('page');
+    if (!sd || !pg || pg.hidden || window.KARTA_PAGE_IT !== it || pg.querySelector('.zk-site')) return;
+    const from = esc(sdHost(sd)) + ', ' + esc(sdWhen(sd));
+    if (sdPhotos(sd)) pageGal(pg, it, sdPhotos(sd), 'Фото — с сайта застройщика (' + from + ').');
+    const box = document.createElement('section'); box.className = 'zk-site';
+    const rooms = sd.rooms || [], hasArea = rooms.some((r) => r[3]);
+    box.innerHTML = '<h2>С сайта застройщика</h2>'
+      + (sd.about ? '<div class="txt">' + sd.about.split('\n').filter(Boolean).map((x) => '<p>' + esc(x) + '</p>').join('') + '</div>' : '')
+      + (sd.facts && sd.facts.length ? '<dl class="zk-kv">' + sd.facts.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>' : '')
+      + (sd.feats && sd.feats.length ? '<h3 class="od-h">Особенности</h3><ul class="od-adv">' + sd.feats.map(([h, x]) => '<li><b>' + esc(h) + '</b>' + (x ? ' — ' + esc(x) : '') + '</li>').join('') + '</ul>' : '')
+      + (rooms.length ? '<div class="tw"><table class="bt"><thead><tr><th>Квартиры</th><th>В продаже</th>' + (hasArea ? '<th>Площадь</th>' : '') + '<th>Цена от</th></tr></thead><tbody>'
+        + rooms.map(([k, p, n, a0, a1]) => '<tr><th>' + esc(KEYS[k] || k) + '</th><td>' + kv(n) + '</td>' + (hasArea ? '<td>' + (a0 ? esc(String(a0).replace('.', ',') + (a1 && a1 !== a0 ? '–' + String(a1).replace('.', ',') : '') + ' м²') : '—') + '</td>' : '') + '<td>' + (p == null ? 'по запросу' : rub(p)) + '</td></tr>').join('') + '</tbody></table></div>' : '')
+      + '<p class="pg-src">' + (/^https:\/\//.test(sd.src || '') ? '<a href="' + esc(sd.src) + '" target="_blank" rel="noopener">' + esc(sdHost(sd)) + ' ↗</a>' : esc(sdHost(sd))) + ' · данные на ' + esc(sdWhen(sd)) + '.</p>';
+    const about = [...pg.querySelectorAll('.pg-in section')].find((x) => x.querySelector('.od-adv, .ta-src'));
+    const anchor = about || pg.querySelector('#zk-about') || pg.querySelector('.pg-in section');
+    if (anchor) anchor.after(box);
+    // Как с фидом (Р-150): есть цены с сайта — устаревшие цены по комнатности из TrendAgent не показываем
+    if (rooms.length) pg.querySelectorAll('.pg-in section h2').forEach((h) => { if (/Цены по комнатности · TrendAgent/.test(h.textContent)) h.closest('section').remove(); });
+  }
+
   const origPage = openPage;
   openPage = function (it) {
     window.KARTA_PAGE_IT = it; try { pillFor(it); } catch (e) {} // Р-149, Р-156: какой ЖК открыт на странице — для перерисовки по кнопке «Выгода»
@@ -866,7 +910,18 @@
     } catch (e) {}
     try { compactHead(); } catch (e) { console.warn('Шапка ЖК', e); }
     let side = null; try { side = pageSide(it); } catch (e) { console.warn('Страница ЖК: колонка справа', e); }
-    if (!IDS.has(it.i)) return;
+    if (!IDS.has(it.i)) {
+      siteDataP.then(() => { try { sitePage(it); } catch (e) { console.warn('Страница ЖК: данные сайта', e); } });
+      sfP.then(() => (SF.has(it.i) ? load('s' + it.i) : null)).then((data) => {
+        const pg = document.getElementById('page');
+        if (!data || !data.flats || !data.flats.length || pg.hidden || pg.querySelector('.fd') || window.KARTA_PAGE_IT !== it) return;
+        data.name = it.n;
+        const anchor = pg.querySelector('#zk-flats') || pg.querySelector('.pg-in section');
+        anchor.after(section(data)); dockBar();
+        pg.querySelectorAll('.pg-in section h2').forEach((h) => { if (/Цены по комнатности · TrendAgent/.test(h.textContent)) h.closest('section').remove(); });
+      }).catch((e) => console.warn('Страница ЖК: квартиры с сайта', e));
+      return;
+    }
     load(it.i).then((data) => {
       const pg = document.getElementById('page');
       if (side && data && side.isConnected) try { passport(it, data, side); } catch (e) {}
@@ -882,13 +937,7 @@
       const ms = pg.querySelector('[data-zk="mortgage"]');
       if (ms && data.flats.some((f) => f.mort)) ms.insertAdjacentHTML('afterbegin', '<p class="desc">По фиду застройщика ипотека доступна для квартир в продаже.</p>');
       // Р-130: фото ЖК из фида — в галерею страницы; сведения о ЖК — в «Об объекте».
-      if (mt.photos) loadZkPhotos(it.i).then((ph) => {
-        if (!ph.length || pg.hidden) return;
-        let gal = pg.querySelector('#gal');
-        if (!gal) { gal = document.createElement('div'); gal.className = 'gal'; gal.id = 'gal'; (pg.querySelector('.zk-nav') || pg.querySelector('.pg-addr')).after(gal); }
-        gal.innerHTML = '<img class="g0" src="' + esc(ph[0]) + '" alt="' + esc(it.n) + '"><div class="gth">' + ph.map((src, k) => '<button type="button" data-k="' + k + '"' + (k ? '' : ' class="on"') + ' aria-label="Фото ' + (k + 1) + '"><img src="' + esc(src) + '" alt="" loading="lazy" decoding="async"></button>').join('') + '</div><p class="pg-src">Фото — ' + (ph.site ? 'с сайта' : 'из фида') + ' застройщика.</p>';
-        gal.querySelector('.gth').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; gal.querySelector('.g0').src = ph[+b.dataset.k]; gal.querySelectorAll('.gth button').forEach((x) => x.classList.toggle('on', x === b)); };
-      });
+      if (mt.photos) loadZkPhotos(it.i).then((ph) => pageGal(pg, it, ph, 'Фото — ' + (ph.site ? 'с сайта' : 'из фида') + ' застройщика.'));
       if (mt.houses && mt.houses.length) {
         const aboutH = pg.querySelector('#zk-about');
         const box = document.createElement('section');
@@ -984,7 +1033,8 @@
   const G = { id: null, list: [], i: 0 };
   const galList = (it, feed) => (feed && feed.meta && feed.meta.photos
     ? loadZkPhotos(it.i).then((ph) => ph.filter(Boolean))
-    : (galCache[it.i] ||= fetch('gal/' + it.i + '.json').then((r) => (r.ok ? r.json() : [])).catch(() => [])).then((a) => [coverOf(it)].concat(a)));
+    : siteDataP.then(() => sdPhotos(siteOf(it))).then((ph) => ph
+      || (galCache[it.i] ||= fetch('gal/' + it.i + '.json').then((r) => (r.ok ? r.json() : [])).catch(() => [])).then((a) => [coverOf(it)].concat(a))));
   function galShow(c, k) {
     const n = G.list.length; if (!n) return;
     G.i = (k + n) % n;
@@ -1011,7 +1061,7 @@
   }
   function renderCard(it, feed) {
     const c = document.getElementById('card'); if (!c) return;
-    const t = it.t || {}, mt = (feed && feed.meta) || {};
+    const t = it.t || {}, mt = (feed && feed.meta) || {}, sd = feed ? null : siteOf(it);
     const dd = (d) => (d || '').split('-').reverse().join('.');
     const start = passVal(it, /Старт продаж/i);
     const startTxt = start ? start[1] : it.ss ? it.ss.split('; ').map((x) => { const [k, d] = x.split(':'); return 'корп. ' + k + ' — ' + dd(d); }).join(', ') : '';
@@ -1030,6 +1080,13 @@
       priceFact = ps.length ? 'от ' + mln(Math.min(...ps)) + ' млн ₽' : 'по запросу';
       countFact = lots.length < feed.flats.length ? lots.length + ' из ' + kv(feed.flats.length) : kv(feed.flats.length);
       note = 'По фиду застройщика от ' + esc(feedWhen(feed));
+    } else if (sd && sd.rooms && sd.rooms.length) {
+      // Нет фида, но сайт застройщика отдаёт цены по комнатам — они свежее выгрузки TrendAgent
+      rows = sd.rooms.map(([k, p, n, a0, a1]) => [k, p == null ? 'q' : p, [kv(n), a0 ? range(a0, a1 || a0, (v) => String(v).replace('.', ',')).replace(' – ', '–') + ' м²' : ''].filter(Boolean).join(' · ')]);
+      const ps = sd.rooms.map((r) => r[1]).filter((x) => x != null), n = sd.rooms.reduce((s, r) => s + r[2], 0);
+      priceFact = ps.length ? 'от ' + mln(Math.min(...ps)) + ' млн ₽' : 'по запросу';
+      countFact = kv(n);
+      note = 'Сайт застройщика, ' + esc(sdWhen(sd));
     } else {
       rows = (typeof ROOMKEYS !== 'undefined' ? ROOMKEYS.map((x) => x[0]) : Object.keys(it.pr || {})).filter((k) => it.pr && it.pr[k] !== undefined).map((k) => [k, it.pr[k], '']);
       priceFact = typeof it.pmin === 'number' ? range(it.pmin, it.pmax, (v) => mln(v)) + ' млн ₽' : 'по запросу';
@@ -1046,7 +1103,8 @@
     const facts = [['Цена', priceFact], ['В продаже', countFact],
       ['Сдача', (/^Сдан/.test(status) ? '<span class="zc-ok">' + esc(status) + '</span>' : esc(status || 'Срок не указан')) + (it.df && it.dt && it.df !== it.dt ? ' <small>(' + dd(it.df) + ' – ' + dd(it.dt) + ')</small>' : ''), true],
       ['Старт продаж', esc(startTxt), true]].filter((x) => x[1]);
-    const site = /^https?:\/\//.test(mt.site || '') ? mt.site : '';
+    const site = /^https?:\/\//.test(mt.site || '') ? mt.site : sd && /^https:\/\//.test(sd.src || '') ? sd.src : '';
+    const about = sd && sd.about ? (sd.about.split('\n')[0].length > 260 ? sd.about.slice(0, 250).replace(/\s+\S*$/, '') + '…' : sd.about.split('\n')[0]) : shortDesc(it);
     const same = G.id === it.i;
     if (!same) Object.assign(G, { id: it.i, list: [mt.cover || coverOf(it)], i: 0 });
     else if (mt.cover && G.list.length === 1) G.list[0] = mt.cover; // Р-162: обложка из фида
@@ -1061,7 +1119,7 @@
       + (metro ? '<div class="nc-metro">' + metro + '</div>' : '')
       + ((it.cls || it.tag || it.ap) ? '<div class="nc-tags">' + (it.cls ? '<span class="nc-tg b">' + esc(it.cls) + '</span>' : '')
         + (it.tag ? '<span class="nc-tg g">' + esc(it.tag) + '</span>' : '') + (it.ap ? '<span class="nc-tg">Апартаменты</span>' : '') + '</div>' : '')
-      + '<p class="nc-about">' + esc(shortDesc(it)) + '</p>'
+      + '<p class="nc-about">' + esc(about) + '</p>'
       + '<div class="nc-kv">' + facts.map(([k, v, w]) => '<div' + (w ? ' class="w"' : '') + '><small>' + k + '</small><b>' + (w ? v : esc(v)) + '</b></div>').join('') + '</div>'
       + '<section class="nc-sec"><div class="nc-sh"><h3>Квартиры</h3><span>' + note + '</span></div>'
         + (rows.length ? '<ul class="nc-rooms">' + rows.map(([k, v, sub]) => '<li class="' + (act.has(k) ? 'on' : '') + '"><span>' + esc(label(k)) + '</span><b>' + price(v) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</li>').join('') + '</ul>'
@@ -1072,6 +1130,8 @@
       + (site ? '<a class="btn" href="' + esc(site) + '" target="_blank" rel="noopener">Сайт ↗</a>' : '') + '</div>';
     if (!same) c.scrollTop = 0;
     galShow(c, G.i);
+    // Данные сайтов ещё грузятся — карточку ЖК без фида перерисовать, когда придут
+    if (!feed && !sdReady) siteDataP.then(() => { if (selected === it && siteOf(it) && document.getElementById('card') === c) renderCard(it, feed); });
     // Фото: у ЖК с фидом список выбирается по фиду — при первой (без фида) отрисовке не грузим
     if (feed || !IDS.has(it.i)) galList(it, feed).then((list) => { if (G.id !== it.i || !list.length || G.list.length > 1) return; G.list = list; if (selected === it) galShow(c, G.i); });
     c.querySelectorAll('.nc-nav').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); galShow(c, G.i + (b.classList.contains('l') ? -1 : 1)); }; });

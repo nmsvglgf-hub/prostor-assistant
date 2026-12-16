@@ -4,6 +4,7 @@ import { openCore, production } from './env.js';
 import { createApi } from './http.js';
 import { scheduleBackups } from './backup.js';
 import { scheduleErz } from './erz-sync.js';
+import { scheduleSitePhotos } from './karta-photos.js';
 import { TOUR_SHEET_CSV, TOUR_SHEET_INDEX, sheetIndex, tourSheetCsv } from './modules/tours.js';
 import { DUTY_SHEET_CSV } from './modules/duty.js';
 
@@ -27,6 +28,8 @@ syncDuty();
 setInterval(syncDuty, 15 * 60 * 1000).unref();
 // Рейтинг застройщиков: срез ЕРЗ раз в сутки, отсчёт от прошлого запуска (status.json). PA_ERZ_SYNC=0 — выключить, срезы остаются
 if (process.env.PA_ERZ_SYNC !== '0') scheduleErz();
+// Карта: данные ЖК с сайтов застройщиков (фото, описание, цены) — раз в час, без участия человека. PA_KARTA_SITES=0 — выключить
+if (process.env.PA_KARTA_SITES !== '0') scheduleSitePhotos();
 const port = +process.env.PORT || 8790;
 // fileURLToPath, а не .pathname: в пути могут быть русские буквы
 const app = fileURLToPath(new URL('../../app/', import.meta.url));

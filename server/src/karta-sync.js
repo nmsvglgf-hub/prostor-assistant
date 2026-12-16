@@ -107,8 +107,10 @@ const FLAT_KEYS = ['r', 'a', 'ka', 'fl', 'fls', 'ch', 'p', 'd', 'bal', 'done', '
 export async function writeFlatIndex(out = OUT) {
   const dir = join(out, 'feeds'), ids = JSON.parse(await readFile(join(dir, 'index.json'), 'utf8').catch(() => '[]'));
   const idx = {};
-  for (const id of ids) {
-    const feed = JSON.parse(await readFile(join(dir, `${id}.json`), 'utf8').catch(() => 'null'));
+  // квартиры с сайтов застройщиков (karta-photos.js) — feeds/s<id>.json у ЖК без фида
+  const site = JSON.parse(await readFile(join(dir, 'site-flats.json'), 'utf8').catch(() => '[]')).filter((id) => !ids.includes(id));
+  for (const [id, file] of [...ids.map((id) => [id, id]), ...site.map((id) => [id, 's' + id])]) {
+    const feed = JSON.parse(await readFile(join(dir, `${file}.json`), 'utf8').catch(() => 'null'));
     if (feed?.flats?.length) idx[id] = feed.flats.map((f) => Object.fromEntries(FLAT_KEYS.filter((k) => f[k] != null && f[k] !== '').map((k) => [k, f[k]])));
   }
   await writeFile(join(dir, 'flats.json.tmp'), JSON.stringify(idx));
