@@ -9,11 +9,11 @@ export default {
   async mount(root) {
     const frame = root.querySelector('iframe');
     const { watchClicks } = await import('../../core/track.js');
-    const { meetingReview } = await import('./review.js');
+    const { meetingReview, itMortgage, IT_MORTGAGE } = await import('./review.js');
     frame.addEventListener('load', () => {
       if (!frame.srcdoc) return;
       const doc = frame.contentDocument, s = doc.createElement('script');
-      s.textContent = `(${meetingReview})()`;
+      s.textContent = `(${itMortgage})(${IT_MORTGAGE});(${meetingReview})()`;
       doc.body.append(s);
       watchClicks(doc, () => 'consult-dash');
     });

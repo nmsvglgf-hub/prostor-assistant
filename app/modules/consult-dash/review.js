@@ -27,3 +27,17 @@ export function meetingReview() {
   if (hint) hint.textContent = 'Нажмите на строку, чтобы открыть полное ревью консультации';
   list();
 }
+
+// Разбивки «Оплата» дашборда строятся из r.pay, а внешний генератор не выделяет IT-ипотеку — добавляем её сами,
+// если о ней говорили на встрече (резюме, заметка, тема). Как у генератора с семейной: упоминание = интерес, даже «под вопросом».
+export const IT_MORTGAGE = /(^|[^а-яёa-z])(it|ит|айти)[-\s]?ипотек/i;
+export function itMortgage(re) {
+  /* global DATA, render */
+  if (typeof DATA !== 'object' || !Array.isArray(DATA.meetings) || typeof render !== 'function') return;
+  let n = 0;
+  for (const r of DATA.meetings) {
+    if (!Array.isArray(r.pay) || r.pay.includes('IT-ипотека')) continue;
+    if (re.test([r.brief, r.note, r.title].join(' '))) { r.pay.push('IT-ипотека'); n++; }
+  }
+  if (n) render();
+}
