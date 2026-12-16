@@ -39,5 +39,15 @@ export function itMortgage(re) {
     if (!Array.isArray(r.pay) || r.pay.includes('IT-ипотека')) continue;
     if (re.test([r.brief, r.note, r.title].join(' '))) { r.pay.push('IT-ипотека'); n++; }
   }
+  // Фильтр «Оплата» над списком встреч показывает только встреченные в периоде значения — IT-ипотеку держим в нём всегда
+  /* global lfOptions */
+  if (typeof lfOptions === 'function') {
+    const opts = lfOptions;
+    lfOptions = function (d, base) { // eslint-disable-line no-global-assign
+      const o = opts(d, base);
+      if (d.k === 'pay' && !o.some(([v]) => v === 'IT-ипотека')) o.push(['IT-ипотека', 0]);
+      return o;
+    };
+  }
   if (n) render();
 }
