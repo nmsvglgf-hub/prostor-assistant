@@ -123,19 +123,6 @@ export async function busy(btn, fn) {
   try { return await fn(); } finally { btn.disabled = false; }
 }
 
-// Тема — как в сборке ПРОСТОРа: атрибут data-pa-theme и ключ pa.theme (его же читают встроенные разделы)
-export function toggleTheme() {
-  const theme = document.documentElement.dataset.paTheme === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('pa.theme', JSON.stringify(theme)); } catch {}
-  // На время смены темы переходы выключены: иначе все цветовые переходы срабатывают разом и экран «смазывается»
-  for (const doc of [document, ...[...document.querySelectorAll('iframe')].map((f) => f.contentDocument).filter(Boolean)]) {
-    const off = doc.head.appendChild(Object.assign(doc.createElement('style'), { textContent: '*,*::before,*::after{transition:none!important}' }));
-    doc.documentElement.dataset.paTheme = theme;
-    void doc.documentElement.offsetHeight;
-    doc.defaultView.requestAnimationFrame(() => doc.defaultView.requestAnimationFrame(() => off.remove()));
-  }
-}
-
 // Данные разделов на устройстве (подборка карты, студия: имя, телефон, фото агента, расчёты) — не для следующего сотрудника
 // за тем же компьютером. Остаются только настройки вида и запомненная почта входа (её сотрудник включает сам).
 const DEVICE_KEEP = new Set(['pa.theme', 'pa.navCollapsed', 'pa.toolsOpen', 'pa.remember', 'pa.login', 'pa.user']);

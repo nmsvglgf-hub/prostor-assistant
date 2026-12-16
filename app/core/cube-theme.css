@@ -59,14 +59,14 @@ body :is(.pop,.dd-pop,.sg-add__menu){border-radius:var(--cube-radius);transform-
 body :is(.btn,.fb,.chip,.dc-btn,.dt-btn,.fd-laybtn,.nav__burger,.x,.opt,.seg__btn,.zk-nav a){
   transition:scale var(--cube-normal) var(--cube-spring),background-color var(--cube-normal) var(--cube-ease),color var(--cube-normal) var(--cube-ease),border-color var(--cube-normal) var(--cube-ease),box-shadow var(--cube-normal) var(--cube-ease);
 }
-body :is(.btn,.fb,.chip,.dc-btn,.dt-btn,.fd-laybtn,.nav__burger,.x,.opt,.seg__btn,.zk-nav a):active{scale:.95}
+body :is(.btn,.fb,.chip,.dc-btn,.dt-btn,.fd-laybtn,.nav__burger,.x,.opt,.seg__btn,.zk-nav a):active{scale:.975}
 body :is(.tile,.it,.fd-card){transition:scale var(--cube-normal) var(--cube-spring),box-shadow var(--cube-normal) var(--cube-ease),background-color var(--cube-normal) var(--cube-ease)}
 body :is(.tile,.it,.fd-card):active{scale:.985}
 body :focus-visible{outline:2px solid var(--accent,#0058a3);outline-offset:2px}
 
 /* Меню и окна: всплывающие списки раскрываются пружиной, окна — подъёмом */
-@keyframes cube-pop{from{opacity:0;translate:0 12px;scale:.96}}
-@keyframes cube-menu{from{opacity:0;scale:.92;translate:0 -6px}}
+@keyframes cube-pop{from{opacity:0;translate:0 8px;scale:.985}}
+@keyframes cube-menu{from{opacity:0;scale:.97;translate:0 -4px}}
 body :is(.pop,.dd-pop,.sg-add__menu):not([hidden]){animation:cube-menu var(--cube-normal) var(--cube-spring)}
 body :is(dialog[open],.fm){animation:cube-pop var(--cube-slow) var(--cube-spring)}
 /* Окно подтверждения (ui.js → ask / tell) — в оболочке, окнах сборки и карте; цвета — из палитры того окна, где открыто */
@@ -108,52 +108,171 @@ body .notice:not([hidden]){animation:cube-note var(--cube-normal) var(--cube-eas
   :root *,:root *::before,:root *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 
-/* Стиль по образцу dashboard-v55 (2026-12-11): светлая подложка со свечением в цветах компании (синий и оранжевый),
-   белые карточки 24 px с двойной тенью — короткой у края и длинной размытой снизу, выбранный пункт меню — синяя «пилюля»,
-   крупные цифры, каскад появления и пружинный подъём при наведении. Подключается во все документы: оболочку и окна сборки (там та же разметка .shell/.content/.card). */
-:root{
-  --pa-page:#eef2f7;--pa-glow-blue:rgba(0,88,163,.11);--pa-glow-orange:rgba(254,113,1,.09);
-  --pa-sh-card:0 1px 2px rgba(15,37,55,.04),0 14px 30px -24px rgba(15,37,55,.45);
-  --pa-sh-float:0 2px 6px rgba(15,37,55,.06),0 26px 50px -26px rgba(15,37,55,.42);
-  --pa-out:cubic-bezier(.16,1,.3,1);--pa-r-card:var(--cube-radius-panel);--pa-orange-ink:#b85000;
+/* =====================================================================
+   Облик «Чат» (2026-12-15, DESIGN.md в корне): спокойный нейтральный интерфейс в духе современных AI-ассистентов.
+   Белое поле, светло-серая колонка меню, чернильный текст, тонкие волосяные линии, «пилюли» кнопок и мягкие поверхности.
+   Цвет — только смысл: фирменный синий #0059A3 — ссылки, фокус, выбранное; оранжевый #F7760B — метка продукта. Логотип без изменений.
+   Отклик: лёгкое затемнение при наведении, короткое поджатие при нажатии, меню и окна проявляются с небольшим масштабом.
+   ===================================================================== */
+:root,:root[data-pa-theme=light]{
+  /* Поверхности и текст */
+  --bg:#FFFFFF;--pa-page:#FFFFFF;--surface:#FFFFFF;--surface-2:#F9F9F9;--surface-3:#F3F3F3;
+  --line:rgba(13,13,13,.08);--line-strong:rgba(13,13,13,.14);--pa-rule:rgba(13,13,13,.08);
+  --fg:#0D0D0D;--fg-muted:#5D5D5D;--fg-subtle:#6E6E6E;
+  --pa-hover:rgba(13,13,13,.05);--pa-press:rgba(13,13,13,.08);--pa-selected:rgba(13,13,13,.07);
+  /* Фирменные цвета ПРОСТОРа — акценты */
+  --brand-blue:#0059A3;--brand-orange:#F7760B;--accent:#0059A3;--accent-hover:#004A8A;--accent-soft:#EEF4FA;--accent-soft-2:#E1ECF6;
+  /* Главная кнопка — чернильная «пилюля» */
+  --cta:#0D0D0D;--cta-hover:#2F2F2F;--cta-fg:#FFFFFF;--cta-soft:#F3F3F3;--pa-orange-ink:#A84B00;
+  --ok:#0F6E3F;--ok-soft:#E7F6EE;--warn:#9A5B00;--warn-soft:#FDF3E1;--bad:#C42B1C;--bad-soft:#FDECEA;
+  /* Глубина: карточки — линией, всплывающее — мягкой тенью */
+  --shadow-1:0 0 0 1px var(--line);--shadow-2:0 0 0 1px rgba(13,13,13,.06),0 12px 32px -8px rgba(13,13,13,.16);
+  --pa-sh-card:none;--pa-sh-float:0 0 0 1px rgba(13,13,13,.06),0 8px 24px -6px rgba(13,13,13,.14);
+  --pa-glow-blue:transparent;--pa-glow-orange:transparent;
+  /* Скругления: поля 12, меню 16, карточки 20, окна 24, кнопки и чипы — «пилюли» */
+  --cube-radius-xs:8px;--cube-radius-sm:10px;--cube-radius:12px;--cube-radius-lg:16px;--cube-radius-panel:20px;--cube-radius-dialog:24px;--pa-r-card:20px;
+  /* Движение: быстро и без отскока — затухание expo-out */
+  --cube-fast:120ms;--cube-normal:180ms;--cube-slow:260ms;--cube-enter:320ms;
+  --cube-ease:cubic-bezier(.2,.8,.2,1);--cube-spring:cubic-bezier(.2,.8,.2,1);--pa-out:cubic-bezier(.2,.8,.2,1);
+  --cube-scrim:rgba(13,13,13,.4);
+  /* Чтобы старые правила, читающие токены меню, не ломались */
+  --pa-nav:#F9F9F9;--pa-nav-fg:#0D0D0D;--pa-nav-muted:#6E6E6E;--pa-nav-hover:var(--pa-hover);
+  /* Синий и серый сайта во встроенных окнах — с контрастом AA */
+  --site-blue:#135FAD;--site-blue-hover:#0F5196;--site-grey:#5E666C;
 }
-:root[data-pa-theme=dark]{
-  --pa-page:#08121b;--pa-orange-ink:#ff8a2b;--pa-glow-blue:rgba(76,155,230,.13);--pa-glow-orange:rgba(254,113,1,.08);
-  --pa-sh-card:0 1px 2px rgba(0,0,0,.35),0 14px 30px -22px rgba(0,0,0,.8);
-  --pa-sh-float:0 2px 6px rgba(0,0,0,.35),0 26px 50px -24px rgba(0,0,0,.85);
-}
-@keyframes pa-card{from{opacity:0;translate:0 22px;scale:.975}}
+@keyframes pa-card{from{opacity:0;translate:0 6px}}
 @keyframes pa-grow{from{scale:0 1}}
 @keyframes pa-ping{0%{scale:.6;opacity:.55}70%,100%{scale:2.2;opacity:0}}
+@keyframes cube-pop{from{opacity:0;scale:.96;translate:0 6px}}
+@keyframes cube-menu{from{opacity:0;scale:.96;translate:0 -4px}}
 
-/* Подложка: свечение прибито к окну, а не к странице — при прокрутке не уезжает */
+html body{font-variant-numeric:tabular-nums;font-size:15px;color:var(--fg);letter-spacing:-.003em}
+::selection{background:rgba(0,89,163,.16);color:inherit}
+html{scrollbar-color:rgba(13,13,13,.18) transparent;scrollbar-width:thin;accent-color:var(--fg);caret-color:var(--fg)}
+body :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Волны отклика нет: отклик — затемнение и поджатие самого элемента */
+.pa-drops{display:none}
+
+/* Заголовки — тот же шрифт, полужирный, плотный */
+body :is(h1,.h1){font-weight:600;letter-spacing:-.025em}
+body :is(h2,.h2,h3,.h3){font-weight:600;letter-spacing:-.015em}
+.shell :is(.page-head h1,.content>h1,.content .page-head h1){font-size:28px;line-height:1.2}
+.shell .content .card__title{font-size:16px;font-weight:600;letter-spacing:-.01em;border:0;padding:0}
+
+/* ---------- Каркас ---------- */
 .shell{isolation:isolate;background:var(--pa-page)}
-.shell::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(55% 45% at 22% 0%,var(--pa-glow-blue),transparent 72%),radial-gradient(45% 40% at 100% 4%,var(--pa-glow-orange),transparent 70%),radial-gradient(70% 60% at 50% 120%,var(--pa-glow-blue),transparent 70%);
-  animation:cube-fade var(--cube-enter) var(--cube-ease)}
-.shell .topbar{background:color-mix(in srgb,var(--pa-page) 78%,transparent)}
+.shell::before{content:none}
+.shell .topbar{background:color-mix(in srgb,#fff 86%,transparent);backdrop-filter:saturate(1.6) blur(12px);-webkit-backdrop-filter:saturate(1.6) blur(12px);border-bottom:0;box-shadow:none}
 
-/* Меню: выбранный пункт — синяя «пилюля» с белым текстом (фирменный синий, контраст 7:1 в обеих темах) */
-.shell .nav__drop{background:var(--brand-blue,#0058a3);box-shadow:0 8px 18px -10px rgba(0,88,163,.9)}
-.shell .nav__item[aria-current=page]{color:#fff}
-/* Полоска сборки слева от выбранного пункта не нужна: её роль играет «пилюля», а во время перелёта полоска появлялась раньше неё */
+/* Меню — светлая колонка; пункт — скруглённая строка, выбранный — серая плашка */
+.shell .nav{background:var(--surface-2);color:var(--fg);border-right:0}
+.shell .nav__item,.shell .nav__toggle{color:var(--fg);font-weight:400;border-radius:var(--cube-radius-sm)}
+.shell .nav__item>svg{color:currentColor;opacity:.85}
+.shell .nav__item:hover{background:var(--pa-hover);color:var(--fg)}
+.shell .nav__item[aria-current=page]{color:var(--fg);font-weight:500}
 .shell .nav__item[aria-current=page]::before{display:none}
-.shell .nav__item{transition:color var(--cube-normal) var(--cube-ease),scale var(--cube-normal) var(--cube-spring)}
-.shell .nav__item:active{scale:.96}
+.shell .nav__drop{background:var(--pa-selected);box-shadow:none;border-radius:var(--cube-radius-sm);transition:transform var(--cube-slow) var(--cube-ease),width var(--cube-normal) var(--cube-ease),height var(--cube-normal) var(--cube-ease)}
+.shell .nav__item{transition:background-color var(--cube-fast) var(--cube-ease),scale var(--cube-fast) var(--cube-ease)}
+.shell .nav__item:active{scale:.98;background:var(--pa-press)}
+.shell .nav__label,.shell .nav__foot{color:var(--fg-subtle);font-weight:500}
+.shell .nav__logo{background:transparent;border-radius:0;padding:0}
+.shell .nav__burger{color:var(--fg)}
+.shell .nav :focus-visible{outline-color:var(--accent)}
+/* Подпись продукта — строка без рамки, оранжевая точка */
+.shell .nav__product{background:transparent;border:0;color:var(--fg-subtle)}
+.shell .nav__product b{color:var(--fg)}
+.shell .nav__product-dot{background:var(--brand-orange);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand-orange) 18%,transparent)}
+/* Карта — как обычный пункт, значок фирменным синим */
+.shell .nav__item--feature{background:var(--surface);border:1px solid var(--line);color:var(--fg);box-shadow:0 1px 2px rgba(13,13,13,.04)}
+.shell .nav__item--feature:hover{background:var(--surface-3)}
+.shell .nav__item--feature>svg{color:var(--accent);opacity:1}
+.shell .nav__item--feature[aria-current=page]{border-color:transparent;background:transparent;box-shadow:none}
 
-/* Карточки своих экранов */
-.shell .content .card{border-radius:var(--pa-r-card);box-shadow:var(--pa-sh-card);transition:box-shadow var(--cube-normal) var(--cube-ease)}
-.shell .content .card:hover{box-shadow:var(--pa-sh-float)}
-/* Плитки с цифрами (сводки разделов сборки и своих экранов) — как карточки, с подъёмом при наведении */
-.shell .content .ig__tile{border-radius:var(--pa-r-card);box-shadow:var(--pa-sh-card);transition:translate var(--cube-normal) var(--cube-spring),box-shadow var(--cube-normal) var(--cube-ease)}
-.shell .content .ig__tile:hover{translate:0 -3px;box-shadow:var(--pa-sh-float)}
-.shell .content .ig__value{font-weight:700;letter-spacing:-.03em}
-.shell .topbar .btn--icon{transition:translate var(--cube-normal) var(--cube-spring),rotate var(--cube-slow) var(--cube-spring),background-color var(--cube-fast)}
-.shell .topbar .btn--icon:hover{translate:0 -1px;rotate:-12deg}
+/* ---------- Поверхности ---------- */
+.shell .content .card{border-radius:var(--pa-r-card);border:1px solid var(--line);box-shadow:none;transition:border-color var(--cube-normal) var(--cube-ease)}
+.shell .content .card:hover{box-shadow:none}
+.shell .content .home-card__head{border-bottom:0;padding-bottom:0}
+.shell .content .ig__tile{border-radius:var(--cube-radius-lg);border:0;background:var(--surface-2);box-shadow:none;transition:background-color var(--cube-fast) var(--cube-ease)}
+.shell .content .ig__tile:hover{translate:none;background:var(--surface-3);box-shadow:none}
+.shell .content .ig__value{font-weight:600;letter-spacing:-.025em}
+body :is(.widget,.pcard,.dc-card,.dl-card,.rt-card,.tcard,.kpi,.panel,.step,.ti-b,details.blk,.it,.fd-card,.fd-lay,.zk-side,.zp-sum,.facts>div){border-radius:var(--cube-radius-lg)}
 
+/* Таблицы — без линеек-рамок: тонкие разделители, шапка обычным регистром */
+.table th{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--fg-muted);border-bottom:1px solid var(--line)}
+.table td{border-bottom:1px solid rgba(13,13,13,.05)}
+.table tbody tr{transition:background-color var(--cube-fast) var(--cube-ease)}
+.table tbody tr:hover td{background:var(--surface-2)}
 
-/* Контраст WCAG AA (4,5:1) по аудиту 2026-12-11: подписи --fg-subtle сборки давали 2,7–3,1 на белом и голубом фоне,
-   белый текст на голубой кнопке тёмной темы — 2,9. Подписи темнее/светлее, на кнопке — тёмный текст (6,2) */
-:root{--fg-subtle:#566a7d}
-:root[data-pa-theme="dark"]{--fg-subtle:#93aabe}
-:root[data-pa-theme="dark"] .btn--primary{color:#0b1620}
+/* ---------- Управление ---------- */
+/* Кнопки — «пилюли»: главная чернильная, остальные — белые с волосяной рамкой или прозрачные */
+body :is(.btn,.fb,.chip,.dc-btn,.dt-btn,.zk-nav a,.fd-laybtn,.fab,.tok,.pill){border-radius:var(--cube-radius-pill)}
+body :is(.btn--icon,.x,.fm-x,.pg-x,.call-dlg__x,.nav__burger,.topbar__menu){border-radius:50%}
+.btn{font-weight:500;letter-spacing:0}
+.btn--primary{background:var(--cta);border-color:var(--cta);color:var(--cta-fg);box-shadow:none}
+.btn--primary:hover{background:var(--cta-hover);border-color:var(--cta-hover);color:var(--cta-fg)}
+.btn--ghost{background:var(--surface);border-color:var(--line-strong);color:var(--fg)}
+.btn--ghost:hover{background:var(--surface-3);border-color:var(--line-strong)}
+.btn--icon.btn--ghost{background:transparent;border-color:transparent}
+.btn--icon.btn--ghost:hover{background:var(--pa-hover)}
+/* Отклик на касание — короткое поджатие и затемнение, без пружины */
+body :is(.btn,.fb,.chip,.dc-btn,.dt-btn,.fd-laybtn,.nav__burger,.x,.opt,.seg__btn,.zk-nav a,.home-action,.pa-choice__opt){
+  transition:scale var(--cube-fast) var(--cube-ease),background-color var(--cube-fast) var(--cube-ease),color var(--cube-fast) var(--cube-ease),border-color var(--cube-fast) var(--cube-ease),box-shadow var(--cube-normal) var(--cube-ease);
+  -webkit-tap-highlight-color:transparent}
+body :is(.btn,.fb,.chip,.dc-btn,.dt-btn,.fd-laybtn,.nav__burger,.x,.opt,.seg__btn,.zk-nav a,.home-action,.pa-choice__opt):active{scale:.97}
+/* Поля — мягкий прямоугольник 12, фокус — тёмная рамка без свечения */
+html body :is(.input,.search .input,.sel,.dd,.select,.textarea,.f-in,.q){border-radius:var(--cube-radius);border-color:var(--line-strong);background:var(--surface);transition:border-color var(--cube-fast) var(--cube-ease),box-shadow var(--cube-fast) var(--cube-ease)}
+html body :is(.input,.sel,.dd,.select,.textarea):hover{border-color:rgba(13,13,13,.24)}
+html body :is(.input,.sel,.dd,.select,.textarea):focus{border-color:rgba(13,13,13,.4);box-shadow:0 0 0 3px rgba(13,13,13,.06);outline:0}
+/* Переключатели — серая дорожка, выбранное — белая «пилюля» с тенью */
+.seg{max-width:100%;overflow-x:auto;scrollbar-width:none;background:var(--surface-3)!important;border:0!important;padding:3px;border-radius:var(--cube-radius-pill)!important}
+.seg::-webkit-scrollbar{display:none}
+html body :is(.seg__btn,.seg button){border-radius:var(--cube-radius-pill);color:var(--fg-muted)}
+html body .seg__pill{background:var(--surface)!important;border-radius:var(--cube-radius-pill)!important;box-shadow:0 0 0 1px rgba(13,13,13,.04),0 1px 3px rgba(13,13,13,.12)!important}
+html body .seg__pill~*{color:var(--fg)!important}
+html body .pa-choice__opt{border-radius:var(--cube-radius-pill)}
+html body .pa-choice__opt[aria-pressed=true],html body .pa-choice__opt:has(input:checked){background:var(--fg);border-color:var(--fg);color:#fff}
+/* Метки статуса — мягкие «пилюли» */
+.badge{border:0;border-radius:var(--cube-radius-pill);padding:2px 9px;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;line-height:1.5;background:var(--surface-3);color:var(--fg-muted)}
+.badge--ok{background:var(--ok-soft);color:var(--ok)}.badge--bad{background:var(--bad-soft);color:var(--bad)}
+.badge--muted{background:var(--surface-3);color:var(--fg-muted)}.badge--mo{background:var(--warn-soft);color:var(--pa-orange-ink)}
+html body :is(.src,.ins,.cmp__chip,.cmp__reg,.st__pill,.st__total,.dl-chip,.erz-place){border-radius:var(--cube-radius-pill)}
+.st__empty{color:var(--fg-subtle);opacity:1}
+
+/* ---------- Главная ---------- */
+/* Поиск — как строка ввода ассистента: крупная, скруглённая, на мягкой тени */
+.home-search .input{border-radius:28px!important;min-height:56px;border:1px solid var(--line)!important;background:var(--surface);box-shadow:0 1px 2px rgba(13,13,13,.04),0 6px 20px -8px rgba(13,13,13,.14);padding-left:48px}
+.home-search .input:hover{box-shadow:0 1px 2px rgba(13,13,13,.05),0 10px 28px -10px rgba(13,13,13,.2)}
+.home-search .input:focus{border-color:var(--line-strong)!important;box-shadow:0 1px 2px rgba(13,13,13,.05),0 10px 28px -10px rgba(13,13,13,.22)}
+.home-search .search>svg{left:18px}
+.home-search__key{border-radius:var(--cube-radius-xs);border-color:var(--line-strong)}
+/* Быстрые действия — подсказки-«пилюли» */
+.home-actions{gap:8px;border:0;border-radius:0;overflow:visible;background:transparent}
+.home-action{border:1px solid var(--line);border-radius:var(--cube-radius-lg);min-height:52px;background:var(--surface);color:var(--fg);font-weight:500;box-shadow:none}
+.home-action:hover{background:var(--surface-2);border-color:var(--line-strong)}
+.home-action:first-child{background:var(--surface);color:var(--fg);box-shadow:none}
+.home-action:first-child:hover{background:var(--surface-2)}
+.home-ic{background:var(--surface-3);color:var(--fg)}
+.home-action:first-child .home-ic{background:color-mix(in srgb,var(--brand-orange) 14%,transparent);color:var(--pa-orange-ink)}
+.home-action:hover .home-ic,.home-mod:hover .home-ic{rotate:0deg;scale:1}
+
+/* ---------- Окна и меню ---------- */
+body :is(dialog,.drawer,.fm,.call-dlg,.sg-modal){border-radius:var(--cube-radius-dialog);border:0;box-shadow:0 0 0 1px rgba(13,13,13,.06),0 24px 64px -12px rgba(13,13,13,.28)}
+body :is(dialog)::backdrop{background:var(--cube-scrim)}
+body :is(.pop,.dd-pop,.sg-add__menu){border-radius:var(--cube-radius-lg);border:0;box-shadow:var(--shadow-2)}
+body :is(.pop,.dd-pop,.sg-add__menu):not([hidden]){animation:cube-menu var(--cube-normal) var(--cube-ease)}
+body :is(dialog[open],.fm){animation:cube-pop var(--cube-slow) var(--cube-ease)}
+.pa-ask{border-radius:var(--cube-radius-dialog);border:0}
+:is(dialog,.drawer,.fm) :is(h1,h2,h3):not(.sr-only),.drawer__title{font-weight:600;letter-spacing:-.015em}
+
+/* Вход — карточка по центру белого поля */
+.auth{background:var(--surface-2)}
+.auth__card{border-radius:var(--cube-radius-dialog);border:1px solid var(--line);box-shadow:var(--pa-sh-float)}
+.auth :is(h1,h2){font-weight:600;letter-spacing:-.025em}
+
+/* ---------- Ровность ---------- */
+:is(form.stack,form .stack)>.cols{row-gap:inherit}
+.pa-row:has(.input)>.btn:not(.btn--icon){min-height:44px}
+html body .skip-link{border-radius:var(--cube-radius-pill)}
+.home-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+html body .home-action:first-child{border-color:var(--line)}
+html body .home-action:first-child:hover{border-color:var(--line-strong)}

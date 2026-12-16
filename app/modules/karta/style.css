@@ -2,19 +2,15 @@
 :root{
   /* Шрифт, движение (--dur, --ease-* задаёт cube-theme.css, подключённый раньше этого файла), размеры текста и скругления — токены ассистента; палитра — своя, карты */
   --hot:linear-gradient(135deg,#ffc15c,var(--orange)); --hot-ink:#2a1600;
-  --bg:#ffffff; --band:#f2f3f5; --panel:#ffffff; --ink:#1c1f24; --muted:#6b7280; --line:#e6e8ec; --soft:#f3f4f6;
-  --accent:#1e6fe8; --accent-ink:#ffffff; --accent-soft:#e8f0fd; --orange:#f57c00; --warn:#c45a00; --warn-soft:#fff0e1; --green:#21b04b;
-  --map-out:#f6f6f6;
-  --shadow:0 6px 24px rgba(17,24,39,.10); --shadow-s:0 2px 8px rgba(17,24,39,.14);
+  /* Палитра «Чата» (DESIGN.md): нейтральные поверхности, чернильный текст, фирменные синий и оранжевый ПРОСТОРа — акценты */
+  --bg:#ffffff; --band:#F9F9F9; --panel:#ffffff; --ink:#0D0D0D; --muted:#5D5D5D; --line:#E8E8E8; --soft:#F3F3F3;
+  --accent:#0059A3; --accent-ink:#ffffff; --accent-soft:#E4EEF7; --orange:#F7760B; --warn:#9A4E00; --warn-soft:#FBEEDD; --green:#21b04b;
+  --map-out:#F9F9F9;
+  /* Над картой панели держит тень (линейка на пёстрой подложке теряется), но мягче и с чернильным оттенком */
+  --shadow:0 1px 2px rgba(13,13,13,.08),0 14px 30px -18px rgba(13,13,13,.35); --shadow-s:0 0 0 1px rgba(13,13,13,.06),0 2px 6px rgba(13,13,13,.12);
   --f-ui:var(--cube-font);
 }
 /* Тема — только из ассистента (data-theme ставит page.html), своя ночная тема по системе убрана */
-/* Тёмная тема: на светлом синем белый текст давал 3,26:1 — тёмный --accent-ink 5,6:1 */
-:root[data-theme="dark"]{
-  --bg:#0f141b; --band:#0b1016; --panel:#161c25; --ink:#e7ebf0; --muted:#97a1ae; --line:#27303c; --soft:#1d2530;
-  --accent:#4c8ef0; --accent-ink:#0b1620; --accent-soft:#1a2c47; --orange:#ff9a3d; --warn:#ff9e45; --warn-soft:#3a2510; --green:#3ccf6a;
-  --map-out:#0b1016;
-  --shadow:0 6px 24px rgba(0,0,0,.5); --shadow-s:0 2px 8px rgba(0,0,0,.5); color-scheme:dark}
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:var(--cube-fs-md);overflow:hidden;-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}
@@ -388,8 +384,6 @@ button,input,select{font:inherit;color:inherit}
   --kpat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='%231e6fe8' stroke-opacity='.07'%3E%3Cpath d='M-40 34q40-22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-40 46q40-22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-80 104q40 22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-80 116q40 22 80 0t80 0 80 0 80 0'/%3E%3Ccircle cx='120' cy='75' r='1.6' fill='%23f57c00' fill-opacity='.18' stroke='none'/%3E%3Ccircle cx='40' cy='155' r='1.6' fill='%23f57c00' fill-opacity='.18' stroke='none'/%3E%3C/svg%3E");
   background-image:radial-gradient(90% 55% at 100% 0%,color-mix(in srgb,var(--orange) 7%,transparent),transparent 70%),var(--kpat);
   background-size:auto,160px 160px;background-attachment:local,local}
-:root[data-theme="dark"] .card.nc{
-  --kpat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='%234c8ef0' stroke-opacity='.1'%3E%3Cpath d='M-40 34q40-22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-40 46q40-22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-80 104q40 22 80 0t80 0 80 0 80 0'/%3E%3Cpath d='M-80 116q40 22 80 0t80 0 80 0 80 0'/%3E%3Ccircle cx='120' cy='75' r='1.6' fill='%23ff9a3d' fill-opacity='.22' stroke='none'/%3E%3Ccircle cx='40' cy='155' r='1.6' fill='%23ff9a3d' fill-opacity='.22' stroke='none'/%3E%3C/svg%3E")}
 
 /* Редактор карточек — только «Разработчику» (editor.js) */
 .ked-btns{display:flex;gap:8px;padding:4px 18px 0;flex-wrap:wrap}
@@ -449,4 +443,11 @@ button,input,select{font:inherit;color:inherit}
   background:radial-gradient(1100px 560px at 0 0,color-mix(in srgb,var(--accent) 9%,transparent),transparent 70%),
     radial-gradient(900px 520px at 100% 0,color-mix(in srgb,var(--orange) 7%,transparent),transparent 70%),var(--zkpat) 0 0/320px 320px,var(--band);
   background-attachment:fixed}
-:root[data-theme="dark"] #page.page{--zkpat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' fill='none' stroke='%234c8ef0' stroke-opacity='.12' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E %3Cpath d='M-80 70q80-34 160 0t160 0 160 0 160 0'/%3E%3Cpath d='M-80 84q80-34 160 0t160 0 160 0 160 0'/%3E %3Cpath d='M-160 238q80 30 160 0t160 0 160 0 160 0'/%3E %3Cpath d='M28 206v-58h22v58M50 206v-86h28v86M78 206v-44h20v44M18 206h92'/%3E %3Cpath d='M58 134h12M58 148h12M58 162h12M58 176h12M35 162h8M35 176h8'/%3E %3Cpath d='M214 150l26-20 26 20v30h-52z'/%3E%3Cpath d='M234 180v-14h12v14'/%3E %3Cpath d='M196 300v-34h16v34M212 300v-50h20v50M190 300h50'/%3E %3Cg fill='%23ff9a3d' fill-opacity='.4' stroke='none'%3E%3Ccircle cx='89' cy='176' r='2'/%3E%3Ccircle cx='240' cy='146' r='2.2'/%3E%3Ccircle cx='160' cy='22' r='1.8'/%3E%3Ccircle cx='290' cy='250' r='1.8'/%3E%3C/g%3E %3C/svg%3E")}
+
+/* «Чат»: заголовки панелей — полужирный Inter, плотнее; кнопки и чипы — «пилюли» */
+:is(.side,.list,.panel,.card.nc,.pop,.fm) :is(h1,h2,h3){font-weight:600;letter-spacing:-.015em}
+:is(.chip,.fb,.pill,.btn){border-radius:999px}
+/* На оранжевом — чернильный текст (белый на #F7760B 2,8:1), как у главного действия ассистента; значки-«таблетки» — скругление документа */
+.pr-fab,.fd-add[aria-pressed="true"],.fm-add[aria-pressed="true"],.fd-sale{color:var(--ink)!important}
+.pr-fab{border-radius:999px!important}
+.fd-sale{border-radius:999px!important}

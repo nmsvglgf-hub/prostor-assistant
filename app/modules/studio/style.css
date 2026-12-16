@@ -87,10 +87,6 @@ button.s3-issue[data-focus] { cursor: pointer; }
 .s3 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sg-btn:disabled { cursor: not-allowed; }
 
-/* Тёмная тема ассистента: переопределяем палитру оболочки, сами макеты не меняются */
-[data-pa-theme="dark"] .s3 { --ink: #E6EEF5; --ink-2: #A9BCCB; --ink-3: #7890A3; --line: #24374A; --panel: #13202C; --bg: #0B141C; --hover: #1A2B3A; --tint: #1D3650; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -16px rgba(0, 0, 0, .6); }
-[data-pa-theme="dark"] body { background: #0B141C; }
-[data-pa-theme="dark"] .s3 select, [data-pa-theme="dark"] .s3 .sg-input { color: var(--ink); background: var(--bg); }
 
 @media (max-width: 900px) {
   .s3 { padding: 8px; gap: 8px; }
@@ -111,3 +107,31 @@ button.s3-issue[data-focus] { cursor: pointer; }
   .s3-bar .sg-seg { min-width: 0; flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .s3-card, .s3-upload { transition: none; } .s3-card:hover { transform: none; } }
+
+/* Облик «Чат» (DESIGN.md в корне): нейтральный редактор — белые панели на светло-сером поле, «пилюли», чернильная главная кнопка.
+   Полотна сторис не затрагиваются — у них свой язык (DESIGN.md рядом). */
+.s3 { --ink: var(--fg); --ink-2: var(--fg-muted); --ink-3: var(--fg-subtle); --line: var(--line-strong); --panel: var(--surface); --bg: var(--surface-2);
+  --hover: var(--surface-3); --tint: var(--surface-3); --primary: #0D0D0D; --accent: #F7760B; --radius: var(--cube-radius-panel); --shadow: 0 0 0 1px var(--line); }
+html, body { background: var(--surface-2); }
+.s3 :is(.sg-left, .sg-right, .sg-stage, .s3-form, .s3-bar, .s3-card, .s3-edit, .s3-issue) { border-radius: var(--cube-radius-panel); box-shadow: 0 0 0 1px rgba(13,13,13,.06) !important; }
+.s3 .sg-top { background: color-mix(in srgb, #fff 86%, transparent); backdrop-filter: blur(12px); box-shadow: 0 1px 0 rgba(13,13,13,.06) !important; border-bottom: 0; border-radius: 0; }
+.s3 .sg-top__brand img { background: transparent; padding: 0; }
+.s3 :is(.sg-btn, .sg-chip, .sg-tabs button, .sg-seg, .sg-seg button, .sg-tpls button, .sg-canvas__nav, .sg-toast) { border-radius: var(--cube-radius-pill); }
+.s3 :is(.sg-btn, .sg-chip, .sg-tabs button, .sg-seg button, .sg-tpls button) { transition: scale var(--cube-fast) var(--cube-ease), background-color var(--cube-fast) var(--cube-ease), color var(--cube-fast) var(--cube-ease); }
+.s3 :is(.sg-btn, .sg-chip, .sg-tabs button, .sg-seg button, .sg-tpls button):active { scale: .97; }
+.s3 .sg-tabs { background: var(--surface-3); border-radius: var(--cube-radius-pill); padding: 3px; }
+.s3 .sg-tabs button { color: var(--fg-muted); background: transparent; }
+.s3 .sg-tabs button[aria-selected="true"] { background: var(--surface) !important; color: var(--fg) !important; box-shadow: 0 0 0 1px rgba(13,13,13,.04), 0 1px 3px rgba(13,13,13,.12); }
+.s3 .sg-btn_primary { background: var(--cta) !important; color: var(--cta-fg) !important; box-shadow: none; }
+.s3 .sg-h { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); border: 0; padding-bottom: 0; }
+.s3 :is(select, .sg-input) { border-radius: var(--cube-radius); border-color: var(--line); }
+.s3 .sg-stage { background: radial-gradient(circle, rgba(13,13,13,.10) 1px, transparent 1.3px) 0 0 / 20px 20px, var(--surface-3); }
+/* Шапка была рассчитана на тёмный фон (белый текст) — на светлой всё чернильное */
+.s3 .sg-top, .s3 .sg-top .sg-top__label :is(b, span) { color: var(--fg) !important; }
+.s3 .sg-top .sg-top__label span { color: var(--fg-muted) !important; }
+.s3 .sg-top .sg-top__brand { border-color: var(--line) !important; }
+.s3 .s3-tabs { background: var(--surface-3) !important; border-radius: var(--cube-radius-pill); padding: 3px; }
+.s3 .s3-tabs button { color: var(--fg-muted) !important; background: transparent !important; border-radius: var(--cube-radius-pill); }
+.s3 .s3-tabs button[aria-selected="true"] { background: var(--surface) !important; color: var(--fg) !important; box-shadow: 0 0 0 1px rgba(13,13,13,.04), 0 1px 3px rgba(13,13,13,.12); }
+.s3 .sg-top :is(.sg-icon-btn, .sg-btn_ghost) { color: var(--fg) !important; background: transparent !important; box-shadow: 0 0 0 1px var(--line) !important; border-radius: var(--cube-radius-pill); }
+.s3 .sg-top :is(.sg-icon-btn, .sg-btn_ghost):hover { background: var(--pa-hover) !important; }

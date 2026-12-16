@@ -52,10 +52,8 @@ main.content>div:has(.pa-dc) .page-head{margin-bottom:16px}
 .pa-dc-dlg .ico:disabled{opacity:.35;cursor:default}
 .pa-dc-dlg footer{display:flex;justify-content:flex-end;gap:8px;align-items:center}
 .pa-dc-dlg footer .err{margin-right:auto;font-size:13px;color:#c4320a}
-:root[data-pa-theme="dark"] .pa-dc-dlg footer .err{color:#ff8a65}
 .pa-dc-dlg footer button{font:inherit;font-weight:600;padding:9px 16px;border-radius:12px;cursor:pointer;border:1px solid var(--line);background:none;color:var(--fg)}
 .pa-dc-dlg footer button[value=save]{background:var(--accent);border-color:var(--accent);color:#fff}
-:root[data-pa-theme="dark"] .pa-dc-dlg footer button[value=save]{color:#0b1620} /* как .btn--primary в cube-theme.css: белый на голубом — 2,9:1 */
 .pa-car{display:grid;gap:8px;margin-top:6px;min-width:0}
 .pa-car__win{overflow:hidden;border-radius:16px}
 .pa-car__track{display:flex}

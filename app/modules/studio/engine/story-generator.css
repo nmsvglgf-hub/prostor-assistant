@@ -282,8 +282,8 @@
 .slide_tpl-Prostor { --brand-primary: #1879D4; --brand-accent: #F89332; --site-ink: #012E45; --site-blue: #1879D4; letter-spacing: -.2px; }
 .slide_tpl-Prostor .ui-container,
 .slide_tpl-Prostor .ui-container::before,
-.slide_tpl-Prostor .ui-container::after { border-radius: 22px; }
-.slide_tpl-Prostor .ui-container::before { clip-path: inset(0 round 22px); }
+.slide_tpl-Prostor .ui-container::after { border-radius: 24px; }
+.slide_tpl-Prostor .ui-container::before { clip-path: inset(0 round 24px); }
 .ui-container_card.ui-container_light { color: #012E45; }
 .ui-container_card.ui-container_light::before { background: #fff; box-shadow: 0 1px 2px rgba(1, 46, 69, .06), 0 10px 28px -14px rgba(1, 46, 69, .22); }
 .ui-container_card.ui-container_dark { color: #fff; }
@@ -655,3 +655,63 @@
 .slide_calc_promo .slide__content > .ui-plan { min-height: 88px; }
 .slide_calc_promo .ui-plan > .ui-plan__img { min-height: 88px; padding: 6px; }
 .slide_calc_promo .ui-container_card { padding-top: 12px; padding-bottom: 12px; }
+
+/* =====================================================================
+   Макеты 2026-12 «Чертёж и свет» (../DESIGN.md): общий слой для всех тем.
+   Колонка 324 px (поля 18), карточки 24 px с кантом вместо тяжёлой тени, плотные заголовки,
+   маркер — дуга эмблемы, оранжевый — одно-два места на слайде, кнопка — пилюля со стрелкой.
+   ===================================================================== */
+.slide { padding: 6px 18px 18px; font-variant-numeric: tabular-nums; }
+.slide__content { gap: 12px; }
+.ui-container, .ui-container::before, .ui-container_glass::after { border-radius: 24px; }
+.ui-container { padding: 16px 18px; }
+.ui-container::before { clip-path: inset(0 round 24px); }
+.ui-container_light { color: #012E45; }
+.ui-container_light.ui-container_solid::before { background-color: rgba(255, 255, 255, .9); box-shadow: inset 0 0 0 1px rgba(1, 46, 69, .06), 0 18px 40px -28px rgba(1, 46, 69, .5); }
+.ui-container_dark.ui-container_solid::before { background-color: rgba(1, 28, 44, .74); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
+/* Заголовки: плотнее и крупнее по ощущению; акцент <i> остаётся по теме шрифта */
+.ui-title, .ui-title-formatted, .ui-list__title, .ui-calc__heading, .ui-headline__title { letter-spacing: -.028em; }
+.ui-text { font-size: 17px; letter-spacing: -.01em; line-height: 1.32; }
+/* Картинки — по ширине колонки, а не фиксированные 330 px */
+.ui-image, .ui-multi-image { width: 100%; }
+.ui-multi-image { gap: 8px; }
+.ui-multi-image__cell { border-radius: 16px; }
+/* Шапка с логотипом — белая пилюля во всех темах: логотип неизменен и всегда на белом */
+.ui-header-agency__content { border-radius: 100px; padding: 10px 22px; box-shadow: 0 1px 2px rgba(1, 46, 69, .08), 0 14px 30px -18px rgba(1, 46, 69, .45); }
+/* Список: строки с тонкими разделителями, маркер — дуга эмблемы */
+.ui-list__items { gap: 0; }
+.ui-list__items_space-top { margin-top: 12px; }
+.ui-list__item { align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 16px; letter-spacing: -.01em; line-height: 1.25;
+  border-top: 1px solid color-mix(in srgb, currentColor 11%, transparent); }
+.ui-list__item:first-child { border-top: 0; padding-top: 0; }
+.ui-list__icon-wrapper { width: 18px; height: 20px; }
+.ui-list__icon, .ui-container_dark.ui-list_static .ui-list__icon, .ui-list_dynamic .ui-list__icon { width: 16px; height: 16px; fill: none; color: var(--brand-primary, #0059a3); }
+.ui-list__item:first-child .ui-list__icon, .ui-container_dark.ui-list_static .ui-list__icon, .ui-chip .ui-list__icon { color: var(--brand-accent, #f7760b); }
+.ui-list_dynamic.ui-container_dark .ui-list__icon { color: #fff; }
+.ui-list_dynamic.ui-container_light .ui-list__icon { color: #012E45; }
+/* Расчёт: платёж — главный элемент слайда */
+.ui-calc__value { margin-top: 14px; font-size: 40px; letter-spacing: -.035em; white-space: nowrap; }
+.ui-calc__caption { font-size: 13px; letter-spacing: 0; }
+.ui-calc__rows li { padding: 8px 0; font-size: 14.5px; letter-spacing: -.01em; }
+/* Кнопка: оранжевая пилюля со стрелкой во всех темах. Низ темнее — белый текст держит контраст крупного текста (3:1) */
+.ui-footer { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 18px 24px; font-size: 26px; color: #fff; }
+.ui-footer::before, .slide_tpl-Prostor .ui-footer::before { background: linear-gradient(160deg, var(--brand-accent, #f7760b), #DC5F00) !important;
+  border-radius: 100px; clip-path: inset(0 round 100px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 14px 28px -14px rgba(220, 95, 0, .9); backdrop-filter: none; }
+.ui-footer, .ui-footer.ui-container_light, .ui-footer.ui-container_dark { color: #fff; border-radius: 100px; }
+.ui-footer .sg-ellipsis { min-width: 0; }
+.ui-footer__arrow { flex: none; width: 24px; height: 24px; }
+.ui-footer.ui-container_glass::after { border-radius: 100px; }
+.ui-image, .ui-multi-image { padding: 0; }
+/* Обложка и финал — постер (poster-hero): без карточек, крупный заголовок на поле, прижат к низу.
+   Только у тем с нарисованным фоном: на фото без подложки текст не читается. */
+.slide_tpl-Prostor.slide_intro .slide__content, .slide_tpl-Main.slide_intro .slide__content, .slide_tpl-Craft.slide_intro .slide__content { justify-content: flex-end; padding-bottom: 28px; }
+:is(.slide_tpl-Prostor, .slide_tpl-Main, .slide_tpl-Craft):is(.slide_intro, .slide_outro) :is(.ui-title-formatted, .ui-text) { padding: 0 4px; }
+:is(.slide_tpl-Prostor, .slide_tpl-Main, .slide_tpl-Craft):is(.slide_intro, .slide_outro) .ui-title-formatted::before { display: none; }
+:is(.slide_tpl-Prostor, .slide_tpl-Main, .slide_tpl-Craft):is(.slide_intro, .slide_outro) .ui-title-formatted { font-size: 44px; letter-spacing: -.035em; line-height: 1.02; }
+/* Под заголовком — короткая оранжевая черта: единственное оранжевое пятно обложки кроме дуги */
+:is(.slide_tpl-Prostor, .slide_tpl-Main, .slide_tpl-Craft):is(.slide_intro, .slide_outro) .ui-text { padding-top: 22px; font-size: 18px; opacity: .92; }
+:is(.slide_tpl-Prostor, .slide_tpl-Main, .slide_tpl-Craft):is(.slide_intro, .slide_outro) .ui-text::before { inset: 0 auto auto 4px; width: 44px; height: 4px; border-radius: 2px; clip-path: none;
+  background: var(--brand-accent, #f7760b) !important; box-shadow: none; backdrop-filter: none; }
+/* «Простор»: поле синее в обеих темах — текст обложки белый, акцент светло-голубой */
+.slide_tpl-Prostor:is(.slide_intro, .slide_outro) :is(.ui-title-formatted, .ui-text) { color: #fff; }
+.slide_tpl-Prostor:is(.slide_intro, .slide_outro) .title-dynamic-font i { color: #9FD0FF; }

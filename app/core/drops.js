@@ -4,13 +4,13 @@
 
 export const EASE = 'cubic-bezier(.22,1,.36,1)'; // --ease CRM
 export const EASE_IN = 'cubic-bezier(.4,0,1,1)'; // --ease-in CRM: уход
-const SLOW = 600, STAGGER = 40;
+const SLOW = 320, STAGGER = 24;
 const OUT = 'cubic-bezier(.16,1,.3,1)'; // вход блоков — долгий выдох, как в образце dashboard-v55
 const THEME = '/core/cube-theme.css';
 
 const calm = (w) => w.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Вход раздела: блоки поднимаются на 18 px каскадом (стиль dashboard-v55).
+// Вход раздела: блоки мягко поднимаются на 8 px каскадом (аудит 2026-12-14: 18 px и масштаб читались тяжело).
 // Анимация без заливки после конца: на элементе не остаётся сдвига, и окна position:fixed внутри него не съезжают.
 // frame — окно раздела (iframe): только проявление, сдвиг крупного окна дорого перерисовывать.
 export function enter(el, { frame = false } = {}) {
@@ -19,7 +19,7 @@ export function enter(el, { frame = false } = {}) {
   const run = (n, delay) => {
     n.getAnimations().forEach((a) => a.id === 'pa-enter' && a.cancel());
     const a = n.animate(frame ? [{ opacity: 0 }, { opacity: 1 }]
-      : [{ opacity: 0, translate: '0 18px', scale: '.98' }, { opacity: 1, translate: '0 0', scale: '1' }],
+      : [{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }],
     { duration: frame ? 260 : SLOW, delay, easing: frame ? EASE : OUT, fill: 'backwards' });
     a.id = 'pa-enter';
   };
@@ -36,7 +36,7 @@ export function leave(el, { remove = false, to = {} } = {}) {
   const end = () => { delete el.dataset.paLeaving; if (remove) el.remove(); else el.hidden = true; };
   if (!w || calm(w)) return end();
   el.dataset.paLeaving = '1';
-  const a = el.animate([{ opacity: 1 }, { opacity: 0, ...to }], { duration: 240, easing: EASE_IN, fill: 'forwards' });
+  const a = el.animate([{ opacity: 1 }, { opacity: 0, ...to }], { duration: 180, easing: EASE_IN, fill: 'forwards' });
   a.id = 'pa-leave';
   a.finished.then(() => { end(); a.cancel(); }, () => {});
 }
@@ -92,21 +92,21 @@ export function installDrops(doc = document) {
     const cs = w.getComputedStyle(el);
     const clip = doc.createElement('span'); clip.className = 'pa-clip';
     // clip-path, а не только border-radius: Chrome не обрезает скруглением анимируемый слой, и волна заливала углы
-    Object.assign(clip.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: cs.borderRadius, clipPath: `inset(0 round ${cs.borderRadius})`, color: cs.color, opacity: '.14' });
+    Object.assign(clip.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: cs.borderRadius, clipPath: `inset(0 round ${cs.borderRadius})`, color: cs.color, opacity: '.1' });
     const x = e.clientX - r.left, y = e.clientY - r.top;
     const s = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y)); // диаметр, чтобы залить весь элемент
     const i = doc.createElement('i');
     Object.assign(i.style, { width: s + 'px', height: s + 'px', left: x - s / 2 + 'px', top: y - s / 2 + 'px' });
     clip.append(i); layer.append(clip);
-    const grow = i.animate([{ scale: 0 }, { scale: 1 }], { duration: 520, easing: EASE, fill: 'forwards' });
+    const grow = i.animate([{ scale: 0 }, { scale: 1 }], { duration: 420, easing: EASE, fill: 'forwards' });
     let gone = false;
     const leave = () => {
       if (gone) return; gone = true;
-      clip.animate([{ opacity: 0.14 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.then(() => clip.remove(), () => clip.remove());
+      clip.animate([{ opacity: 0.1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out', fill: 'forwards' }).finished.then(() => clip.remove(), () => clip.remove());
     };
     const up = () => { w.removeEventListener('pointerup', up, true); w.removeEventListener('pointercancel', up, true); setTimeout(leave, 120); };
     w.addEventListener('pointerup', up, true); w.addEventListener('pointercancel', up, true);
-    grow.finished.then(() => setTimeout(leave, 600), () => {});
+    grow.finished.then(() => setTimeout(leave, 160), () => {});
   }, { capture: true, passive: true });
 
   // Свайп от левого края экрана — «назад» (main.js → paBack). Ставится в каждое окно: касания внутри iframe до оболочки не доходят

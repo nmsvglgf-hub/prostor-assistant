@@ -5,7 +5,7 @@
 // Оболочка повторяет разметку сборки ПРОСТОРа (классы .shell, .nav, .topbar, .content) и берёт её стили.
 import { MODULES, CONTROL_ID, OWNER_ONLY, PAGES, ROLES, legacyRole } from './catalog.js';
 import { track, watchClicks } from './track.js';
-import { api, esc, toggleTheme, passwordEyes, claimDevice, tell } from './ui.js';
+import { api, esc, passwordEyes, claimDevice, tell } from './ui.js';
 import { icon } from './icons.js';
 import { legacyFrame } from './legacy.js';
 import { installDrops, flowPill, enter, appear, leave, EASE } from './drops.js';
@@ -94,7 +94,6 @@ async function start(me) {
           <option value="">${esc(ROLES[me.realRole].title)} (свой)</option>${me.roles.filter((r) => !ROLES[r.id]?.seesAll).map((r) => `<option value="${esc(r.id)}"${r.id === me.role && me.realRole !== me.role ? ' selected' : ''}>${esc(r.title)}</option>`).join('')}
         </select></label>` : ''}
         <a class="topbar__user" href="/profile"><span class="avatar" aria-hidden="true">${esc(initials)}</span><div><b>${esc(me.name || me.email)}</b><br>${esc(me.roleTitle)}${me.isOwner ? ' · владелец' : ''}</div></a>
-        <button class="btn btn--ghost btn--icon" type="button" aria-label="Сменить тему" data-theme>${icon('sun', 17, 'theme-light')}${icon('moon', 17, 'theme-dark')}</button>
       </header>
     </div>
   </div>`;
@@ -126,7 +125,7 @@ async function start(me) {
     shell.classList.toggle('is-collapsed', c);
     const dx = x0 - main.getBoundingClientRect().left;
     if (dx && !focus && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-      main.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], { duration: 420, easing: EASE });
+      main.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], { duration: 320, easing: EASE });
     collapseBtn.setAttribute('aria-expanded', !c);
     if (focus) { if (c || !desk()) scrim.hidden = true; else appear(scrim); }
     else { userCollapsed = c; try { localStorage.setItem('pa.navCollapsed', c ? '1' : '0'); } catch {} }
@@ -134,7 +133,6 @@ async function start(me) {
   };
   scrim.onclick = () => { setMenu(false); if (focus && desk() && !shell.classList.contains('is-collapsed')) collapseBtn.click(); };
   root.querySelector('[data-menu]').onclick = () => setMenu(true);
-  root.querySelector('[data-theme]').onclick = toggleTheme;
   // «Смотреть как»: роль меняется на сервере (сессия), страница перезагружается — меню, разделы и права уже другой роли
   root.querySelector('[data-view-as]')?.addEventListener('change', async (e) => {
     e.target.disabled = true;

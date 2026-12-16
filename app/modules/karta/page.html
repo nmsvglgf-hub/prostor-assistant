@@ -8,13 +8,7 @@
 <link rel="stylesheet" href="/core/cube-theme.css">
 <link rel="stylesheet" href="style.css">
 <script>
-// Тема — всегда как в ассистенте: ключ pa.theme (по умолчанию светлая). Переключатель оболочки ставит data-pa-theme — переводим в data-theme.
-(function () {
-  const h = document.documentElement, set = (v) => { h.dataset.theme = v === 'dark' ? 'dark' : 'light'; };
-  try { set(JSON.parse(localStorage.getItem('pa.theme'))); } catch { set('light'); }
-  new MutationObserver(() => set(h.dataset.paTheme)).observe(h, { attributes: true, attributeFilter: ['data-pa-theme'] });
-  addEventListener('storage', (e) => { if (e.key === 'pa.theme') try { set(JSON.parse(e.newValue)); } catch {} });
-})();
+document.documentElement.dataset.theme = 'light'; // тёмной темы в ассистенте нет
 // Ссылка на страницу ЖК (новое окно, «Открыть отдельно»): с первого кадра — только страница, без карты под ней.
 // Класс снимает feeds.js (zkOnly), когда со страницы ушли на карту или она не открылась.
 try { if (/"pg":true/.test(decodeURIComponent((location.hash.match(/#s=(.+)$/) || [])[1] || ''))) document.documentElement.classList.add('zk-only'); } catch {}

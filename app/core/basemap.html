@@ -11,12 +11,7 @@
 <link rel="stylesheet" href="/modules/karta/maplibre-gl.css">
 <link rel="stylesheet" href="/modules/karta/style.css">
 <style>body{background:transparent}.mapwrap{position:absolute;inset:0}</style>
-<script>
-(function () {
-  const h = document.documentElement;
-  try { h.dataset.theme = JSON.parse(localStorage.getItem('pa.theme')) === 'dark' ? 'dark' : 'light'; } catch { h.dataset.theme = 'light'; }
-})();
-</script>
+<script>document.documentElement.dataset.theme = 'light';</script>
 </head>
 <body>
 <div class="mapwrap">

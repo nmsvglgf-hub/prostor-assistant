@@ -66,7 +66,9 @@ const ICONS = {
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4', unlock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 7.5-2', check: 'm5 12 5 5 9-10', bg: 'M3 5h18v14H3zM3 15l5-4 4 3 3-2 6 5',
 };
 const icon = (n, s = 18) => `<svg class="sg-i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[n]}"/></svg>`;
-const STAR = '<svg class="ui-list__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c.6 4.2 3.8 7.4 8 8-4.2.6-7.4 3.8-8 8-.6-4.2-3.8-7.4-8-8 4.2-.6 7.4-3.8 8-8z"/></svg>';
+// Маркер списка — дуга эмблемы ПРОСТОРа: бледное кольцо и яркий сегмент (цвет — currentColor, задаёт CSS).
+const STAR = '<svg class="ui-list__icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3"><circle cx="8" cy="8" r="5.5" stroke-opacity=".22"/><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" stroke-linecap="round"/></svg>';
+const ARROW = '<svg class="ui-footer__arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 /* ============================================================================
    Оформление слайда
@@ -80,20 +82,31 @@ const ARCS = [
   { cx: 330, cy: 80, r: 150, rot: 110 }, { cx: 20, cy: 600, r: 170, rot: -70 }, { cx: 350, cy: 560, r: 140, rot: 200 },
   { cx: 0, cy: 70, r: 135, rot: 20 }, { cx: 190, cy: -30, r: 210, rot: 60 },
 ];
+// Фактура «чертёж»: сетка 24 px и зерно бумаги поверх любого не-фото фона (DESIGN.md). ink — цвет линий.
+const svgUrl = (svg) => `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
+const GRAIN = '<filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0"/></filter>';
+export function texture(ink = '#fff', grid = 0.06, grain = 0.07) {
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640" preserveAspectRatio="xMidYMid slice"><defs>${GRAIN}`
+    + `<pattern id="p" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="${ink}" stroke-opacity="${grid}" stroke-width=".6"/></pattern></defs>`
+    + `<rect width="360" height="640" fill="url(#p)"/><rect width="360" height="640" filter="url(#n)" opacity="${grain}"/></svg>`) + ' center/cover no-repeat';
+}
+
 export function brandBackground(theme, idx) {
   const a = ARCS[idx % ARCS.length];
   const C = 2 * Math.PI * a.r;
-  const [c1, c2] = theme === 'dark' ? ['#0A3F62', '#012E45'] : ['#1E86E0', '#0059A3'];
-  const white = theme === 'dark' ? 0.1 : 0.18;
+  const dark = theme === 'dark';
+  const [c1, c2, c3] = dark ? ['#0B4469', '#022E47', '#011C2C'] : ['#2A8DE6', '#0059A3', '#003E73'];
+  const white = dark ? 0.1 : 0.16;
+  // Мотив эмблемы: широкое кольцо с оранжевым сегментом + тонкая концентрическая линия «чертежа».
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640" preserveAspectRatio="xMidYMid slice">`
-    + `<defs><linearGradient id="g" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`
-    + `<radialGradient id="h" cx="${(a.cx / 360).toFixed(2)}" cy="${(a.cy / 640).toFixed(2)}" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`
+    + `<defs><linearGradient id="g" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset=".55" stop-color="${c2}"/><stop offset="1" stop-color="${c3}"/></linearGradient>`
+    + `<radialGradient id="h" cx="${(a.cx / 360).toFixed(2)}" cy="${(a.cy / 640).toFixed(2)}" r=".7"><stop offset="0" stop-color="#fff" stop-opacity="${dark ? 0.1 : 0.2}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`
     + `<rect width="360" height="640" fill="url(#g)"/><rect width="360" height="640" fill="url(#h)"/>`
-    + `<g transform="rotate(${a.rot} ${a.cx} ${a.cy})" fill="none" stroke-width="26" stroke-linecap="round">`
-    + `<circle cx="${a.cx}" cy="${a.cy}" r="${a.r}" stroke="#fff" stroke-opacity="${white}" stroke-dasharray="${(C * 0.62).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-C * 0.36).toFixed(1)}"/>`
-    + `<circle cx="${a.cx}" cy="${a.cy}" r="${a.r}" stroke="#F89332" stroke-dasharray="${(C * 0.3).toFixed(1)} ${C.toFixed(1)}"/></g>`
-    + `<circle cx="${(360 - a.cx * 0.6).toFixed(0)}" cy="${(640 - a.cy * 0.7).toFixed(0)}" r="${(a.r * 0.45).toFixed(0)}" fill="none" stroke="#fff" stroke-opacity="${(white * 0.5).toFixed(2)}" stroke-width="2"/></svg>`;
-  return `url('data:image/svg+xml,${encodeURIComponent(svg)}') center/cover no-repeat,${c2}`;
+    + `<g transform="rotate(${a.rot} ${a.cx} ${a.cy})" fill="none" stroke-linecap="round">`
+    + `<circle cx="${a.cx}" cy="${a.cy}" r="${a.r}" stroke="#fff" stroke-width="24" stroke-opacity="${white}" stroke-dasharray="${(C * 0.62).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-C * 0.36).toFixed(1)}"/>`
+    + `<circle cx="${a.cx}" cy="${a.cy}" r="${a.r}" stroke="${BRAND.accent}" stroke-width="24" stroke-dasharray="${(C * 0.3).toFixed(1)} ${C.toFixed(1)}"/>`
+    + `<circle cx="${a.cx}" cy="${a.cy}" r="${a.r + 34}" stroke="#fff" stroke-opacity="${(white * 0.7).toFixed(2)}" stroke-width="1" stroke-dasharray="2 6"/></g></svg>`;
+  return `${texture('#fff', dark ? 0.05 : 0.07)},${svgUrl(svg)} center/cover no-repeat,${c2}`;
 }
 
 function backgroundStyle(tpl, theme, color, idx, photo) {
@@ -103,16 +116,17 @@ function backgroundStyle(tpl, theme, color, idx, photo) {
     return `background-image:linear-gradient(${veil},${veil}),url('${cssUrl(photo)}')`;
   }
   const [x1, y1, x2, y2] = GLOWS[idx % GLOWS.length];
-  const base = tpl.bases?.[theme] ?? (theme === 'dark' ? '#05060a' : '#f4f4f5');
+  const base = tpl.bases?.[theme] ?? (theme === 'dark' ? '#011C2C' : '#F3F6FA');
   const a = theme === 'dark' ? 85 : 45;
   // Второе пятно — другим фирменным цветом.
   const second = color === BRAND.primary ? BRAND.accent : BRAND.primary;
   const glow = (c, x, y, w, h, al) => `radial-gradient(${w}% ${h}% at ${x}% ${y}%, color-mix(in srgb, ${c} ${al}%, transparent), transparent 70%)`;
-  return `background:${glow(color, x1, y1, 60, 38, a)},${glow(second, x2, y2, 50, 32, a - 30)},${base}`;
+  const ink = theme === 'dark' ? '#fff' : '#012E45';
+  return `background:${texture(ink, theme === 'dark' ? 0.05 : 0.045, 0.06)},${glow(color, x1, y1, 60, 38, a)},${glow(second, x2, y2, 50, 32, a - 30)},${base}`;
 }
 
 // Сплошные фоны — только фирменные цвета и нейтральные тона темы.
-export const SOLIDS = { primary: BRAND.primary, accent: BRAND.accent, dark: '#0b0d12', light: '#f4f4f5' };
+export const SOLIDS = { primary: BRAND.primary, accent: BRAND.accent, dark: '#011C2C', light: '#F3F6FA' };
 
 /* Фон слайда: slide.background = { mode, variant, color, src, photo, dim, blur }
    mode: 'auto' — как задаёт шаблон; 'gradient' — фирменные пятна; 'photo' — фото с затемнением под тему; 'solid' — цвет. */
@@ -132,7 +146,8 @@ export function slideBackground(slide, idx, style, tpl, photos) {
   }
   if (b.mode === 'solid') {
     const c = SOLIDS[b.color] ?? SOLIDS.primary;
-    return { css: `background:radial-gradient(90% 55% at 50% 0%, rgba(255,255,255,.14), transparent 70%),${c}` };
+    const ink = b.color === 'light' ? '#012E45' : '#fff';
+    return { css: `background:${texture(ink, 0.05, 0.06)},radial-gradient(90% 55% at 50% 0%, rgba(255,255,255,.14), transparent 70%),${c}` };
   }
   return { css: backgroundStyle(tpl, style.theme, style.color, variant, photoAt(idx)) };
 }
@@ -307,7 +322,7 @@ function renderModule(m, c) {
     case 'gallery':
       return `<div ${a} class="ui-container ui-multi-image">${m.srcs.map((s, i) => `<div class="ui-multi-image__cell" data-drop="srcs.${i}">${img(s)}</div>`).join('')}</div>`;
     case 'button':
-      return `<div ${a} class="${box} ui-footer title-dynamic-font"><span class="sg-ellipsis" data-edit="text">${esc(m.text)}</span></div>`;
+      return `<div ${a} class="${box} ui-footer title-dynamic-font"><span class="sg-ellipsis" data-edit="text">${esc(m.text)}</span>${ARROW}</div>`;
     case 'headline':
       // Заголовок и подзаголовок одной карточкой — экономит место на плотном промо-слайде
       return `<div ${a} class="${box} ui-headline"><span class="ui-headline__title sg-h3 title-dynamic-font">${accent(m.title)}</span>${m.subtitle ? `<span class="ui-headline__sub">${esc(m.subtitle)}</span>` : ''}</div>`;
