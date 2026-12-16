@@ -1,0 +1,46 @@
+/* «Жидкое стекло» — тестовый слой поверх cube-theme.css (подключён в нём через @import, значит во всех документах:
+   оболочка, окна сборки, карта, студия). Выключается кнопкой «капля» в шапке: ключ pa.glass → data-pa-glass="off"
+   (core/drops.js → installDrops ставит атрибут в каждом документе). Убрать эксперимент — удалить файл и @import. */
+:root{
+  --g-tint:58%;                                   /* сколько поверхности остаётся под стеклом */
+  --g-tint-bar:34%;                               /* шапка и плавающие панели — прозрачнее */
+  --g-blur:blur(22px) saturate(180%);
+  --g-edge:rgba(255,255,255,.65);                 /* светлая кромка */
+  --g-hi:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(255,255,255,.18);
+  --g-sh:0 1px 2px rgba(16,40,70,.06),0 18px 40px -24px rgba(16,40,70,.35);
+}
+:root[data-pa-theme=dark]{
+  --g-tint:48%;--g-tint-bar:30%;
+  --g-edge:rgba(255,255,255,.12);
+  --g-hi:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(255,255,255,.04);
+  --g-sh:0 1px 2px rgba(0,0,0,.4),0 22px 44px -24px rgba(0,0,0,.85);
+}
+/* Системная настройка «Уменьшить прозрачность» — сплошные поверхности, без размытия */
+@media (prefers-reduced-transparency:reduce){:root{--g-tint:100%;--g-tint-bar:100%;--g-blur:none}}
+
+/* Подложка ярче: стеклу нужно, что преломлять */
+:root:not([data-pa-glass=off]){--pa-glow-blue:rgba(76,155,230,.22);--pa-glow-orange:rgba(254,113,1,.14)}
+:root[data-pa-theme=dark]:not([data-pa-glass=off]){--pa-glow-blue:rgba(76,155,230,.2);--pa-glow-orange:rgba(254,113,1,.12)}
+
+/* Стекло — панели и карточки оболочки и сборки */
+:root:not([data-pa-glass=off]) :is(.shell .nav,.card,.ig__tile,.pa-ask,.seg,.side,.pop,.sbar){
+  background:color-mix(in srgb,var(--surface,var(--panel)) var(--g-tint),transparent)!important;
+  -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+  border-color:var(--g-edge)!important;
+  box-shadow:var(--g-hi),var(--g-sh)!important;
+}
+/* Шапка, плавающие кнопки карты — прозрачнее; у шапки кромка снизу вместо линии */
+:root:not([data-pa-glass=off]) :is(.shell .topbar,.fab,.modes,.top){
+  background:color-mix(in srgb,var(--surface,var(--panel)) var(--g-tint-bar),transparent)!important;
+  -webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+}
+:root:not([data-pa-glass=off]) .shell .topbar{border-bottom-color:var(--g-edge);box-shadow:inset 0 -1px 0 var(--g-edge)}
+:root:not([data-pa-glass=off]) :is(.fab,.modes){box-shadow:var(--g-hi),var(--g-sh)!important}
+/* Меню прилегает к краю: кромка только справа */
+:root:not([data-pa-glass=off]) .shell .nav{border-width:0 1px 0 0!important;border-style:solid!important;box-shadow:inset -1px 0 0 var(--g-edge)!important}
+/* Пилюли шапки и поля — полупрозрачные, текст остаётся на светлой подложке */
+:root:not([data-pa-glass=off]) :is(.topbar__as,.input,.select,.chip){
+  background-color:color-mix(in srgb,var(--surface,var(--panel)) 55%,transparent)!important;
+  border-color:var(--g-edge)!important;
+}
+:root:not([data-pa-glass=off]) .topbar__as .select{background-color:transparent!important}

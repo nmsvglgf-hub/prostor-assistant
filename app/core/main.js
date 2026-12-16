@@ -94,6 +94,7 @@ async function start(me) {
           <option value="">${esc(ROLES[me.realRole].title)} (свой)</option>${me.roles.filter((r) => !ROLES[r.id]?.seesAll).map((r) => `<option value="${esc(r.id)}"${r.id === me.role && me.realRole !== me.role ? ' selected' : ''}>${esc(r.title)}</option>`).join('')}
         </select></label>` : ''}
         <a class="topbar__user" href="/profile"><span class="avatar" aria-hidden="true">${esc(initials)}</span><span class="topbar__who"><b>${esc(me.name || me.email)}</b><small>${esc(me.roleTitle)}${me.isOwner ? ' · владелец' : ''}</small></span></a>
+        <button class="btn btn--ghost btn--icon topbar__glass" type="button" aria-label="Жидкое стекло (тест)" title="Жидкое стекло (тест)" aria-pressed="true" data-glass>${icon('glass')}</button>
         <button class="btn btn--ghost btn--icon" type="button" aria-label="Сменить тему" data-theme>${icon('sun', 17, 'theme-light')}${icon('moon', 17, 'theme-dark')}</button>
       </header>
     </div>
@@ -135,6 +136,16 @@ async function start(me) {
   scrim.onclick = () => { setMenu(false); if (focus && desk() && !shell.classList.contains('is-collapsed')) collapseBtn.click(); };
   root.querySelector('[data-menu]').onclick = () => setMenu(true);
   root.querySelector('[data-theme]').onclick = toggleTheme;
+  // Тест «жидкого стекла»: здесь — сразу, во встроенных окнах — по событию storage (drops.js)
+  const glassBtn = root.querySelector('[data-glass]');
+  const glassOn = () => document.documentElement.dataset.paGlass !== 'off';
+  glassBtn.setAttribute('aria-pressed', glassOn());
+  glassBtn.onclick = () => {
+    const on = !glassOn();
+    try { localStorage.setItem('pa.glass', JSON.stringify(on)); } catch {}
+    document.documentElement.dataset.paGlass = on ? 'on' : 'off';
+    glassBtn.setAttribute('aria-pressed', on);
+  };
   // «Смотреть как»: роль меняется на сервере (сессия), страница перезагружается — меню, разделы и права уже другой роли
   root.querySelector('[data-view-as]')?.addEventListener('change', async (e) => {
     e.target.disabled = true;

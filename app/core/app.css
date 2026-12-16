@@ -307,3 +307,5 @@
 .tz-scrim{position:fixed;inset:0;background:var(--cube-scrim);z-index:60}
 .tz-drawer{transform:none;z-index:61}
 .tcard.is-cancelled{opacity:.6}
+/* Выключатель тестового «жидкого стекла» (main.js): выключен — иконка бледнее */
+.topbar__glass[aria-pressed=false]{color:var(--fg-muted);opacity:.6}

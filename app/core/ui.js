@@ -140,7 +140,7 @@ export function toggleTheme() {
 
 // Данные разделов на устройстве (подборка карты, студия: имя, телефон, фото агента, расчёты) — не для следующего сотрудника
 // за тем же компьютером. Остаются только настройки вида и запомненная почта входа (её сотрудник включает сам).
-const DEVICE_KEEP = new Set(['pa.theme', 'pa.navCollapsed', 'pa.toolsOpen', 'pa.remember', 'pa.login', 'pa.user']);
+const DEVICE_KEEP = new Set(['pa.theme', 'pa.glass', 'pa.navCollapsed', 'pa.toolsOpen', 'pa.remember', 'pa.login', 'pa.user']);
 export function forgetDevice() {
   try {
     for (const k of Object.keys(localStorage)) if (!DEVICE_KEEP.has(k)) localStorage.removeItem(k);

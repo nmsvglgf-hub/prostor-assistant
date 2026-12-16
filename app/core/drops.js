@@ -78,6 +78,9 @@ export function installDrops(doc = document) {
   doc.documentElement.dataset.paDrops = '1';
   const w = doc.defaultView;
   if (!doc.querySelector(`link[href="${THEME}"]`)) doc.head.append(Object.assign(doc.createElement('link'), { rel: 'stylesheet', href: THEME }));
+  // Тестовое «жидкое стекло» (glass.css): ключ pa.glass, выключатель в шапке. Остальные окна узнают о смене через storage
+  const glass = () => { try { doc.documentElement.dataset.paGlass = JSON.parse(w.localStorage.getItem('pa.glass')) === false ? 'off' : 'on'; } catch {} };
+  glass(); w.addEventListener('storage', (e) => { if (e.key === 'pa.glass') glass(); });
   const layer = Object.assign(doc.createElement('div'), { className: 'pa-drops' }); layer.setAttribute('aria-hidden', 'true');
   doc.body.append(layer);
 
